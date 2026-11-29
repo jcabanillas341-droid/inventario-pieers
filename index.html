@@ -1780,6 +1780,7 @@
             <button id="btn-cs-cambios"    class="hidden" onclick="csVerCambiosPrecio();toggleMenu()">🔔 Cambios de precio (antes / ahora)</button>
             <button id="btn-stock-borrar"  class="hidden" onclick="csBorrarDB();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Borrar base guardada</button>
             <div class="menu-section">⚙️ App</div>
+            <button onclick="toggleMenu();pvDriveAbrir()">☁️ Respaldo en Google Drive</button>
             <button onclick="toggleMenu();pvRespaldoExportar()">💾 Respaldo completo (guardar copia)</button>
             <button onclick="toggleMenu();pvRespaldoImportar()">📥 Restaurar desde un respaldo</button>
             <button onclick="toggleMenu();pvCambiarMiPin()">🔑 Cambiar mi PIN (nube)</button>
@@ -16079,15 +16080,19 @@ function pvRecuperar(i) {
 // ════════════════ 2. RESPALDO COMPLETO EN ARCHIVO ════════════════
 const PV_NO_RESP = ['pieers_dev_id', 'pieers_sync_sesion', 'pieers_drive_pass'];
 let _pvArchivoResp = null;
+const PV_NO_SUBIR = PV_NO_RESP.concat(['pieers_resp_ultimo', 'pieers_resp_aviso', 'pieers_drive_ultimo', 'pieers_drive_error']);
+async function pvRespaldoObjeto() {
+    const ls = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !PV_NO_SUBIR.includes(k)) ls[k] = localStorage.getItem(k); }
+    // Si hay conteo en pantalla, va también la copia más reciente
+    const vivo = (typeof maestroMap !== 'undefined' && pvTieneConteo()) ? pvEstadoComp() : await pvLeerVivo();
+    const kardex = await pvAll('kardex');
+    return { app: 'PIEERS PRO', tipo: 'respaldo', ver: '27.89', fecha: Date.now(), usuario: pvUsuario(), celular: pvCelular(), ls, vivo, kardex };
+}
 async function pvRespaldoExportar() {
     try {
         showToast('⏳ Preparando respaldo…', '#111');
-        const ls = {};
-        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !PV_NO_RESP.includes(k)) ls[k] = localStorage.getItem(k); }
-        // Si hay conteo en pantalla, va también la copia más reciente
-        let vivo = pvTieneConteo() ? pvEstadoComp() : await pvLeerVivo();
-        const kardex = await pvAll('kardex');
-        const obj = { app: 'PIEERS PRO', tipo: 'respaldo', ver: '27.89', fecha: Date.now(), usuario: pvUsuario(), celular: pvCelular(), ls, vivo, kardex };
+        const obj = await pvRespaldoObjeto();
         const d = new Date(), z = n => String(n).padStart(2, '0');
         const nombre = 'PIEERS_respaldo_' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + '.json';
         _pvArchivoResp = new File([JSON.stringify(obj)], nombre, { type: 'application/json' });
@@ -16419,6 +16424,148 @@ function pvCambiarMiPin() {
         if (!p) return;
         if ((await syHash(p, id)) !== u.h) { showToast('❌ PIN incorrecto', '#B71C1C'); return; }
         _pvPedirNuevoPin(id, '');
+    });
+}
+
+// ════════════════ 7. RESPALDO AUTOMÁTICO EN GOOGLE DRIVE ════════════════
+// La app envía el respaldo comprimido a tu Apps Script (vía el proxy de Cloudflare),
+// que lo guarda en la carpeta "PIEERS PRO - Respaldos" de tu Drive.
+const PV_DRIVE_CADA = 15 * 60000;   // como máximo cada 15 minutos
+let _pvSucio = false, _pvSubiendo = false;
+// Cualquier dato que la app guarde marca que hay algo nuevo por respaldar
+(function() {
+    try {
+        const orig = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k, v) {
+            const r = orig.apply(this, arguments);
+            try { if (this === window.localStorage && !PV_NO_SUBIR.includes(k) && k !== 'pieers_cache_keys') _pvSucio = true; } catch(e) {}
+            return r;
+        };
+    } catch(e) {}
+})();
+function pvDrivePass() { try { return localStorage.getItem('pieers_drive_pass') || (typeof drivePass !== 'undefined' ? drivePass : '') || ''; } catch(e) { return ''; } }
+function pvDriveNombre() {
+    const limpio = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 -]/g, '').trim().replace(/\s+/g, '-').slice(0, 24);
+    let id = 'x'; try { id = _pDevId(); } catch(e) {}
+    return (limpio(pvUsuario()) || 'SinUsuario') + '_' + (limpio(pvCelular()) || 'Celular') + '_' + id;
+}
+function _pvB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+async function _pvGzip(texto) {
+    const datos = new TextEncoder().encode(texto);
+    if (typeof CompressionStream === 'undefined') return datos;   // celulares muy antiguos: sin comprimir
+    const cs = new Blob([datos]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(cs).arrayBuffer());
+}
+async function _pvGunzip(bytes) {
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(ds).text();
+    }
+    return new TextDecoder().decode(bytes);
+}
+function _pvHace(ts) {
+    if (!ts) return 'nunca';
+    const m = Math.round((Date.now() - ts) / 60000);
+    return m < 1 ? 'hace un momento' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : pvHora(ts);
+}
+async function pvDriveSubir(manual) {
+    const pass = pvDrivePass();
+    if (!pass) { if (manual) showToast('🔑 Primero entra una vez a "☁️ Desde Drive" con la contraseña y marca "recordar"', '#E65100', 5000); return false; }
+    if (_pvSubiendo) { if (manual) showToast('⏳ Ya se está subiendo un respaldo…', '#111'); return false; }
+    if (!navigator.onLine) { if (manual) showToast('📵 Sin internet: se subirá cuando vuelva la conexión', '#E65100', 4000); return false; }
+    _pvSubiendo = true; const sucioAntes = _pvSucio; _pvSucio = false;
+    try {
+        if (manual) showToast('☁️ Subiendo respaldo a Drive…', '#1565C0', 8000);
+        const obj = await pvRespaldoObjeto();
+        const gz = await _pvGzip(JSON.stringify(obj));
+        const info = { usuario: obj.usuario, celular: obj.celular, lecturas: obj.vivo && obj.vivo.hist ? obj.vivo.hist.length : 0, almacen: (localStorage.getItem('p_alm_v1') || '').length > 2, kardex: obj.kardex.length, ver: obj.ver };
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
+        const resp = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'backup_save', pass, dev: pvDriveNombre(), info, data: _pvB64(gz) }), signal: ctl.signal });
+        clearTimeout(t);
+        const r = await resp.json();
+        if (!r || !r.ok) throw new Error((r && r.error) || 'Respuesta inválida');
+        localStorage.setItem('pieers_drive_ultimo', String(Date.now()));
+        localStorage.removeItem('pieers_drive_error');
+        pvRespaldoMarcar();
+        if (manual) showToast('✅ Respaldo guardado en Google Drive (' + Math.max(1, Math.round(gz.length / 1024)) + ' KB)', '#2E7D32', 4000);
+        return true;
+    } catch(e) {
+        _pvSucio = true;   // se reintenta en la próxima revisión
+        const msg = e && e.name === 'AbortError' ? 'tardó demasiado' : (e && e.message) || 'error';
+        try { localStorage.setItem('pieers_drive_error', msg); } catch(x) {}
+        if (manual) showToast('❌ No se pudo subir a Drive: ' + msg, '#c62828', 5000);
+        return false;
+    } finally { _pvSubiendo = false; }
+}
+// Revisión automática cada minuto: sube si hay cambios y pasaron 15 minutos
+setInterval(() => {
+    try {
+        if (!_pvSucio || !pvDrivePass() || !navigator.onLine) return;
+        const ult = +localStorage.getItem('pieers_drive_ultimo') || 0;
+        if (Date.now() - ult >= PV_DRIVE_CADA) pvDriveSubir(false);
+    } catch(e) {}
+}, 60000);
+// Al volver la conexión, o al dejar la app en segundo plano, se intenta subir lo pendiente
+window.addEventListener('online', () => { if (_pvSucio) setTimeout(() => pvDriveSubir(false), 3000); });
+document.addEventListener('visibilitychange', () => {
+    try { if (document.visibilityState === 'hidden' && _pvSucio && pvDrivePass() && Date.now() - (+localStorage.getItem('pieers_drive_ultimo') || 0) > 120000) pvDriveSubir(false); } catch(e) {}
+});
+// Al guardar un lote, se sube enseguida
+if (typeof guardarLote === 'function') {
+    const _pvGuardarLoteOrig = guardarLote;
+    guardarLote = function() { const r = _pvGuardarLoteOrig.apply(this, arguments); setTimeout(() => { if (pvDrivePass()) pvDriveSubir(false); }, 2500); return r; };
+}
+// Pantalla: estado + respaldar ahora + restaurar
+function pvDriveAbrir() {
+    const body = pvPantalla('pv-drive', '☁️ Respaldo en Google Drive', '#1565C0');
+    const ult = +localStorage.getItem('pieers_drive_ultimo') || 0, err = localStorage.getItem('pieers_drive_error');
+    const tienePass = !!pvDrivePass();
+    body.innerHTML = '<div style="' + PV_CARD + 'border-left:5px solid ' + (!tienePass ? '#E65100' : err ? '#c62828' : '#2E7D32') + ';">'
+        + '<div style="font:900 15px Inter,sans-serif;color:#111;">' + (!tienePass ? '⚠️ Falta la contraseña de Drive' : err ? '⚠️ El último intento falló' : '✅ Respaldo automático activo') + '</div>'
+        + '<div style="font:600 12.5px Inter,sans-serif;color:#555;margin-top:4px;line-height:1.5;">'
+        + (!tienePass ? 'Entra una vez a <b>☁️ Desde Drive</b> (al cargar una base), escribe la contraseña y marca <b>recordar</b>. Desde ahí este celular se respalda solo.'
+            : 'Último respaldo: <b>' + _pvHace(ult) + '</b>' + (err ? '<br>Error: ' + pvEsc(err) : '') + '<br>Se sube solo cada 15 min si hubo cambios, al guardar un lote y al salir de la app. Este celular se guarda como <b>' + pvEsc(pvDriveNombre()) + '</b>.')
+        + '</div></div>'
+        + (tienePass ? '<button onclick="pvDriveSubir(true).then(()=>pvDriveAbrir())" style="' + PV_BTN + 'width:100%;background:#1565C0;color:#fff;margin-bottom:8px;">☁️ RESPALDAR AHORA</button>'
+            + '<button onclick="pvDriveListar()" style="' + PV_BTN + 'width:100%;background:#111;color:#fff;margin-bottom:10px;">📥 VER RESPALDOS EN DRIVE (restaurar)</button>' : '')
+        + '<div id="pv-drive-lista"></div>';
+}
+function pvDriveListar() {
+    const box = document.getElementById('pv-drive-lista');
+    box.innerHTML = '<div style="text-align:center;padding:20px;color:#777;">⏳ Buscando respaldos en Drive…</div>';
+    gasRequest({ action: 'backup_list', pass: pvDrivePass() }, function(err, data) {
+        if (err || !data || !data.ok) { box.innerHTML = '<div style="text-align:center;padding:20px;color:#c62828;font-weight:700;">❌ ' + pvEsc(err ? err.message : (data && data.error) || 'Error') + '</div>'; return; }
+        const fs = data.files || [];
+        if (!fs.length) { box.innerHTML = '<div style="text-align:center;padding:20px;color:#777;font-weight:700;">Todavía no hay respaldos en Drive.</div>'; return; }
+        box.innerHTML = fs.map(f => {
+            let i = {}; try { i = JSON.parse(f.desc || '{}'); } catch(e) {}
+            const diario = /_\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f.name);
+            return '<div style="' + PV_CARD + 'display:flex;align-items:center;gap:10px;border-left:5px solid ' + (diario ? '#9E9E9E' : '#1565C0') + ';">'
+                + '<div style="flex:1;min-width:0;"><div style="font:800 13.5px Inter,sans-serif;color:#111;">' + pvEsc(i.usuario || 'Sin usuario') + ' · ' + pvEsc(i.celular || '') + '</div>'
+                + '<div style="font:600 12px Inter,sans-serif;color:#666;margin-top:2px;">' + (diario ? '📅 Copia del día · ' : '🕘 Último · ') + pvHora(f.fecha) + ' · ' + Math.max(1, Math.round(f.size / 1024)) + ' KB</div>'
+                + '<div style="font:700 12px Inter,sans-serif;color:#1565C0;margin-top:2px;">' + (+i.lecturas || 0).toLocaleString('es-PE') + ' lecturas · ' + (+i.kardex || 0).toLocaleString('es-PE') + ' mov. kardex</div></div>'
+                + '<button onclick="pvDriveRestaurar(\'' + pvEsc(f.id) + '\')" style="' + PV_BTN + 'background:#1565C0;color:#fff;">RESTAURAR</button></div>';
+        }).join('');
+    });
+}
+function pvDriveRestaurar(id) {
+    if (!pvPuede('borrar')) return showToast('🔒 Solo supervisor o administrador', '#B71C1C');
+    showLoading('Descargando respaldo de Drive…', true);
+    gasRequest({ action: 'get', pass: pvDrivePass(), id }, async function(err, data) {
+        try {
+            if (err || !data || !data.ok) throw new Error(err ? err.message : (data && data.error) || 'Error');
+            const bin = atob(data.data), bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const obj = JSON.parse(await _pvGunzip(bytes));
+            hideLoading();
+            if (!obj || obj.app !== 'PIEERS PRO' || !obj.ls) throw new Error('No es un respaldo de PIEERS PRO');
+            const nLect = obj.vivo && obj.vivo.hist ? obj.vivo.hist.length : 0;
+            mostrarConfirm('📥 Restaurar desde Drive',
+                'Respaldo del ' + pvHora(obj.fecha) + (obj.celular ? ' (' + obj.celular + ')' : '') + (obj.usuario ? ' — ' + obj.usuario : '') + '\n'
+                + '• ' + nLect.toLocaleString('es-PE') + ' lecturas de conteo\n• ' + (obj.kardex || []).length.toLocaleString('es-PE') + ' movimientos de kardex\n\n'
+                + 'Se REEMPLAZAN los datos de este celular. Antes se guarda una foto del conteo actual. La app se recargará.',
+                () => pvRespaldoAplicar(obj));
+        } catch(e) { hideLoading(); showToast('❌ No se pudo restaurar: ' + e.message, '#c62828', 5000); }
     });
 }
 </script>

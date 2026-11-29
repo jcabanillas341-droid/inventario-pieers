@@ -109,6 +109,38 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     await pag.evaluate(() => seleccionarModo('comp')); await espera(600);
     ok(await pag.evaluate(() => historial.length) === 41, 'después de restaurar, el conteo tiene 41 lecturas');
 
+    console.log('8. Respaldo en Google Drive (Drive simulado)');
+    const drive = {};   // imita al Apps Script: guarda lo que llega por POST
+    await pag.route(/pieers-proxy\.jcabanillas341\.workers\.dev/, async r => {
+        const q = new URL(r.request().url()).searchParams;
+        if (r.request().method() === 'POST') {
+            const p = JSON.parse(r.request().postData());
+            if (p.pass !== 'clave-prueba') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Contraseña incorrecta' }) });
+            drive['f-' + p.dev] = { id: 'f-' + p.dev, name: 'PIEERS_' + p.dev + '.json.gz', data: p.data, fecha: Date.now(), size: p.data.length * 0.75, desc: JSON.stringify(p.info) };
+            return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+        }
+        if (q.get('action') === 'backup_list') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, files: Object.values(drive).map(f => ({ id: f.id, name: f.name, size: f.size, fecha: f.fecha, desc: f.desc })) }) });
+        if (q.get('action') === 'get') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, name: drive[q.get('id')].name, data: drive[q.get('id')].data }) });
+        r.fulfill({ contentType: 'application/json', body: '{"ok":false}' });
+    });
+    await pag.evaluate(() => localStorage.setItem('pieers_drive_pass', 'clave-prueba'));
+    ok(await pag.evaluate(() => pvDriveSubir(true)) === true, 'el respaldo se sube a Drive');
+    const subido = Object.values(drive)[0];
+    ok(subido && subido.data.length < 40000, 'el respaldo va comprimido (' + (subido ? Math.round(subido.data.length / 1024) : 0) + ' KB)');
+    ok(subido && JSON.parse(subido.desc).lecturas === 41, 'Drive guarda cuántas lecturas tiene');
+    await conAppCerrada(() => new Promise(r => { localStorage.clear(); localStorage.setItem('pieers_drive_pass', 'clave-prueba'); const q = indexedDB.deleteDatabase('pieers_respaldo'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+    await abrir();
+    await pag.evaluate(() => { pvDriveAbrir(); pvDriveListar(); }); await espera(800);
+    await pag.screenshot({ path: path.join(process.env.CAPTURAS || '.', 'drive.png') });
+    await pag.evaluate(id => pvDriveRestaurar(id), subido.id);
+    await confirmar();
+    await pag.waitForEvent('load', { timeout: 8000 }).catch(() => {});
+    await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' }); await espera(500);
+    await pag.evaluate(() => seleccionarModo('comp')); await espera(600);
+    ok(await pag.evaluate(() => historial.length) === 41, 'después de borrar el celular, se restauró desde Drive con 41 lecturas');
+    await pag.evaluate(() => localStorage.setItem('pieers_drive_pass', 'mala'));
+    ok(await pag.evaluate(() => pvDriveSubir(false)) === false && await pag.evaluate(() => localStorage.getItem('pieers_drive_error')) === 'Contraseña incorrecta', 'con contraseña equivocada avisa el error');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
