@@ -459,6 +459,8 @@
         .confirm-btns { display: flex; gap: 8px; }
         /* v27.89: los mensajes respetan los saltos de línea */
         #confirm-msg, #mpt-msg { white-space: pre-line; }
+        /* v27.89: los respaldos son solo para el administrador */
+        html.sy-on:not(.rol-admin) #pv-m-resp, html.sy-on:not(.rol-admin) #pv-m-rest { display: none !important; }
         .btn-confirm-yes { flex: 1; padding: 14px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--rojo), var(--rojo-dark)); color: white; font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1px; box-shadow: 0 2px 8px var(--rojo-glow); }
         .btn-confirm-no  { flex: 1; padding: 14px; border: 1.5px solid var(--gris-borde); border-radius: 10px; background: var(--gris-bg); color: var(--gris-mid); font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; }
 
@@ -1781,8 +1783,8 @@
             <button id="btn-stock-borrar"  class="hidden" onclick="csBorrarDB();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Borrar base guardada</button>
             <div class="menu-section">⚙️ App</div>
             <button onclick="toggleMenu();pvDriveAbrir()">☁️ Respaldo en Google Drive</button>
-            <button onclick="toggleMenu();pvRespaldoExportar()">💾 Respaldo completo (guardar copia)</button>
-            <button onclick="toggleMenu();pvRespaldoImportar()">📥 Restaurar desde un respaldo</button>
+            <button id="pv-m-resp" onclick="toggleMenu();pvRespaldoExportar()">💾 Respaldo completo (guardar copia)</button>
+            <button id="pv-m-rest" onclick="toggleMenu();pvRespaldoImportar()">📥 Restaurar desde un respaldo</button>
             <button onclick="toggleMenu();pvCambiarMiPin()">🔑 Cambiar mi PIN (nube)</button>
             <button onclick="abrirConfigPIN();toggleMenu()">🔐 Configurar PIN de seguridad</button>
             <button onclick="resetearApp();toggleMenu();" class="menu-btn-danger">⚠️ Borrar todo y reiniciar</button>
@@ -15931,6 +15933,12 @@ function pvUsuario() { try { return (typeof pUsuarioActual === 'function' && pUs
 function pvCelular() { try { return (typeof _syDevNom === 'function' && _syDevNom()) || ''; } catch(e) { return ''; } }
 function pvNubeConteo() { try { return !!(typeof syActivo === 'function' && syActivo() && syConteoId); } catch(e) { return false; } }
 function pvPuede(a) { try { return typeof pPuede !== 'function' || pPuede(a); } catch(e) { return true; } }
+// Solo el administrador maneja respaldos. Sin usuarios de la nube, se pide el PIN de la app (si está configurado).
+function pvEsAdmin() { try { return !(typeof syActivo === 'function' && syActivo()) || sySes.r === 'admin'; } catch(e) { return false; } }
+function pvSoloAdmin(accion) {
+    if (!pvEsAdmin()) { showToast('🔒 Los respaldos son solo para el administrador', '#B71C1C', 3500); return; }
+    try { conPIN(accion); } catch(e) { accion(); }
+}
 
 // ── Pantalla completa reutilizable ──
 function pvPantalla(id, titulo, color) {
@@ -16089,7 +16097,8 @@ async function pvRespaldoObjeto() {
     const kardex = await pvAll('kardex');
     return { app: 'PIEERS PRO', tipo: 'respaldo', ver: '27.89', fecha: Date.now(), usuario: pvUsuario(), celular: pvCelular(), ls, vivo, kardex };
 }
-async function pvRespaldoExportar() {
+function pvRespaldoExportar() { pvSoloAdmin(_pvRespaldoExportar); }
+async function _pvRespaldoExportar() {
     try {
         showToast('⏳ Preparando respaldo…', '#111');
         const obj = await pvRespaldoObjeto();
@@ -16125,8 +16134,8 @@ function pvRespaldoDescargar() {
     } catch(e) { showToast('❌ ' + e.message, '#c62828'); }
 }
 function pvRespaldoMarcar() { try { localStorage.setItem('pieers_resp_ultimo', String(Date.now())); } catch(e) {} }
-function pvRespaldoImportar() {
-    if (!pvPuede('borrar')) return showToast('🔒 Solo supervisor o administrador', '#B71C1C');
+function pvRespaldoImportar() { pvSoloAdmin(_pvRespaldoImportar); }
+function _pvRespaldoImportar() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,*/*';
     inp.onchange = () => {
         const f = inp.files && inp.files[0]; if (!f) return;
@@ -16164,6 +16173,7 @@ async function pvRespaldoAplicar(obj) {
 // Recordatorio: si hay conteo y el último respaldo tiene más de 24 h
 function pvRecordarRespaldo() {
     try {
+        if (!pvEsAdmin() || pvDrivePass()) return;   // con Drive el respaldo ya es automático
         const ult = +localStorage.getItem('pieers_resp_ultimo') || 0, hoy = new Date().toDateString();
         if (localStorage.getItem('pieers_resp_aviso') === hoy) return;
         const hayDatos = (localStorage.getItem('p_hist_v8') || '[]').length > 2 || (localStorage.getItem('p_alm_v1') || '{}').length > 2;
@@ -16527,13 +16537,21 @@ function pvDriveAbrir() {
             : 'Último respaldo: <b>' + _pvHace(ult) + '</b>' + (err ? '<br>Error: ' + pvEsc(err) : '') + '<br>Se sube solo cada 15 min si hubo cambios, al guardar un lote y al salir de la app. Este celular se guarda como <b>' + pvEsc(pvDriveNombre()) + '</b>.')
         + '</div></div>'
         + (tienePass ? '<button onclick="pvDriveSubir(true).then(()=>pvDriveAbrir())" style="' + PV_BTN + 'width:100%;background:#1565C0;color:#fff;margin-bottom:8px;">☁️ RESPALDAR AHORA</button>'
-            + '<button onclick="pvDriveListar()" style="' + PV_BTN + 'width:100%;background:#111;color:#fff;margin-bottom:10px;">📥 VER RESPALDOS EN DRIVE (restaurar)</button>' : '')
+            + (pvEsAdmin() ? '<button onclick="pvDriveListar()" style="' + PV_BTN + 'width:100%;background:#111;color:#fff;margin-bottom:10px;">🔐 VER RESPALDOS EN DRIVE (solo administrador)</button>'
+                : '<div style="' + PV_CARD + 'font:600 12px Inter,sans-serif;color:#666;text-align:center;">🔒 Solo el administrador puede ver y restaurar los respaldos.</div>') : '')
         + '<div id="pv-drive-lista"></div>';
 }
+// La contraseña de administrador NO se guarda en el celular: se pide y se recuerda solo mientras la app está abierta
+let _pvAdminPass = '';
 function pvDriveListar() {
+    if (!pvEsAdmin()) return showToast('🔒 Solo el administrador', '#B71C1C');
+    if (!_pvAdminPass) {
+        return pPedirTexto('🔐 Contraseña de administrador', 'Escribe la contraseña de ADMINISTRADOR de los respaldos (no es la de Drive de todos):', '', p => { if (!p) return; _pvAdminPass = p; pvDriveListar(); });
+    }
     const box = document.getElementById('pv-drive-lista');
     box.innerHTML = '<div style="text-align:center;padding:20px;color:#777;">⏳ Buscando respaldos en Drive…</div>';
-    gasRequest({ action: 'backup_list', pass: pvDrivePass() }, function(err, data) {
+    gasRequest({ action: 'backup_list', pass: _pvAdminPass }, function(err, data) {
+        if (data && data.error === 'Contraseña incorrecta') _pvAdminPass = '';
         if (err || !data || !data.ok) { box.innerHTML = '<div style="text-align:center;padding:20px;color:#c62828;font-weight:700;">❌ ' + pvEsc(err ? err.message : (data && data.error) || 'Error') + '</div>'; return; }
         const fs = data.files || [];
         if (!fs.length) { box.innerHTML = '<div style="text-align:center;padding:20px;color:#777;font-weight:700;">Todavía no hay respaldos en Drive.</div>'; return; }
@@ -16549,9 +16567,9 @@ function pvDriveListar() {
     });
 }
 function pvDriveRestaurar(id) {
-    if (!pvPuede('borrar')) return showToast('🔒 Solo supervisor o administrador', '#B71C1C');
+    if (!pvEsAdmin() || !_pvAdminPass) return showToast('🔒 Solo el administrador', '#B71C1C');
     showLoading('Descargando respaldo de Drive…', true);
-    gasRequest({ action: 'get', pass: pvDrivePass(), id }, async function(err, data) {
+    gasRequest({ action: 'get', pass: _pvAdminPass, id }, async function(err, data) {
         try {
             if (err || !data || !data.ok) throw new Error(err ? err.message : (data && data.error) || 'Error');
             const bin = atob(data.data), bytes = new Uint8Array(bin.length);

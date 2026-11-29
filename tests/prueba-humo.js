@@ -119,6 +119,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
             drive['f-' + p.dev] = { id: 'f-' + p.dev, name: 'PIEERS_' + p.dev + '.json.gz', data: p.data, fecha: Date.now(), size: p.data.length * 0.75, desc: JSON.stringify(p.info) };
             return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true }) });
         }
+        // Ver y descargar respaldos exige la contraseña de ADMINISTRADOR
+        if (q.get('pass') !== 'admin-prueba') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Contraseña incorrecta' }) });
         if (q.get('action') === 'backup_list') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, files: Object.values(drive).map(f => ({ id: f.id, name: f.name, size: f.size, fecha: f.fecha, desc: f.desc })) }) });
         if (q.get('action') === 'get') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, name: drive[q.get('id')].name, data: drive[q.get('id')].data }) });
         r.fulfill({ contentType: 'application/json', body: '{"ok":false}' });
@@ -130,7 +132,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(subido && JSON.parse(subido.desc).lecturas === 41, 'Drive guarda cuántas lecturas tiene');
     await conAppCerrada(() => new Promise(r => { localStorage.clear(); localStorage.setItem('pieers_drive_pass', 'clave-prueba'); const q = indexedDB.deleteDatabase('pieers_respaldo'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
     await abrir();
-    await pag.evaluate(() => { pvDriveAbrir(); pvDriveListar(); }); await espera(800);
+    await pag.evaluate(() => { _pvAdminPass = 'admin-prueba'; pvDriveAbrir(); pvDriveListar(); }); await espera(800);
     await pag.screenshot({ path: path.join(process.env.CAPTURAS || '.', 'drive.png') });
     await pag.evaluate(id => pvDriveRestaurar(id), subido.id);
     await confirmar();
@@ -138,6 +140,18 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' }); await espera(500);
     await pag.evaluate(() => seleccionarModo('comp')); await espera(600);
     ok(await pag.evaluate(() => historial.length) === 41, 'después de borrar el celular, se restauró desde Drive con 41 lecturas');
+    console.log('9. Solo el administrador ve los respaldos');
+    const vendedor = await pag.evaluate(() => {
+        const cfg = syCfg, ses = sySes; syCfg = { url: 'x' }; sySes = { id: 'v1', n: 'Vendedor', r: 'vendedor' };
+        _pvAdminPass = ''; pvDriveAbrir();
+        const r = { boton: !!document.querySelector('#pv-drive button[onclick="pvDriveListar()"]'), esAdmin: pvEsAdmin() };
+        pvRespaldoExportar(); r.dialogo = document.getElementById('modal-confirm').style.display === 'flex';
+        syCfg = cfg; sySes = ses; pvCerrar('pv-drive'); return r;
+    });
+    ok(!vendedor.esAdmin && !vendedor.boton, 'un vendedor no ve el botón de respaldos de Drive');
+    ok(!vendedor.dialogo, 'un vendedor no puede descargar el respaldo completo');
+    const conClaveDrive = await pag.evaluate(() => new Promise(r => gasRequest({ action: 'backup_list', pass: pvDrivePass() }, (e, d) => r(d && d.ok))));
+    ok(conClaveDrive === false, 'con la contraseña de Drive de todos NO se pueden listar los respaldos');
     await pag.evaluate(() => localStorage.setItem('pieers_drive_pass', 'mala'));
     ok(await pag.evaluate(() => pvDriveSubir(false)) === false && await pag.evaluate(() => localStorage.getItem('pieers_drive_error')) === 'Contraseña incorrecta', 'con contraseña equivocada avisa el error');
 
