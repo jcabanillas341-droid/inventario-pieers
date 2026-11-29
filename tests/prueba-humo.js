@@ -193,6 +193,17 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(reg && reg.m === 'PUT' && ['id', 'u', 'n', 'tipo', 'fecha', 'hora', 'ts'].every(k => k in d), 'la asistencia llegó en asistencia/<fecha>/<id> con sus datos (formato que lee el administrador)');
     await pag.evaluate(() => { syCfg = null; sySes = null; localStorage.removeItem('pieers_sync_cfg'); });
 
+    console.log('11. Las mejoras visuales son solo para el administrador');
+    const vista = await pag.evaluate(() => {
+        const cfg = syCfg, ses = sySes, r = {};
+        syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
+        sySes = { id: 'a1', n: 'Admin', r: 'admin' }; syAplicarRol(); r.admin = document.documentElement.classList.contains('pv-adm');
+        sySes = { id: 'v1', n: 'Vendedor', r: 'vendedor' }; syAplicarRol(); r.vendedor = document.documentElement.classList.contains('pv-adm');
+        syCfg = cfg; sySes = ses; syAplicarRol(); return r;
+    });
+    ok(vista.admin === true, 'el administrador ve el diseño nuevo');
+    ok(vista.vendedor === false, 'el vendedor sigue viendo la app como siempre');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
