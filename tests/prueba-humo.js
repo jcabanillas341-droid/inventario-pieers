@@ -155,6 +155,44 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     await pag.evaluate(() => localStorage.setItem('pieers_drive_pass', 'mala'));
     ok(await pag.evaluate(() => pvDriveSubir(false)) === false && await pag.evaluate(() => localStorage.getItem('pieers_drive_error')) === 'Contraseña incorrecta', 'con contraseña equivocada avisa el error');
 
+    console.log('10. Asistencia: no se pierde aunque la memoria esté llena y se actualice la app');
+    // Nube simulada (Firebase). Primero sin internet: todo envío falla.
+    let nubeOnline = false; const nube = [];
+    await pag.route(/prueba-default-rtdb\.firebaseio\.com/, async r => {
+        if (!nubeOnline) return r.abort();
+        const m = r.request().method(), u = new URL(r.request().url()).pathname;
+        if (m !== 'GET') nube.push({ m, p: u.replace(/^\/pieers\/[^/]+\//, '').replace(/\.json$/, ''), d: r.request().postData() });
+        r.fulfill({ contentType: 'application/json', body: 'null' });
+    });
+    const asisId = await pag.evaluate(() => {
+        syCfg = { url: 'https://prueba-default-rtdb.firebaseio.com', clave: 'tiendaprueba12345678' };
+        localStorage.setItem('pieers_sync_cfg', JSON.stringify(syCfg));
+        sySes = { id: 'u1', n: 'Ana Prueba', r: 'vendedor' };
+        // Memoria normal llena: la cola no se puede guardar ahí
+        const orig = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k, v) { if (k === 'pieers_sync_cola') throw new Error('QuotaExceededError'); return orig.apply(this, arguments); };
+        _asi.foto = 'data:image/jpeg;base64,AAAA'; _asi.tipo = 'INGRESO'; _asi.huella = ''; _asi.horaOCR = '08:01';
+        try { asiGuardar('2026-11-29', '08:01', false); } catch(e) {}   // la pantalla de asistencia no está abierta en la prueba
+        return syCola.find(o => /^asistencia\//.test(o.p)).d.id;
+    });
+    await espera(3500);
+    ok(await pag.evaluate(() => !localStorage.getItem('pieers_sync_cola')), 'la memoria normal NO pudo guardar la cola (simulado)');
+    // El vendedor toca "ACTUALIZAR AHORA" sin internet → la app se recarga
+    await pag.evaluate(() => { window.pAvisoNuevaVersion('v99.0'); document.getElementById('p-nv-si').click(); });
+    await pag.waitForEvent('load', { timeout: 30000 }).catch(() => {});
+    await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' });
+    await espera(2500);
+    const recuperada = await pag.evaluate(() => syCola.filter(o => /^(asistencia|asisFotos)\//.test(o.p)).length);
+    ok(recuperada === 2, 'después de actualizar, la asistencia y su foto siguen pendientes (' + recuperada + ')');
+    // Vuelve el internet → llega a la nube con el formato de siempre
+    nubeOnline = true;
+    await pag.evaluate(() => syFlush()); await espera(1500);
+    const reg = nube.find(x => x.p === 'asistencia/2026-11-29/' + asisId);
+    ok(!!nube.find(x => x.p === 'asisFotos/' + asisId), 'la foto llegó a la nube');
+    const d = reg ? JSON.parse(reg.d) : {};
+    ok(reg && reg.m === 'PUT' && ['id', 'u', 'n', 'tipo', 'fecha', 'hora', 'ts'].every(k => k in d), 'la asistencia llegó en asistencia/<fecha>/<id> con sus datos (formato que lee el administrador)');
+    await pag.evaluate(() => { syCfg = null; sySes = null; localStorage.removeItem('pieers_sync_cfg'); });
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');

@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.89 — 29/Nov/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.90 — 29/Nov/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.89 — 29/Nov/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.90 — 29/Nov/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -16585,5 +16585,72 @@ function pvDriveRestaurar(id) {
                 () => pvRespaldoAplicar(obj));
         } catch(e) { hideLoading(); showToast('❌ No se pudo restaurar: ' + e.message, '#c62828', 5000); }
     });
+}
+
+// ════════════════ 8. COLA DE ENVÍOS A LA NUBE A PRUEBA DE PÉRDIDAS (v27.90) ════════════════
+// Asistencias, afiliados y demás envíos esperan en una cola hasta que hay internet. Esa cola
+// vivía solo en la memoria normal del celular: si estaba llena (bases grandes), no se guardaba y
+// se perdía al cerrar la app o al tocar "ACTUALIZAR AHORA". Ahora la cola tiene copia en la
+// memoria grande (IndexedDB), se recupera al abrir, y la app no se recarga con envíos pendientes.
+let _pvColaFirma = '';
+function _pvColaFirmaAct() { try { const c = syCola || []; return c.length ? c.length + '|' + c[0].m + c[0].p + '|' + c[c.length - 1].m + c[c.length - 1].p : '0'; } catch(e) { return '?'; } }
+function pvColaRespaldar(forzar) {
+    try {
+        if (typeof syCola === 'undefined') return Promise.resolve();
+        const f = _pvColaFirmaAct();
+        if (!forzar && f === _pvColaFirma) return Promise.resolve();
+        _pvColaFirma = f;
+        return pvPut('kv', { ts: Date.now(), ops: syCola.slice() }, 'cola');
+    } catch(e) { return Promise.resolve(); }
+}
+if (typeof syEncolar === 'function') {
+    const _pvEncolarOrig = syEncolar;
+    syEncolar = function() { const r = _pvEncolarOrig.apply(this, arguments); pvColaRespaldar(true); return r; };
+}
+setInterval(() => pvColaRespaldar(false), 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pvColaRespaldar(true); });
+window.addEventListener('pagehide', () => pvColaRespaldar(true));
+// Al abrir: si la memoria normal perdió envíos pendientes, se recuperan de la copia y se envían.
+// Volver a enviar algo que ya llegó no duplica nada: cada envío escribe siempre en el mismo lugar.
+async function pvColaRecuperar() {
+    try {
+        if (typeof syCola === 'undefined') return;
+        const c = await pvGet('kv', 'cola');
+        if (!c || !c.ops || !c.ops.length) return;
+        const clave = op => op.m + ' ' + op.p;
+        const ya = new Set(syCola.map(clave));
+        const faltan = c.ops.filter(op => op && op.p && !ya.has(clave(op)));
+        if (!faltan.length) return;
+        syCola.unshift.apply(syCola, faltan);   // los más antiguos primero
+        try { localStorage.setItem(SY_K.cola, JSON.stringify(syCola)); } catch(e) {}
+        pvColaRespaldar(true);
+        const asis = faltan.filter(op => /^asistencia\//.test(op.p)).length, afi = faltan.filter(op => /^afiliados\//.test(op.p)).length;
+        if (asis || afi) showToast('📤 Se recuperaron ' + (asis ? asis + ' asistencia(s) ' : '') + (afi ? afi + ' afiliado(s) ' : '') + 'sin enviar — enviando…', '#1565C0', 5000);
+        if (typeof syFlush === 'function') syFlush();
+    } catch(e) {}
+}
+setTimeout(pvColaRecuperar, 1500);
+// "ACTUALIZAR AHORA": primero se envía lo pendiente (máx. 25 s); si no hay internet, se guarda y se actualiza igual
+async function pvRecargarSeguro() {
+    try {
+        const pend = () => (typeof syCola !== 'undefined' ? syCola.length : 0);
+        if (pend() && navigator.onLine) {
+            showLoading('Enviando ' + pend() + ' pendiente(s) antes de actualizar…');
+            try { syFlush(); } catch(e) {}
+            const t0 = Date.now();
+            while (pend() && Date.now() - t0 < 25000) await new Promise(r => setTimeout(r, 500));
+            hideLoading();
+        }
+        await pvColaRespaldar(true);
+    } catch(e) {}
+    location.reload();
+}
+if (typeof window.pAvisoNuevaVersion === 'function') {
+    const _pvAvisoOrig = window.pAvisoNuevaVersion;
+    window.pAvisoNuevaVersion = function() {
+        const r = _pvAvisoOrig.apply(this, arguments);
+        const b = document.getElementById('p-nv-si'); if (b) b.onclick = pvRecargarSeguro;
+        return r;
+    };
 }
 </script>
