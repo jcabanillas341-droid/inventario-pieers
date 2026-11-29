@@ -1,0 +1,162 @@
+// Prueba automática de PIEERS PRO: abre la app en un navegador y revisa que
+// los módulos principales y las funciones de protección de datos funcionen.
+// Uso: node tests/prueba-humo.js   (necesita Playwright con Chromium)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+
+const RAIZ = path.join(__dirname, '..');
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
+const srv = http.createServer((q, r) => {
+    let f = decodeURIComponent(q.url.split('?')[0]).replace(/^\/inventario-pieers/, '');
+    if (f === '/' || f === '') f = '/index.html';
+    const p = path.join(RAIZ, f);
+    if (!p.startsWith(RAIZ) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'Content-Type': TIPOS[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r);
+});
+
+let fallos = 0;
+const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fallos++; };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+    await new Promise(r => srv.listen(0, r));
+    const url = 'http://127.0.0.1:' + srv.address().port + '/inventario-pieers/index.html';
+    const nav = await chromium.launch();
+    const ctx = await nav.newContext({ acceptDownloads: true, serviceWorkers: 'block', viewport: { width: 400, height: 800 } });
+    const pag = await ctx.newPage();
+    const errores = [];
+    pag.on('pageerror', e => errores.push(e.message));
+    // Sin internet de terceros en la prueba: fuentes y CDN se bloquean (la app debe abrir igual)
+    await pag.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    // La prueba no inicia sesión en la nube: se oculta la pantalla de ingreso
+    const abrir = async () => { await pag.goto(url); await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' }); await espera(500); };
+    // Borra datos con la app CERRADA (la app guarda todo al cerrarse, igual que en el celular)
+    const conAppCerrada = async (fn, arg) => { await pag.goto(url.replace('index.html', 'manifest.json')); await pag.evaluate(fn, arg); };
+    const confirmar = async () => { await pag.waitForSelector('#modal-confirm', { state: 'visible', timeout: 5000 }); await pag.click('#btn-confirm-yes'); };
+
+    console.log('1. Abrir la app');
+    await abrir();
+    ok(errores.length === 0, 'abre sin errores de JavaScript ' + (errores.length ? JSON.stringify(errores) : ''));
+    ok(await pag.evaluate(() => /v27\.\d+/.test(document.getElementById('sel-version').textContent)), 'muestra la versión');
+
+    console.log('2. Conteo con copia de respaldo');
+    await pag.evaluate(() => { seleccionarModo('comp'); maestroMap = new Map(); for (let i = 0; i < 50; i++) maestroMap.set(String(7750000000000 + i), { exp: 2, real: 0 }); totalEsp = 100; saveComp(); });
+    await pag.evaluate(() => { for (let i = 0; i < 40; i++) procesarCodigo(String(7750000000000 + (i % 30))); });
+    await espera(4500);
+    const vivo = await pag.evaluate(async () => { const v = await pvLeerVivo(); return v ? v.hist.length : -1; });
+    ok(vivo === 40, 'la copia en IndexedDB tiene las 40 lecturas (tiene ' + vivo + ')');
+
+    console.log('3. Si se pierde la memoria normal, se recupera el conteo');
+    await conAppCerrada(() => localStorage.removeItem('p_hist_v8'));
+    await abrir();
+    await pag.evaluate(() => seleccionarModo('comp'));
+    await confirmar();
+    await espera(300);
+    ok(await pag.evaluate(() => historial.length) === 40, 'conteo recuperado con 40 lecturas');
+    ok(await pag.evaluate(async () => (await pvAll('snaps')).length) >= 1, 'se guardó una foto del conteo');
+
+    console.log('4. Reiniciar guarda foto antes de borrar');
+    await pag.evaluate(() => resetearModulo()); await confirmar(); await espera(800);
+    const fotos = await pag.evaluate(async () => (await pvAll('snaps')).map(s => s.motivo));
+    ok(fotos.includes('Antes de reiniciar el conteo'), 'foto "Antes de reiniciar el conteo" existe');
+    ok(await pag.evaluate(() => historial.length) === 0, 'el conteo quedó en cero');
+    await pag.evaluate(() => pvRecuperarAbrir()); await espera(600);
+    await pag.evaluate(() => { const i = window._pvListaRec.findIndex(s => s.motivo === 'Antes de reiniciar el conteo'); pvRecuperar(i); });
+    await confirmar(); await espera(600);
+    ok(await pag.evaluate(() => historial.length) === 40, 'se recuperó el conteo reiniciado desde 🛟 Recuperar conteo');
+    await pag.evaluate(() => pvCerrar('pv-recuperar'));
+
+    console.log('5. Reconteo de diferencias');
+    await pag.evaluate(() => { localStorage.removeItem('pieers_reconteo'); pvReconteoAbrir(); });
+    const nDif = await pag.evaluate(() => pvReconteoLista().length);
+    // 40 lecturas sobre 30 códigos: 0-9 dos veces (cuadran), 10-29 una vez, 30-49 ninguna
+    ok(nDif === 40, 'lista 40 códigos con diferencia (lista ' + nDif + ')');
+    await pag.evaluate(() => { pvReconteoScan('7750000000010'); pvReconteoScan('7750000000010'); pvReconteoAjustar('7750000000045', 0); });
+    await pag.screenshot({ path: path.join(process.env.CAPTURAS || '.', 'reconteo.png') });
+    await pag.evaluate(() => pvReconteoAplicar()); await confirmar(); await espera(400);
+    const r0 = await pag.evaluate(() => maestroMap.get('7750000000010').real);
+    ok(r0 === 2, 'el código recontado quedó con 2 (quedó ' + r0 + ')');
+    ok(await pag.evaluate(() => pvReconteoLista().length) === 39, 'quedan 39 diferencias');
+    ok(await pag.evaluate(() => maestroMap.get('7750000000045').real) === 0, 'el código marcado NO HAY quedó en 0');
+    ok(await pag.evaluate(() => historial.length) === 41, 'el conteo total pasó de 40 a 41 lecturas');
+
+    console.log('6. Almacén: kardex y stock bajo');
+    await pag.evaluate(() => { seleccionarModo('alm'); almMap = new Map([['7750000000001', { desc: 'POLO TEST', stock: 3 }], ['7750000000002', { desc: 'JEAN TEST', stock: 0 }]]); almModo = 'retiro'; almRegistrarPorCodigo('7750000000001', '', 1); almModo = 'ingreso'; almRegistrarPorCodigo('7750000000001', '', 2); almDeshacer(); });
+    await espera(600);
+    const kx = await pag.evaluate(async () => (await pvAll('kardex')).map(e => e.tipo));
+    ok(kx.includes('RETIRO') && kx.includes('INGRESO') && kx.includes('DESHACER INGRESO'), 'kardex registra retiro, ingreso y deshacer (' + kx.join(', ') + ')');
+    await pag.evaluate(() => pvKardexAbrir()); await espera(600);
+    ok(await pag.evaluate(() => document.querySelectorAll('#pv-kx-lista > div').length) === 3, 'el kardex muestra los 3 movimientos');
+    await pag.screenshot({ path: path.join(process.env.CAPTURAS || '.', 'kardex.png') });
+    await pag.evaluate(() => { pvCerrar('pv-kardex'); pvStockBajoAbrir(); }); await espera(300);
+    ok(await pag.evaluate(() => _pvBajo.length) === 2, 'stock bajo lista 2 códigos (≤ 2 unidades)');
+    await pag.evaluate(() => pvCerrar('pv-bajo'));
+
+    console.log('7. Respaldo completo y restauración');
+    await pag.evaluate(() => { seleccionarModo('comp'); pvRespaldoExportar(); });
+    await pag.waitForSelector('#modal-confirm', { state: 'visible' });
+    const [desc] = await Promise.all([pag.waitForEvent('download'), pag.click('#btn-confirm-replace')]);
+    const archivo = path.join(require('os').tmpdir(), 'pieers_resp_prueba.json');
+    await desc.saveAs(archivo);
+    const resp = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+    ok(resp.app === 'PIEERS PRO' && resp.vivo && resp.vivo.hist.length === 41 && resp.kardex.length === 3, 'el archivo trae conteo (41) y kardex (3)');
+    ok(!('pieers_dev_id' in resp.ls), 'el archivo no copia la identidad del celular');
+    await conAppCerrada(() => new Promise(r => { localStorage.clear(); const q = indexedDB.deleteDatabase('pieers_respaldo'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+    await abrir();
+    await pag.evaluate(o => pvRespaldoAplicar(o), resp);
+    await pag.waitForEvent('load', { timeout: 8000 }).catch(() => {});
+    await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' }); await espera(500);
+    await pag.evaluate(() => seleccionarModo('comp')); await espera(600);
+    ok(await pag.evaluate(() => historial.length) === 41, 'después de restaurar, el conteo tiene 41 lecturas');
+
+    console.log('8. Respaldo en Google Drive (Drive simulado)');
+    const drive = {};   // imita al Apps Script: guarda lo que llega por POST
+    await pag.route(/pieers-proxy\.jcabanillas341\.workers\.dev/, async r => {
+        const q = new URL(r.request().url()).searchParams;
+        if (r.request().method() === 'POST') {
+            const p = JSON.parse(r.request().postData());
+            if (p.pass !== 'clave-prueba') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Contraseña incorrecta' }) });
+            drive['f-' + p.dev] = { id: 'f-' + p.dev, name: 'PIEERS_' + p.dev + '.json.gz', data: p.data, fecha: Date.now(), size: p.data.length * 0.75, desc: JSON.stringify(p.info) };
+            return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+        }
+        // Ver y descargar respaldos exige la contraseña de ADMINISTRADOR
+        if (q.get('pass') !== 'admin-prueba') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Contraseña incorrecta' }) });
+        if (q.get('action') === 'backup_list') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, files: Object.values(drive).map(f => ({ id: f.id, name: f.name, size: f.size, fecha: f.fecha, desc: f.desc })) }) });
+        if (q.get('action') === 'get') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, name: drive[q.get('id')].name, data: drive[q.get('id')].data }) });
+        r.fulfill({ contentType: 'application/json', body: '{"ok":false}' });
+    });
+    await pag.evaluate(() => localStorage.setItem('pieers_drive_pass', 'clave-prueba'));
+    ok(await pag.evaluate(() => pvDriveSubir(true)) === true, 'el respaldo se sube a Drive');
+    const subido = Object.values(drive)[0];
+    ok(subido && subido.data.length < 40000, 'el respaldo va comprimido (' + (subido ? Math.round(subido.data.length / 1024) : 0) + ' KB)');
+    ok(subido && JSON.parse(subido.desc).lecturas === 41, 'Drive guarda cuántas lecturas tiene');
+    await conAppCerrada(() => new Promise(r => { localStorage.clear(); localStorage.setItem('pieers_drive_pass', 'clave-prueba'); const q = indexedDB.deleteDatabase('pieers_respaldo'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+    await abrir();
+    await pag.evaluate(() => { _pvAdminPass = 'admin-prueba'; pvDriveAbrir(); pvDriveListar(); }); await espera(800);
+    await pag.screenshot({ path: path.join(process.env.CAPTURAS || '.', 'drive.png') });
+    await pag.evaluate(id => pvDriveRestaurar(id), subido.id);
+    await confirmar();
+    await pag.waitForEvent('load', { timeout: 8000 }).catch(() => {});
+    await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' }); await espera(500);
+    await pag.evaluate(() => seleccionarModo('comp')); await espera(600);
+    ok(await pag.evaluate(() => historial.length) === 41, 'después de borrar el celular, se restauró desde Drive con 41 lecturas');
+    console.log('9. Solo el administrador ve los respaldos');
+    const vendedor = await pag.evaluate(() => {
+        const cfg = syCfg, ses = sySes; syCfg = { url: 'x' }; sySes = { id: 'v1', n: 'Vendedor', r: 'vendedor' };
+        _pvAdminPass = ''; pvDriveAbrir();
+        const r = { boton: !!document.querySelector('#pv-drive button[onclick="pvDriveListar()"]'), esAdmin: pvEsAdmin() };
+        pvRespaldoExportar(); r.dialogo = document.getElementById('modal-confirm').style.display === 'flex';
+        syCfg = cfg; sySes = ses; pvCerrar('pv-drive'); return r;
+    });
+    ok(!vendedor.esAdmin && !vendedor.boton, 'un vendedor no ve el botón de respaldos de Drive');
+    ok(!vendedor.dialogo, 'un vendedor no puede descargar el respaldo completo');
+    const conClaveDrive = await pag.evaluate(() => new Promise(r => gasRequest({ action: 'backup_list', pass: pvDrivePass() }, (e, d) => r(d && d.ok))));
+    ok(conClaveDrive === false, 'con la contraseña de Drive de todos NO se pueden listar los respaldos');
+    await pag.evaluate(() => localStorage.setItem('pieers_drive_pass', 'mala'));
+    ok(await pag.evaluate(() => pvDriveSubir(false)) === false && await pag.evaluate(() => localStorage.getItem('pieers_drive_error')) === 'Contraseña incorrecta', 'con contraseña equivocada avisa el error');
+
+    ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
+    await nav.close(); srv.close();
+    console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
+    process.exit(fallos ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

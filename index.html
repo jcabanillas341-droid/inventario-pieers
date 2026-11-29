@@ -457,6 +457,10 @@
         .confirm-title { font-family: 'Barlow', sans-serif; font-size: 20px; font-weight: 900; color: var(--rojo); text-align: center; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
         .confirm-msg { font-size: 13px; color: #111111; text-align: center; line-height: 1.6; margin-bottom: 18px; font-family: 'Inter', sans-serif; }
         .confirm-btns { display: flex; gap: 8px; }
+        /* v27.89: los mensajes respetan los saltos de línea */
+        #confirm-msg, #mpt-msg { white-space: pre-line; }
+        /* v27.89: los respaldos son solo para el administrador */
+        html.sy-on:not(.rol-admin) #pv-m-resp, html.sy-on:not(.rol-admin) #pv-m-rest { display: none !important; }
         .btn-confirm-yes { flex: 1; padding: 14px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--rojo), var(--rojo-dark)); color: white; font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1px; box-shadow: 0 2px 8px var(--rojo-glow); }
         .btn-confirm-no  { flex: 1; padding: 14px; border: 1.5px solid var(--gris-borde); border-radius: 10px; background: var(--gris-bg); color: var(--gris-mid); font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; }
 
@@ -1638,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.88 — 29/Nov/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.89 — 29/Nov/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -1741,6 +1745,8 @@
             <button id="btn-comp-importar" class="hidden" onclick="toggleMenu();importarConteoArchivo()">📥 Subir conteo desde archivo (TXT/Excel)</button>
             <button id="btn-comp-guardar"  class="hidden" onclick="guardarLote();toggleMenu()">💾 Guardar Lote</button>
             <button id="btn-comp-reportes" class="hidden" onclick="toggleMenu();abrirModal('modalLotes')">📋 Reportes guardados</button>
+            <button id="btn-comp-reconteo" class="hidden" onclick="toggleMenu();pvReconteoAbrir()">🔁 Reconteo de diferencias</button>
+            <button id="btn-comp-recuperar" class="hidden" onclick="toggleMenu();pvRecuperarAbrir()">🛟 Recuperar conteo</button>
             <button id="btn-comp-reiniciar" class="hidden" onclick="resetearModulo();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Reiniciar comparativo</button>
             <div id="menu-sec-alm" class="menu-section hidden">🏪 Almacén</div>
             <button id="btn-carga-alm"     class="hidden" onclick="abrirSubCarga('alm');toggleMenu()">📂 CARGAR INVENTARIO</button>
@@ -1750,6 +1756,8 @@
             <button id="btn-alm-guardar"   class="hidden" onclick="almGuardarSnapshot();toggleMenu()">💾 Guardar informe</button>
             <button id="btn-alm-exportar"  class="hidden" onclick="almExportar();toggleMenu()">📊 Exportar a Excel</button>
             <button id="btn-alm-informes"  class="hidden" onclick="abrirModalAlmInformes();toggleMenu()">📋 Ver Informes</button>
+            <button id="btn-alm-kardex"    class="hidden" onclick="toggleMenu();pvKardexAbrir()">🧾 Kardex (historial de movimientos)</button>
+            <button id="btn-alm-bajo"      class="hidden" onclick="toggleMenu();pvStockBajoAbrir()">⚠️ Stock bajo y agotados</button>
             <button id="btn-alm-reiniciar" class="hidden" onclick="resetearModulo();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Reiniciar almacén</button>
             <div id="menu-sec-stock" class="menu-section hidden">📦 Consultar Precio y Stock</div>
             <!-- Botones de modo: STOCK+PRECIOS, SOLO STOCK, SOLO PRECIOS -->
@@ -1774,6 +1782,10 @@
             <button id="btn-cs-cambios"    class="hidden" onclick="csVerCambiosPrecio();toggleMenu()">🔔 Cambios de precio (antes / ahora)</button>
             <button id="btn-stock-borrar"  class="hidden" onclick="csBorrarDB();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Borrar base guardada</button>
             <div class="menu-section">⚙️ App</div>
+            <button onclick="toggleMenu();pvDriveAbrir()">☁️ Respaldo en Google Drive</button>
+            <button id="pv-m-resp" onclick="toggleMenu();pvRespaldoExportar()">💾 Respaldo completo (guardar copia)</button>
+            <button id="pv-m-rest" onclick="toggleMenu();pvRespaldoImportar()">📥 Restaurar desde un respaldo</button>
+            <button onclick="toggleMenu();pvCambiarMiPin()">🔑 Cambiar mi PIN (nube)</button>
             <button onclick="abrirConfigPIN();toggleMenu()">🔐 Configurar PIN de seguridad</button>
             <button onclick="resetearApp();toggleMenu();" class="menu-btn-danger">⚠️ Borrar todo y reiniciar</button>
         </div>
@@ -2087,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.88 — 29/Nov/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.89 — 29/Nov/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -2609,10 +2621,10 @@ function seleccionarModo(modo) {
 
         const compFileBtns = $('comp-file-btns');
         if (compFileBtns) compFileBtns.style.display = 'none';
-        ['btn-carga-comp','btn-comp-alm','btn-comp-importar','btn-comp-guardar','btn-comp-reportes','btn-comp-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.add('hidden'); });
+        ['btn-carga-comp','btn-comp-alm','btn-comp-importar','btn-comp-guardar','btn-comp-reportes','btn-comp-reconteo','btn-comp-recuperar','btn-comp-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.add('hidden'); });
         $s('menu-sec-alm').classList.add('hidden');
         $s('menu-sec-comp').classList.add('hidden');
-        ['btn-carga-alm','btn-alm-buscar','btn-alm-retiro','btn-alm-deshacer','btn-alm-guardar','btn-alm-exportar','btn-alm-informes','btn-alm-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.add('hidden'); });
+        ['btn-carga-alm','btn-alm-buscar','btn-alm-retiro','btn-alm-deshacer','btn-alm-guardar','btn-alm-exportar','btn-alm-informes','btn-alm-kardex','btn-alm-bajo','btn-alm-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.add('hidden'); });
         const secStock=$('menu-sec-stock'); if(secStock) secStock.classList.add('hidden');
         ['btn-modos-cs','btn-carga-cs','btn-stock-buscar','btn-cs-libros','btn-cs-cambios','btn-stock-export','btn-stock-borrar'].forEach(id => { const el=$(id); if(el) { el.classList.add('hidden'); el.style.display='none'; } });
         const bgl = $('btn-guardar-lote'); if(bgl) bgl.style.display = 'block';
@@ -2629,7 +2641,7 @@ function seleccionarModo(modo) {
             document.body.className = 'modo-comp' + (localStorage.getItem('pieers_luz') === 'oscuro' ? ' modo-oscuro' : '');
             $s('badge-txt').textContent = 'INVENTARIO';
             $s('menu-sec-comp').classList.remove('hidden');
-            ['btn-carga-comp','btn-comp-alm','btn-comp-importar','btn-comp-guardar','btn-comp-reportes','btn-comp-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.remove('hidden'); });
+            ['btn-carga-comp','btn-comp-alm','btn-comp-importar','btn-comp-guardar','btn-comp-reportes','btn-comp-reconteo','btn-comp-recuperar','btn-comp-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.remove('hidden'); });
             $s('vista-comp').classList.remove('hidden');
             
             if (compFileBtns) compFileBtns.style.display = 'flex';
@@ -2666,7 +2678,7 @@ function seleccionarModo(modo) {
             document.body.className = 'modo-alm' + (localStorage.getItem('pieers_luz') === 'oscuro' ? ' modo-oscuro' : '');
             $s('badge-txt').textContent = 'ALMACÉN';
             $s('menu-sec-alm').classList.remove('hidden');
-            ['btn-carga-alm','btn-alm-buscar','btn-alm-retiro','btn-alm-deshacer','btn-alm-guardar','btn-alm-exportar','btn-alm-informes','btn-alm-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.remove('hidden'); });
+            ['btn-carga-alm','btn-alm-buscar','btn-alm-retiro','btn-alm-deshacer','btn-alm-guardar','btn-alm-exportar','btn-alm-informes','btn-alm-kardex','btn-alm-bajo','btn-alm-reiniciar'].forEach(id => { const el=$(id); if(el) el.classList.remove('hidden'); });
             if(bgl) bgl.style.display = 'none';
             const csw2=document.getElementById('comp-search-wrap'); if(csw2) csw2.style.display='none';
             $s('vista-alm').classList.remove('hidden');
@@ -2757,7 +2769,10 @@ function saveComp() {
         if (descripcionMap.size > 0) localStorage.setItem('p_desc_v8', JSON.stringify(Object.fromEntries(descripcionMap)));
         if (guiaMap.size > 0) localStorage.setItem('p_guiamap_v8', JSON.stringify(Object.fromEntries(guiaMap)));
         localStorage.setItem('p_guias_v8', JSON.stringify(guiasCargadas));
-    } catch(e) { showToast('⚠️ Error al guardar', '#c62828'); }
+        window._pvFalloLS = null;
+    } catch(e) { window._pvFalloLS = e; showToast('⚠️ Error al guardar', '#c62828'); }
+    // v27.89: copia de seguridad del conteo en la memoria grande del celular (IndexedDB)
+    try { if (typeof pvVivoProgramar === 'function') pvVivoProgramar(); } catch(e) {}
 }
 function saveLotes() { try { localStorage.setItem('p_lotes_v8', JSON.stringify(lotes)); } catch(e) {} }
 
@@ -4443,6 +4458,8 @@ function resetearModulo() {
         : '¿Reiniciar el conteo actual?\n\nSe borra SOLO lo que estás leyendo ahora (maestro, conteo y avance de pantalla).\n✅ Los reportes guardados y sus bases NO se borran: puedes reanudarlos cuando quieras.';
     mostrarConfirm('🗑️ Reiniciar ' + mod, msg, () => {
         if (modoActual === 'comp') {
+            // v27.89: foto del conteo antes de borrarlo (se puede recuperar en 🛟 Recuperar conteo)
+            try { pvSnapshot('Antes de reiniciar el conteo'); pvVivoBorrar(); } catch(e) {}
             // Borrar TODO lo del comparativo del localStorage
             // v27.24: los REPORTES GUARDADOS (p_lotes_v8) NO se borran
             ['p_maestro_v8','p_hist_v8','p_total_v8','p_desc_v8','p_guiamap_v8','p_guias_v8'].forEach(k => localStorage.removeItem(k));
@@ -4465,6 +4482,8 @@ function resetearModulo() {
 
 function resetearApp() {
     conPIN(() => mostrarConfirm('⚠️ Resetear TODO','Se eliminarán TODOS los datos de TODOS los módulos (Comparativo, Almacén, Consultar Stock, Ticket): bases, precios, promo color, ventas guardadas, etc. No se puede deshacer.', () => {
+        // v27.89: foto del conteo antes de borrar todo (se conserva en 🛟 Recuperar conteo)
+        try { pvSnapshot('Antes de borrar todo'); pvVivoBorrar(); } catch(e) {}
         // Borrar TODAS las claves de la app de localStorage (los 4 módulos)
         [
             // Comparativo
@@ -10797,6 +10816,7 @@ function syAlmReconciliar(movs) {
         const v = almMap.get(mv.cod);
         if (mv.tipo === 'RETIRO') v.stock = Math.max(0, v.stock - mv.cant); else v.stock += mv.cant;
         almMovs.push({ cod: mv.cod, tipo: mv.tipo, cant: mv.cant, stockPost: v.stock, ts: mv.t, u: mv.u, _ids: [id] });
+        try { pvKardex({ cod: mv.cod, desc: v.desc || '', tipo: mv.tipo, cant: mv.cant, stockPost: v.stock, ts: mv.t, u: mv.u || '', dev: 'Otro celular (nube)' }); } catch(e) {}
         syAlmIds[id] = { cod: mv.cod, tipo: mv.tipo, cant: mv.cant };
         cambios++;
     });
@@ -15864,3 +15884,706 @@ async function asiExcel() {
  f(); addEventListener('resize',f); addEventListener('orientationchange',function(){setTimeout(f,300);}); setTimeout(f,500); })();
 </script>
 
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+//  v27.89 — PROTECCIÓN DE DATOS
+//  · Copia del conteo en IndexedDB (no se pierde si la memoria normal se llena)
+//  · Fotos automáticas del conteo + 🛟 Recuperar conteo
+//  · 💾 Respaldo completo en un archivo / 📥 Restaurar
+//  · 🧾 Kardex de almacén (quién, qué, cuánto, cuándo, desde qué celular)
+//  · 🔁 Reconteo guiado de diferencias
+//  · ⚠️ Stock bajo y agotados
+//  · 🔑 PIN personal (pide cambiar el PIN que viene del DNI)
+// ══════════════════════════════════════════════════════════════════════════
+let _pvDB = null;
+function pvIdb() {
+    return new Promise((res, rej) => {
+        if (_pvDB) return res(_pvDB);
+        try {
+            const r = indexedDB.open('pieers_respaldo', 1);
+            r.onupgradeneeded = () => {
+                const d = r.result;
+                if (!d.objectStoreNames.contains('kv'))     d.createObjectStore('kv');
+                if (!d.objectStoreNames.contains('snaps'))  d.createObjectStore('snaps',  { keyPath: 'id', autoIncrement: true });
+                if (!d.objectStoreNames.contains('kardex')) d.createObjectStore('kardex', { keyPath: 'id', autoIncrement: true });
+            };
+            r.onsuccess = () => { _pvDB = r.result; _pvDB.onversionchange = () => { try { _pvDB.close(); } catch(e) {} _pvDB = null; }; res(_pvDB); };
+            r.onerror = () => rej(r.error);
+        } catch(e) { rej(e); }
+    });
+}
+function _pvReq(store, mode, fn) {
+    return pvIdb().then(db => new Promise(res => {
+        try {
+            const tx = db.transaction(store, mode), q = fn(tx.objectStore(store));
+            let out = null;
+            if (q) q.onsuccess = () => { out = q.result; };
+            tx.oncomplete = () => res(out === undefined ? null : out);
+            tx.onerror = tx.onabort = () => res(null);
+        } catch(e) { res(null); }
+    })).catch(() => null);
+}
+const pvGet = (st, k)    => _pvReq(st, 'readonly',  s => s.get(k));
+const pvAll = (st)       => _pvReq(st, 'readonly',  s => s.getAll()).then(r => r || []);
+const pvPut = (st, v, k) => _pvReq(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k));
+const pvDel = (st, k)    => _pvReq(st, 'readwrite', s => s.delete(k));
+function pvHora(ts) { try { const d = new Date(ts), z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); } catch(e) { return ''; } }
+function pvEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function pvUsuario() { try { return (typeof pUsuarioActual === 'function' && pUsuarioActual()) || ''; } catch(e) { return ''; } }
+function pvCelular() { try { return (typeof _syDevNom === 'function' && _syDevNom()) || ''; } catch(e) { return ''; } }
+function pvNubeConteo() { try { return !!(typeof syActivo === 'function' && syActivo() && syConteoId); } catch(e) { return false; } }
+function pvPuede(a) { try { return typeof pPuede !== 'function' || pPuede(a); } catch(e) { return true; } }
+// Solo el administrador maneja respaldos. Sin usuarios de la nube, se pide el PIN de la app (si está configurado).
+function pvEsAdmin() { try { return !(typeof syActivo === 'function' && syActivo()) || sySes.r === 'admin'; } catch(e) { return false; } }
+function pvSoloAdmin(accion) {
+    if (!pvEsAdmin()) { showToast('🔒 Los respaldos son solo para el administrador', '#B71C1C', 3500); return; }
+    try { conPIN(accion); } catch(e) { accion(); }
+}
+
+// ── Pantalla completa reutilizable ──
+function pvPantalla(id, titulo, color) {
+    let m = document.getElementById(id);
+    if (!m) {
+        m = document.createElement('div'); m.id = id;
+        m.style.cssText = 'display:none;position:fixed;inset:0;z-index:7800;background:#F2F2F4;flex-direction:column;font-family:Inter,sans-serif;';
+        m.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:#111;border-bottom:3px solid ' + color + ';flex-shrink:0;">'
+            + '<div class="pv-tit" style="flex:1;color:#fff;font:400 22px \'Bebas Neue\',Barlow,sans-serif;letter-spacing:1.5px;"></div>'
+            + '<button onclick="pvCerrar(\'' + id + '\')" style="background:#2a2a2a;color:#fff;border:1px solid #444;border-radius:10px;padding:8px 12px;font-weight:800;">✕ CERRAR</button></div>'
+            + '<div class="pv-body" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 90px;"></div>';
+        document.body.appendChild(m);
+    }
+    m.querySelector('.pv-tit').textContent = titulo;
+    m.style.display = 'flex';
+    return m.querySelector('.pv-body');
+}
+function pvCerrar(id) {
+    const m = document.getElementById(id); if (m) m.style.display = 'none';
+    try { if (modoActual === 'comp') focusScanner(); } catch(e) {}
+}
+const PV_BTN = 'padding:12px 10px;border:none;border-radius:12px;font:800 13px Inter,sans-serif;cursor:pointer;';
+const PV_CARD = 'background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.07);';
+
+// ════════════════ 1. COPIA DEL CONTEO + FOTOS ════════════════
+function pvEstadoComp() {
+    return JSON.parse(JSON.stringify({
+        ts: Date.now(), hist: historial, maestro: Object.fromEntries(maestroMap),
+        desc: descripcionMap.size ? Object.fromEntries(descripcionMap) : null,
+        guiamap: guiaMap.size ? Object.fromEntries(guiaMap) : null,
+        guias: guiasCargadas, total: totalEsp, lote: window._loteReanudado || ''
+    }));
+}
+function pvTieneConteo() { return historial.length > 0 || maestroMap.size > 0; }
+let _pvVivoT = null, _pvUltSnap = 0, _pvUltSnapLen = -1, _pvAvisoLS = false;
+function pvVivoProgramar() {
+    clearTimeout(_pvVivoT);
+    _pvVivoT = setTimeout(pvVivoGuardar, 2500);
+    if (window._pvFalloLS && !_pvAvisoLS) { _pvAvisoLS = true; setTimeout(pvAvisoMemoriaLlena, 300); }
+}
+// La copia se guarda en dos partes para no trabar la lectora con bases grandes:
+//  · 'vivo'      → las lecturas (cambian en cada escaneo; copiarlas toma milisegundos)
+//  · 'vivo_base' → maestro, descripciones y guías (solo se vuelven a copiar si cambian)
+let _pvFirmaBase = '';
+function _pvFirma() { return maestroMap.size + '|' + descripcionMap.size + '|' + guiaMap.size + '|' + guiasCargadas.length + '|' + totalEsp + '|' + (window._loteReanudado || ''); }
+async function pvVivoGuardar() {
+    clearTimeout(_pvVivoT); _pvVivoT = null;
+    if (!pvTieneConteo()) return;
+    const ts = Date.now(), firma = _pvFirma();
+    if (firma !== _pvFirmaBase) {
+        const ok = await pvPut('kv', { ts, maestro: Object.fromEntries([...maestroMap].map(([k, v]) => [k, { exp: v.exp }])),
+            desc: descripcionMap.size ? Object.fromEntries(descripcionMap) : null, guiamap: guiaMap.size ? Object.fromEntries(guiaMap) : null,
+            guias: guiasCargadas.slice(), total: totalEsp, lote: window._loteReanudado || '' }, 'vivo_base');
+        if (ok) _pvFirmaBase = firma;
+    }
+    await pvPut('kv', { ts, hist: historial.slice() }, 'vivo');
+    // Foto automática cada 10 minutos si el conteo cambió
+    if (Date.now() - _pvUltSnap > 600000 && historial.length !== _pvUltSnapLen && historial.length > 0) {
+        _pvUltSnap = Date.now(); _pvUltSnapLen = historial.length;
+        pvSnapshot('Automático');
+    }
+}
+// Une las dos partes de la copia en un conteo completo
+async function pvLeerVivo() {
+    const v = await pvGet('kv', 'vivo'); if (!v || !v.hist) return null;
+    const b = await pvGet('kv', 'vivo_base') || {};
+    const maestro = {};
+    Object.keys(b.maestro || {}).forEach(k => { maestro[k] = { exp: b.maestro[k].exp || 0, real: 0 }; });
+    return { ts: v.ts, hist: v.hist, maestro, desc: b.desc || null, guiamap: b.guiamap || null, guias: b.guias || [], total: b.total || 0, lote: b.lote || '' };
+}
+async function pvEscribirVivo(e) {   // guarda un conteo completo como copia en vivo
+    if (!e || !e.hist) return;
+    await pvPut('kv', { ts: e.ts || Date.now(), maestro: e.maestro || {}, desc: e.desc || null, guiamap: e.guiamap || null, guias: e.guias || [], total: e.total || 0, lote: e.lote || '' }, 'vivo_base');
+    await pvPut('kv', { ts: e.ts || Date.now(), hist: e.hist }, 'vivo');
+    _pvFirmaBase = '';
+}
+function pvVivoBorrar() { clearTimeout(_pvVivoT); _pvVivoT = null; _pvFirmaBase = ''; return Promise.all([pvDel('kv', 'vivo'), pvDel('kv', 'vivo_base')]); }
+async function pvSnapshot(motivo, est) {
+    try {
+        if (!est) { if (!pvTieneConteo()) return; est = pvEstadoComp(); }
+        if (!est.hist.length && !Object.keys(est.maestro || {}).length) return;
+        est.motivo = motivo; est.u = pvUsuario(); delete est.id;
+        await pvPut('snaps', est);
+        // Se guardan solo las 8 últimas fotos
+        const todas = await pvAll('snaps');
+        todas.sort((a, b) => a.ts - b.ts);
+        for (let i = 0; i < todas.length - 8; i++) await pvDel('snaps', todas[i].id);
+    } catch(e) {}
+}
+function pvAplicarComp(s) {
+    historial = (s.hist || []).slice();
+    maestroMap = new Map(Object.entries(s.maestro || {}));
+    descripcionMap = new Map(Object.entries(s.desc || {}));
+    guiaMap = new Map(Object.entries(s.guiamap || {}));
+    guiasCargadas = s.guias || []; totalEsp = s.total || 0; window._loteReanudado = s.lote || '';
+    if (historial.length) syncConteo();
+    saveComp();
+    try { if (modoActual === 'comp') renderComp(); } catch(e) {}
+}
+function pvAvisoMemoriaLlena() {
+    mostrarConfirm('⚠️ Memoria normal llena',
+        'Este celular ya no tiene espacio en la memoria normal de la app (bases muy grandes).\n\n'
+        + '✅ Tu conteo SÍ se sigue guardando en la memoria de respaldo y se recupera solo si cierras la app.\n\n'
+        + 'Recomendado: guarda ahora un respaldo completo. ¿Guardarlo?', () => pvRespaldoExportar());
+}
+// Al abrir el comparativo: si la memoria normal perdió lecturas, ofrecer recuperarlas
+const _pvLoadCompOrig = loadStateComp;
+loadStateComp = function() { const r = _pvLoadCompOrig.apply(this, arguments); setTimeout(pvRevisarVivo, 400); return r; };
+async function pvRevisarVivo() {
+    if (pvNubeConteo()) return;   // en conteo compartido manda la nube
+    const v = await pvLeerVivo();
+    if (!v || v.hist.length <= historial.length) return;
+    await pvSnapshot('Recuperable al abrir', v);
+    mostrarConfirm('🛟 Conteo recuperable',
+        'Encontré tu conteo guardado el ' + pvHora(v.ts) + ' con ' + v.hist.length.toLocaleString('es-PE') + ' lecturas.\n'
+        + 'En pantalla hay solo ' + historial.length.toLocaleString('es-PE') + '.\n\n¿Recuperar el conteo guardado?',
+        () => { pvAplicarComp(v); showToast('✅ Conteo recuperado: ' + v.hist.length.toLocaleString('es-PE') + ' lecturas', '#2E7D32', 4000); });
+}
+async function pvRecuperarAbrir() {
+    const body = pvPantalla('pv-recuperar', '🛟 Recuperar conteo', '#2E7D32');
+    body.innerHTML = '<div style="text-align:center;padding:30px;color:#777;">Buscando copias…</div>';
+    const fotos = (await pvAll('snaps')).sort((a, b) => b.ts - a.ts);
+    const vivo = await pvLeerVivo();
+    let h = '<div style="' + PV_CARD + 'font-size:12.5px;color:#444;line-height:1.5;">La app guarda una copia del conteo cada pocos segundos y una foto cada 10 minutos, y también antes de reiniciar o borrar. Aquí puedes volver a cualquiera. Antes de recuperar, se guarda una foto de lo que tienes ahora.</div>';
+    const fila = (s, etiqueta, idx) => '<div style="' + PV_CARD + 'display:flex;align-items:center;gap:10px;border-left:5px solid #2E7D32;">'
+        + '<div style="flex:1;min-width:0;"><div style="font:800 14px Inter,sans-serif;color:#111;">' + pvEsc(etiqueta) + '</div>'
+        + '<div style="font:600 12px Inter,sans-serif;color:#666;margin-top:2px;">' + pvHora(s.ts) + (s.u ? ' · ' + pvEsc(s.u) : '') + '</div>'
+        + '<div style="font:700 12px Inter,sans-serif;color:#2E7D32;margin-top:3px;">' + (s.hist || []).length.toLocaleString('es-PE') + ' lecturas · ' + Object.keys(s.maestro || {}).length.toLocaleString('es-PE') + ' códigos en maestro' + (s.lote ? ' · ' + pvEsc(s.lote) : '') + '</div></div>'
+        + '<button onclick="pvRecuperar(' + idx + ')" style="' + PV_BTN + 'background:#2E7D32;color:#fff;">RECUPERAR</button></div>';
+    window._pvListaRec = [];
+    if (vivo) { window._pvListaRec.push(vivo); h += fila(vivo, 'Última copia (en vivo)', 0); }
+    fotos.forEach(f => { window._pvListaRec.push(f); h += fila(f, f.motivo || 'Foto', window._pvListaRec.length - 1); });
+    if (!window._pvListaRec.length) h += '<div style="text-align:center;padding:30px;color:#777;font-weight:700;">Todavía no hay copias guardadas.</div>';
+    body.innerHTML = h;
+}
+function pvRecuperar(i) {
+    const s = (window._pvListaRec || [])[i]; if (!s) return;
+    if (!pvPuede('borrar')) return showToast('🔒 Solo supervisor o administrador', '#B71C1C');
+    if (pvNubeConteo()) return showToast('⚠️ Estás en un conteo compartido de la nube: sal del conteo compartido para recuperar', '#E65100', 4500);
+    mostrarConfirm('🛟 Recuperar conteo', 'Se reemplazará lo que hay en pantalla (' + historial.length.toLocaleString('es-PE') + ' lecturas) por la copia del ' + pvHora(s.ts) + ' (' + (s.hist || []).length.toLocaleString('es-PE') + ' lecturas).\n\nLo actual se guarda antes como foto.', async () => {
+        await pvSnapshot('Antes de recuperar una copia');
+        pvAplicarComp(s); pvCerrar('pv-recuperar');
+        showToast('✅ Conteo recuperado', '#2E7D32', 3500);
+    });
+}
+
+// ════════════════ 2. RESPALDO COMPLETO EN ARCHIVO ════════════════
+const PV_NO_RESP = ['pieers_dev_id', 'pieers_sync_sesion', 'pieers_drive_pass'];
+let _pvArchivoResp = null;
+const PV_NO_SUBIR = PV_NO_RESP.concat(['pieers_resp_ultimo', 'pieers_resp_aviso', 'pieers_drive_ultimo', 'pieers_drive_error']);
+async function pvRespaldoObjeto() {
+    const ls = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !PV_NO_SUBIR.includes(k)) ls[k] = localStorage.getItem(k); }
+    // Si hay conteo en pantalla, va también la copia más reciente
+    const vivo = (typeof maestroMap !== 'undefined' && pvTieneConteo()) ? pvEstadoComp() : await pvLeerVivo();
+    const kardex = await pvAll('kardex');
+    return { app: 'PIEERS PRO', tipo: 'respaldo', ver: '27.89', fecha: Date.now(), usuario: pvUsuario(), celular: pvCelular(), ls, vivo, kardex };
+}
+function pvRespaldoExportar() { pvSoloAdmin(_pvRespaldoExportar); }
+async function _pvRespaldoExportar() {
+    try {
+        showToast('⏳ Preparando respaldo…', '#111');
+        const obj = await pvRespaldoObjeto();
+        const d = new Date(), z = n => String(n).padStart(2, '0');
+        const nombre = 'PIEERS_respaldo_' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + '.json';
+        _pvArchivoResp = new File([JSON.stringify(obj)], nombre, { type: 'application/json' });
+        const mb = (_pvArchivoResp.size / 1048576).toFixed(1);
+        mostrarConfirmDoble('💾 Respaldo listo',
+            'Archivo: ' + nombre + ' (' + mb + ' MB)\nIncluye conteo, almacén, kardex, bases, precios, ventas y configuración.\n\nGuárdalo FUERA del celular (WhatsApp, Drive o correo).',
+            '📤 COMPARTIR', pvRespaldoCompartir, '📥 DESCARGAR', pvRespaldoDescargar);
+    } catch(e) { showToast('❌ No se pudo crear el respaldo: ' + e.message, '#c62828', 4000); }
+}
+async function pvRespaldoCompartir() {
+    const f = _pvArchivoResp; if (!f) return;
+    try {
+        if (navigator.canShare && navigator.canShare({ files: [f] })) {
+            await navigator.share({ files: [f], title: 'Respaldo PIEERS PRO', text: 'Respaldo PIEERS PRO — ' + pvHora(Date.now()) });
+            pvRespaldoMarcar(); return;
+        }
+    } catch(e) { if (e && e.name === 'AbortError') return; }
+    showToast('ℹ️ Este celular no deja compartir el archivo: se descarga', '#E65100', 3500);
+    pvRespaldoDescargar();
+}
+function pvRespaldoDescargar() {
+    const f = _pvArchivoResp; if (!f) return;
+    try {
+        const url = URL.createObjectURL(f), a = document.createElement('a');
+        a.style.display = 'none'; a.href = url; a.download = f.name;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch(e) {} }, 8000);
+        pvRespaldoMarcar();
+        showToast('✅ Respaldo descargado: ' + f.name, '#2E7D32', 4000);
+    } catch(e) { showToast('❌ ' + e.message, '#c62828'); }
+}
+function pvRespaldoMarcar() { try { localStorage.setItem('pieers_resp_ultimo', String(Date.now())); } catch(e) {} }
+function pvRespaldoImportar() { pvSoloAdmin(_pvRespaldoImportar); }
+function _pvRespaldoImportar() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,*/*';
+    inp.onchange = () => {
+        const f = inp.files && inp.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+            let obj = null; try { obj = JSON.parse(rd.result); } catch(e) {}
+            if (!obj || obj.app !== 'PIEERS PRO' || obj.tipo !== 'respaldo' || !obj.ls) return showToast('❌ Ese archivo no es un respaldo de PIEERS PRO', '#c62828', 4000);
+            const nLect = obj.vivo && obj.vivo.hist ? obj.vivo.hist.length : 0;
+            mostrarConfirm('📥 Restaurar respaldo',
+                'Respaldo del ' + pvHora(obj.fecha) + (obj.celular ? ' (' + obj.celular + ')' : '') + (obj.usuario ? ' — ' + obj.usuario : '') + '\n'
+                + '• ' + Object.keys(obj.ls).length + ' datos guardados\n• ' + nLect.toLocaleString('es-PE') + ' lecturas de conteo\n• ' + (obj.kardex || []).length.toLocaleString('es-PE') + ' movimientos de kardex\n\n'
+                + 'Se REEMPLAZAN los datos de este celular. Antes se guarda una foto del conteo actual. La app se recargará.',
+                () => pvRespaldoAplicar(obj));
+        };
+        rd.readAsText(f);
+    };
+    inp.click();
+}
+async function pvRespaldoAplicar(obj) {
+    showLoading('Restaurando respaldo…');
+    try {
+        await pvSnapshot('Antes de restaurar un respaldo');
+        let fallos = 0;
+        Object.keys(obj.ls).forEach(k => { if (PV_NO_RESP.includes(k)) return; try { localStorage.setItem(k, obj.ls[k]); } catch(e) { fallos++; } });
+        if (obj.vivo && obj.vivo.hist) { await pvEscribirVivo(obj.vivo); await pvSnapshot('Restaurado de respaldo', obj.vivo); }
+        if (obj.kardex && obj.kardex.length) {
+            const ya = new Set((await pvAll('kardex')).map(e => e.ts + '|' + e.cod + '|' + e.tipo + '|' + e.cant));
+            for (const e of obj.kardex) { const s = e.ts + '|' + e.cod + '|' + e.tipo + '|' + e.cant; if (ya.has(s)) continue; const c = Object.assign({}, e); delete c.id; await pvPut('kardex', c); }
+        }
+        hideLoading();
+        showToast(fallos ? '⚠️ Restaurado. ' + fallos + ' dato(s) no entraron en la memoria normal (el conteo está en la memoria de respaldo)' : '✅ Respaldo restaurado', fallos ? '#E65100' : '#2E7D32', 4000);
+        setTimeout(() => location.reload(), 1800);
+    } catch(e) { hideLoading(); showToast('❌ Error al restaurar: ' + e.message, '#c62828', 4000); }
+}
+// Recordatorio: si hay conteo y el último respaldo tiene más de 24 h
+function pvRecordarRespaldo() {
+    try {
+        if (!pvEsAdmin() || pvDrivePass()) return;   // con Drive el respaldo ya es automático
+        const ult = +localStorage.getItem('pieers_resp_ultimo') || 0, hoy = new Date().toDateString();
+        if (localStorage.getItem('pieers_resp_aviso') === hoy) return;
+        const hayDatos = (localStorage.getItem('p_hist_v8') || '[]').length > 2 || (localStorage.getItem('p_alm_v1') || '{}').length > 2;
+        if (!hayDatos || Date.now() - ult < 86400000) return;
+        localStorage.setItem('pieers_resp_aviso', hoy);
+        showToast('💾 Hace más de un día que no guardas un respaldo — Menú ☰ → Respaldo completo', '#1565C0', 6000);
+    } catch(e) {}
+}
+setTimeout(pvRecordarRespaldo, 6000);
+
+// ════════════════ 3. KARDEX DE ALMACÉN ════════════════
+let _pvKxN = 0;
+function pvKardex(e) {
+    try {
+        e = Object.assign({ ts: Date.now(), u: pvUsuario(), dev: pvCelular() }, e);
+        if (!e.u) e.u = pvUsuario();
+        pvPut('kardex', e);
+        if (++_pvKxN % 200 === 0) pvKardexRecortar();
+    } catch(err) {}
+}
+async function pvKardexRecortar() {   // se guardan los últimos 30 000 movimientos
+    const t = await pvAll('kardex'); if (t.length <= 30000) return;
+    t.sort((a, b) => a.ts - b.ts);
+    for (let i = 0; i < t.length - 30000; i++) await pvDel('kardex', t[i].id);
+}
+function pvStockMin() { const n = parseInt(localStorage.getItem('pieers_alm_min')); return isNaN(n) ? 2 : n; }
+const _pvAlmRegOrig = almRegistrarPorCodigo;
+almRegistrarPorCodigo = function(cod, desc, cant) {
+    const antes = almMap.has(cod) ? almMap.get(cod).stock : 0;
+    const r = _pvAlmRegOrig.apply(this, arguments);
+    const v = almMap.get(cod);
+    if (v && v.stock !== antes) {
+        const tipo = v.stock < antes ? 'RETIRO' : 'INGRESO';
+        pvKardex({ cod, desc: v.desc || '', tipo, cant: Math.abs(v.stock - antes), stockPost: v.stock });
+        if (tipo === 'RETIRO' && v.stock <= pvStockMin()) {
+            setTimeout(() => showToast((v.stock === 0 ? '🚫 AGOTADO: ' : '⚠️ Stock bajo (' + v.stock + '): ') + (v.desc || cod), v.stock === 0 ? '#B71C1C' : '#E65100', 3500), 1300);
+        }
+    }
+    return r;
+};
+const _pvAlmDeshacerOrig = almDeshacer;
+almDeshacer = function() {
+    const mv = almMovs[almMovs.length - 1] ? Object.assign({}, almMovs[almMovs.length - 1]) : null;
+    const n = almMovs.length;
+    const r = _pvAlmDeshacerOrig.apply(this, arguments);
+    if (mv && almMovs.length < n) { const v = almMap.get(mv.cod); pvKardex({ cod: mv.cod, desc: v ? v.desc || '' : '', tipo: 'DESHACER ' + mv.tipo, cant: mv.cant, stockPost: v ? v.stock : 0 }); }
+    return r;
+};
+async function pvKardexDatos() {
+    let t = await pvAll('kardex');
+    if (!t.length) {   // primera vez: traer los movimientos que ya tenía el almacén
+        let movs = []; try { movs = JSON.parse(localStorage.getItem('p_alm_movs_v1') || '[]'); } catch(e) {}
+        for (const m of movs) await pvPut('kardex', { cod: m.cod, desc: (almMap.get(m.cod) || {}).desc || '', tipo: m.tipo, cant: m.cant, stockPost: m.stockPost, ts: m.ts, u: m.u || '', dev: 'Antes de v27.89' });
+        t = await pvAll('kardex');
+    }
+    return t.sort((a, b) => (b.ts - a.ts) || ((b.id || 0) - (a.id || 0)));
+}
+let _pvKxTodo = [], _pvKxFilt = [];
+async function pvKardexAbrir() {
+    const body = pvPantalla('pv-kardex', '🧾 Kardex de almacén', '#D32F2F');
+    body.innerHTML = '<div style="text-align:center;padding:30px;color:#777;">Cargando movimientos…</div>';
+    _pvKxTodo = await pvKardexDatos();
+    const usuarios = [...new Set(_pvKxTodo.map(e => e.u).filter(Boolean))].sort();
+    const inp = 'width:100%;padding:10px 12px;border:2px solid #DDD;border-radius:10px;font:700 14px Inter,sans-serif;background:#fff;color:#111;box-sizing:border-box;';
+    body.innerHTML = '<div style="' + PV_CARD + '">'
+        + '<input id="pv-kx-q" placeholder="🔍 Código o descripción" oninput="pvKardexFiltrar()" style="' + inp + 'margin-bottom:8px;">'
+        + '<div style="display:flex;gap:6px;margin-bottom:8px;">'
+        + '<select id="pv-kx-tipo" onchange="pvKardexFiltrar()" style="' + inp + '"><option value="">Todos los tipos</option><option>INGRESO</option><option>RETIRO</option><option value="DESHACER">DESHACER</option></select>'
+        + '<select id="pv-kx-u" onchange="pvKardexFiltrar()" style="' + inp + '"><option value="">Todos los usuarios</option>' + usuarios.map(u => '<option>' + pvEsc(u) + '</option>').join('') + '</select></div>'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font:800 11px Inter,sans-serif;color:#555;">'
+        + '<label style="min-width:0;">DESDE<input type="date" id="pv-kx-d1" onchange="pvKardexFiltrar()" style="' + inp + 'margin-top:3px;min-width:0;"></label>'
+        + '<label style="min-width:0;">HASTA<input type="date" id="pv-kx-d2" onchange="pvKardexFiltrar()" style="' + inp + 'margin-top:3px;min-width:0;"></label></div></div>'
+        + '<div id="pv-kx-res" style="display:flex;gap:6px;margin-bottom:8px;"></div>'
+        + '<button onclick="pvKardexExcel()" style="' + PV_BTN + 'width:100%;background:#1B5E20;color:#fff;margin-bottom:10px;">📊 EXPORTAR LO FILTRADO A EXCEL</button>'
+        + '<div id="pv-kx-lista"></div>';
+    pvKardexFiltrar();
+}
+function pvKardexFiltrar() {
+    const q = (document.getElementById('pv-kx-q').value || '').trim().toUpperCase();
+    const tp = document.getElementById('pv-kx-tipo').value, us = document.getElementById('pv-kx-u').value;
+    const d1 = document.getElementById('pv-kx-d1').value, d2 = document.getElementById('pv-kx-d2').value;
+    const t1 = d1 ? new Date(d1 + 'T00:00:00').getTime() : 0, t2 = d2 ? new Date(d2 + 'T23:59:59').getTime() : Infinity;
+    _pvKxFilt = _pvKxTodo.filter(e => (!q || String(e.cod).includes(q) || String(e.desc || '').toUpperCase().includes(q))
+        && (!tp || (tp === 'DESHACER' ? String(e.tipo).startsWith('DESHACER') : e.tipo === tp))
+        && (!us || e.u === us) && e.ts >= t1 && e.ts <= t2);
+    const suma = t => _pvKxFilt.filter(e => e.tipo === t).reduce((a, e) => a + (+e.cant || 0), 0);
+    const pill = (n, l, c) => '<div style="flex:1;background:#fff;border-radius:12px;padding:8px 4px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.06);"><div style="font:400 24px \'Bebas Neue\',Barlow,sans-serif;color:' + c + ';">' + n.toLocaleString('es-PE') + '</div><div style="font:800 10px Inter,sans-serif;color:#666;">' + l + '</div></div>';
+    document.getElementById('pv-kx-res').innerHTML = pill(_pvKxFilt.length, 'MOVIMIENTOS', '#111') + pill(suma('INGRESO'), 'UNID. INGRESO', '#2E7D32') + pill(suma('RETIRO'), 'UNID. RETIRO', '#D32F2F');
+    const col = t => t === 'INGRESO' ? '#2E7D32' : t === 'RETIRO' ? '#D32F2F' : '#E65100';
+    const max = 300;
+    document.getElementById('pv-kx-lista').innerHTML = (_pvKxFilt.length ? '' : '<div style="text-align:center;padding:30px;color:#777;font-weight:700;">Sin movimientos con ese filtro.</div>')
+        + _pvKxFilt.slice(0, max).map(e => '<div style="background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:6px;border-left:5px solid ' + col(e.tipo) + ';">'
+            + '<div style="display:flex;justify-content:space-between;gap:8px;"><div style="font:800 13px Inter,sans-serif;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + pvEsc(e.desc || '(sin descripción)') + '</div>'
+            + '<div style="font:900 14px Inter,sans-serif;color:' + col(e.tipo) + ';white-space:nowrap;">' + pvEsc(e.tipo) + ' ×' + (+e.cant || 0) + '</div></div>'
+            + '<div style="font:600 11.5px Inter,sans-serif;color:#666;margin-top:3px;">' + pvEsc(e.cod) + ' · quedó ' + (+e.stockPost || 0) + ' · ' + pvHora(e.ts) + '</div>'
+            + '<div style="font:700 11.5px Inter,sans-serif;color:#1565C0;margin-top:2px;">👤 ' + pvEsc(e.u || 'Sin usuario') + (e.dev ? ' · 📱 ' + pvEsc(e.dev) : '') + '</div></div>').join('')
+        + (_pvKxFilt.length > max ? '<div style="text-align:center;padding:10px;color:#777;font:700 12px Inter,sans-serif;">Se muestran los ' + max + ' más recientes. El Excel trae los ' + _pvKxFilt.length.toLocaleString('es-PE') + '.</div>' : '');
+}
+function pvKardexExcel() {
+    if (!pvPuede('exportar')) return showToast('🔒 Solo supervisor o administrador', '#B71C1C');
+    if (!_pvKxFilt.length) return showToast('⚠️ No hay movimientos para exportar', '#E65100');
+    const movs = _pvKxFilt.slice().reverse().map(e => ({ cod: e.cod, tipo: e.tipo, cant: e.cant, stockPost: e.stockPost, ts: e.ts, u: (e.u || '') + (e.dev ? ' · ' + e.dev : '') }));
+    const spec = { hojas: [xlHojaMovs('Kardex de almacén PIEERS PRO', 'Generado: ' + new Date().toLocaleString('es-PE'), movs, false)] };
+    xlExportar(spec, 'kardex_pieers_' + new Date().toISOString().slice(0, 10) + '.xlsx', '🧾 KARDEX PIEERS PRO\n• Movimientos: ' + movs.length.toLocaleString('es-PE'));
+}
+
+// ════════════════ 4. STOCK BAJO Y AGOTADOS ════════════════
+let _pvBajo = [];
+function pvStockBajoAbrir() {
+    const body = pvPantalla('pv-bajo', '⚠️ Stock bajo y agotados', '#E65100');
+    if (!almMap.size) { body.innerHTML = '<div style="text-align:center;padding:30px;color:#777;font-weight:700;">Primero carga el inventario del almacén.</div>'; return; }
+    body.innerHTML = '<div style="' + PV_CARD + 'display:flex;align-items:center;gap:8px;font:800 13px Inter,sans-serif;color:#333;">Avisar cuando queden'
+        + '<input id="pv-min" type="number" min="0" value="' + pvStockMin() + '" onchange="pvStockBajoRender()" style="width:70px;padding:8px;border:2px solid #E65100;border-radius:10px;font:900 16px Inter,sans-serif;text-align:center;">o menos unidades</div>'
+        + '<div id="pv-bajo-res" style="display:flex;gap:6px;margin-bottom:8px;"></div>'
+        + '<button onclick="pvStockBajoExcel()" style="' + PV_BTN + 'width:100%;background:#1B5E20;color:#fff;margin-bottom:10px;">📊 EXPORTAR LISTA A EXCEL (para pedir reposición)</button>'
+        + '<div id="pv-bajo-lista"></div>';
+    pvStockBajoRender();
+}
+function pvStockBajoRender() {
+    const n = Math.max(0, parseInt(document.getElementById('pv-min').value) || 0);
+    try { localStorage.setItem('pieers_alm_min', String(n)); } catch(e) {}
+    _pvBajo = [...almMap.entries()].filter(([c, v]) => (+v.stock || 0) <= n).sort((a, b) => a[1].stock - b[1].stock || String(a[1].desc).localeCompare(String(b[1].desc)));
+    const ago = _pvBajo.filter(e => !e[1].stock).length;
+    const pill = (x, l, c) => '<div style="flex:1;background:#fff;border-radius:12px;padding:8px 4px;text-align:center;"><div style="font:400 26px \'Bebas Neue\',Barlow,sans-serif;color:' + c + ';">' + x.toLocaleString('es-PE') + '</div><div style="font:800 10px Inter,sans-serif;color:#666;">' + l + '</div></div>';
+    document.getElementById('pv-bajo-res').innerHTML = pill(ago, 'AGOTADOS (0)', '#B71C1C') + pill(_pvBajo.length - ago, 'STOCK BAJO', '#E65100') + pill(almMap.size, 'CÓDIGOS EN ALMACÉN', '#111');
+    document.getElementById('pv-bajo-lista').innerHTML = _pvBajo.slice(0, 400).map(([c, v]) => '<div style="background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:10px;border-left:5px solid ' + (v.stock ? '#E65100' : '#B71C1C') + ';">'
+        + '<div style="flex:1;min-width:0;"><div style="font:800 13px Inter,sans-serif;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + pvEsc(v.desc || '(sin descripción)') + '</div><div style="font:600 11.5px Inter,sans-serif;color:#666;">' + pvEsc(c) + '</div></div>'
+        + '<div style="font:400 28px \'Bebas Neue\',Barlow,sans-serif;color:' + (v.stock ? '#E65100' : '#B71C1C') + ';">' + (+v.stock || 0) + '</div></div>').join('')
+        + (_pvBajo.length > 400 ? '<div style="text-align:center;padding:10px;color:#777;font:700 12px Inter,sans-serif;">Se muestran 400. El Excel trae los ' + _pvBajo.length.toLocaleString('es-PE') + '.</div>' : '')
+        + (!_pvBajo.length ? '<div style="text-align:center;padding:30px;color:#2E7D32;font-weight:800;">✅ Ningún código está en ese nivel.</div>' : '');
+}
+function pvStockBajoExcel() {
+    if (!pvPuede('exportar')) return showToast('🔒 Solo supervisor o administrador', '#B71C1C');
+    if (!_pvBajo.length) return showToast('⚠️ La lista está vacía', '#E65100');
+    const entries = _pvBajo.map(([c, v]) => [c, v.desc || '', +v.stock || 0]);
+    const spec = { hojas: [xlHojaStock('STOCK BAJO', 'Stock bajo y agotados — PIEERS PRO', 'Hasta ' + pvStockMin() + ' unidades · ' + new Date().toLocaleString('es-PE'), entries, ['CODIGO 13 DIGITOS', 'DESCRIPCION', 'STOCK'], false)] };
+    xlExportar(spec, 'stock_bajo_' + new Date().toISOString().slice(0, 10) + '.xlsx', '⚠️ STOCK BAJO PIEERS PRO\n• Códigos: ' + entries.length);
+}
+
+// ════════════════ 5. RECONTEO GUIADO DE DIFERENCIAS ════════════════
+let _pvRc = null;   // { ts, items: { cod: n } }
+function _pvRcGuardar() { try { localStorage.setItem('pieers_reconteo', JSON.stringify(_pvRc)); } catch(e) {} }
+function _pvRcDesc(c) { const d = descripcionMap.get(c); return (d && typeof d === 'object') ? (d.desc || d.descripcion || '') : (d || ''); }
+function pvReconteoLista() {
+    const l = [];
+    maestroMap.forEach((v, c) => { const e = +v.exp || 0, r = +v.real || 0; if (e !== r) l.push({ c, e, r, d: r - e }); });
+    return l.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+}
+function pvReconteoAbrir() {
+    if (!maestroMap.size) return showToast('⚠️ Primero carga el maestro y haz el conteo', '#E65100', 3500);
+    try { _pvRc = JSON.parse(localStorage.getItem('pieers_reconteo') || 'null'); } catch(e) { _pvRc = null; }
+    if (!_pvRc || !_pvRc.items) { _pvRc = { ts: Date.now(), items: {} }; _pvRcGuardar(); }
+    const body = pvPantalla('pv-reconteo', '🔁 Reconteo de diferencias', '#1565C0');
+    body.innerHTML = '<div style="' + PV_CARD + 'font:600 12.5px Inter,sans-serif;color:#444;line-height:1.5;">Vuelve a contar SOLO los códigos con faltante o sobrante. Escanea cada prenda que encuentres; si un código no aparece, toca <b>NO HAY (0)</b>. Al final toca <b>APLICAR</b> y esos códigos quedan con la cantidad del reconteo.</div>'
+        + '<input id="pv-rc-scan" inputmode="none" autocomplete="off" placeholder="ESCANEE PARA RECONTAR" style="width:100%;padding:14px;border:3px solid #1565C0;border-radius:14px;font:800 18px Inter,sans-serif;text-align:center;letter-spacing:1px;margin-bottom:10px;box-sizing:border-box;background:#fff;color:#111;">'
+        + '<div id="pv-rc-res" style="display:flex;gap:6px;margin-bottom:8px;"></div>'
+        + '<div style="display:flex;gap:6px;margin-bottom:10px;"><button onclick="pvReconteoAplicar()" style="' + PV_BTN + 'flex:2;background:#1565C0;color:#fff;">✅ APLICAR RECONTEO</button>'
+        + '<button onclick="pvReconteoLimpiar()" style="' + PV_BTN + 'flex:1;background:#EEE;color:#333;">↺ Empezar de nuevo</button></div>'
+        + '<div id="pv-rc-lista"></div>';
+    const sc = document.getElementById('pv-rc-scan');
+    let buf = '', t = null;
+    const flush = () => { clearTimeout(t); const c = (sc.value || buf).replace(/\s/g, ''); sc.value = ''; buf = ''; if (c) pvReconteoScan(c); };
+    sc.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); flush(); } });
+    sc.addEventListener('input', () => { buf = sc.value; clearTimeout(t); if (buf.replace(/\s/g, '').length >= 13) return flush(); t = setTimeout(() => { if (buf.replace(/\s/g, '').length >= 13) flush(); else { buf = ''; sc.value = ''; } }, 600); });
+    pvReconteoRender();
+    setTimeout(() => sc.focus(), 150);
+}
+function pvReconteoScan(c) {
+    if (!maestroMap.has(c)) { showToast('⚠️ ' + c + ' no está en el maestro', '#E65100'); try { beepError(); } catch(e) {} return; }
+    const v = maestroMap.get(c);
+    if ((+v.exp || 0) === (+v.real || 0) && !(c in _pvRc.items)) { showToast('ℹ️ Ese código ya cuadraba (no tenía diferencia)', '#1565C0'); try { beepError(); } catch(e) {} return; }
+    _pvRc.items[c] = (_pvRc.items[c] || 0) + 1; _pvRcGuardar();
+    try { beepOK(); } catch(e) {}
+    pvReconteoRender(c);
+}
+function pvReconteoAjustar(c, d) {
+    if (d === 0) _pvRc.items[c] = 0; else _pvRc.items[c] = Math.max(0, (_pvRc.items[c] || 0) + d);
+    _pvRcGuardar(); pvReconteoRender();
+    try { document.getElementById('pv-rc-scan').focus(); } catch(e) {}
+}
+function pvReconteoRender(ultimo) {
+    const l = pvReconteoLista();
+    // Los códigos ya recontados que ahora cuadran también se muestran
+    Object.keys(_pvRc.items).forEach(c => { if (!l.find(x => x.c === c) && maestroMap.has(c)) { const v = maestroMap.get(c); l.push({ c, e: +v.exp || 0, r: +v.real || 0, d: 0 }); } });
+    const hechos = l.filter(x => x.c in _pvRc.items).length;
+    const pill = (x, lb, col) => '<div style="flex:1;background:#fff;border-radius:12px;padding:8px 4px;text-align:center;"><div style="font:400 26px \'Bebas Neue\',Barlow,sans-serif;color:' + col + ';">' + x.toLocaleString('es-PE') + '</div><div style="font:800 10px Inter,sans-serif;color:#666;">' + lb + '</div></div>';
+    document.getElementById('pv-rc-res').innerHTML = pill(l.length, 'CON DIFERENCIA', '#D32F2F') + pill(hechos, 'RECONTADOS', '#1565C0') + pill(l.length - hechos, 'PENDIENTES', '#E65100');
+    if (ultimo) { const i = l.findIndex(x => x.c === ultimo); if (i > 0) l.unshift(l.splice(i, 1)[0]); }
+    const b = 'border:none;border-radius:9px;padding:8px 10px;font:900 13px Inter,sans-serif;cursor:pointer;';
+    document.getElementById('pv-rc-lista').innerHTML = l.slice(0, 300).map(x => {
+        const rc = x.c in _pvRc.items ? _pvRc.items[x.c] : null, ok = rc !== null;
+        const dif = (ok ? rc : x.r) - x.e;
+        return '<div style="background:' + (x.c === ultimo ? '#E3F2FD' : '#fff') + ';border-radius:12px;padding:10px 12px;margin-bottom:6px;border-left:5px solid ' + (ok ? (dif === 0 ? '#2E7D32' : '#1565C0') : (x.d < 0 ? '#E65100' : '#D32F2F')) + ';">'
+            + '<div style="font:800 13px Inter,sans-serif;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + pvEsc(_pvRcDesc(x.c) || '(sin descripción)') + '</div>'
+            + '<div style="font:600 11.5px Inter,sans-serif;color:#666;">' + pvEsc(x.c) + '</div>'
+            + '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;font:800 12px Inter,sans-serif;">'
+            + '<span style="background:#F0F0F0;border-radius:7px;padding:4px 8px;color:#333;">Esperado ' + x.e + '</span>'
+            + '<span style="background:#F0F0F0;border-radius:7px;padding:4px 8px;color:#333;">1er conteo ' + x.r + '</span>'
+            + '<span style="background:' + (ok ? '#1565C0' : '#DDD') + ';border-radius:7px;padding:4px 8px;color:' + (ok ? '#fff' : '#777') + ';">Reconteo ' + (ok ? rc : '—') + '</span>'
+            + (ok ? '<span style="color:' + (dif === 0 ? '#2E7D32' : dif < 0 ? '#E65100' : '#D32F2F') + ';">' + (dif === 0 ? '✅ CUADRA' : (dif > 0 ? '+' : '') + dif) + '</span>' : '')
+            + '<span style="flex:1"></span>'
+            + '<button onclick="pvReconteoAjustar(\'' + x.c + '\',-1)" style="' + b + 'background:#EEE;color:#333;">−1</button>'
+            + '<button onclick="pvReconteoAjustar(\'' + x.c + '\',1)" style="' + b + 'background:#EEE;color:#333;">+1</button>'
+            + '<button onclick="pvReconteoAjustar(\'' + x.c + '\',0)" style="' + b + 'background:#FFEBEE;color:#B71C1C;">NO HAY (0)</button></div></div>';
+    }).join('') + (!l.length ? '<div style="text-align:center;padding:30px;color:#2E7D32;font-weight:800;">✅ No hay diferencias: el conteo cuadra con el maestro.</div>' : '')
+        + (l.length > 300 ? '<div style="text-align:center;padding:10px;color:#777;font:700 12px Inter,sans-serif;">Se muestran las 300 diferencias más grandes. Al escanear un código, sube arriba.</div>' : '');
+}
+function pvReconteoLimpiar() {
+    mostrarConfirm('↺ Empezar de nuevo', '¿Borrar lo recontado hasta ahora? (El conteo original no cambia)', () => { _pvRc = { ts: Date.now(), items: {} }; _pvRcGuardar(); pvReconteoRender(); });
+}
+function pvReconteoAplicar() {
+    const cods = Object.keys(_pvRc.items).filter(c => maestroMap.has(c));
+    if (!cods.length) return showToast('⚠️ Todavía no recontaste ningún código', '#E65100');
+    if (!pvPuede('borrar')) return showToast('🔒 Aplicar el reconteo es solo para supervisor o administrador', '#B71C1C', 3500);
+    if (pvNubeConteo()) return showToast('⚠️ En un conteo compartido de la nube no se puede aplicar: usa la lista para corregir escaneando en la pantalla normal', '#E65100', 5000);
+    mostrarConfirm('✅ Aplicar reconteo', cods.length + ' código(s) quedarán con la cantidad del reconteo.\nSe guarda antes una foto del conteo (🛟 Recuperar conteo).', async () => {
+        await pvSnapshot('Antes de aplicar reconteo');
+        const set = new Set(cods);
+        historial = historial.filter(c => !set.has(c));
+        cods.forEach(c => { for (let i = 0; i < _pvRc.items[c]; i++) historial.push(c); });
+        syncConteo(); saveComp();
+        try { renderComp(); } catch(e) {}
+        _pvRc = { ts: Date.now(), items: {} }; _pvRcGuardar();
+        pvCerrar('pv-reconteo');
+        showToast('✅ Reconteo aplicado a ' + cods.length + ' código(s)', '#2E7D32', 3500);
+    });
+}
+
+// ════════════════ 6. PIN PERSONAL ════════════════
+async function _pvPinEsDni(id, u) {
+    try { return !!(u && u.dni && (await syHash(String(u.dni).replace(/\D/g, '').slice(-4).padStart(4, '0'), id)) === u.h); } catch(e) { return false; }
+}
+function _pvPedirNuevoPin(id, motivo) {
+    pPedirTexto('🔑 Elige tu PIN personal', motivo + 'Escribe tu nuevo PIN (4 a 12 letras o números). No uses tu DNI:', '', async function(p) {
+        const u = syUsuarios[id]; if (!p || !u) return;
+        if (!syClaveOk(p)) return showToast('⚠️ Clave de 4 a 12 letras o números (sin espacios)', '#E65100', 3500);
+        if (u.dni && p === String(u.dni).replace(/\D/g, '').slice(-4)) return showToast('⚠️ No puede ser igual a tu DNI', '#E65100', 3500);
+        await _syUsuariosGuardar(id, Object.assign({}, u, { h: await syHash(p, id) }));
+        showToast('✅ PIN personal guardado. Úsalo la próxima vez que entres.', '#2E7D32', 4000);
+    });
+}
+if (typeof syLogin === 'function') {
+    const _pvSyLoginOrig = syLogin;
+    syLogin = async function() {
+        const id = _syLoginSel;
+        const r = await _pvSyLoginOrig.apply(this, arguments);
+        try {
+            if (id && sySes && sySes.id === id && await _pvPinEsDni(id, syUsuarios[id]))
+                setTimeout(() => _pvPedirNuevoPin(id, 'Tu PIN actual son los últimos 4 números de tu DNI y es fácil de adivinar.\n\n'), 900);
+        } catch(e) {}
+        return r;
+    };
+}
+function pvCambiarMiPin() {
+    if (typeof syActivo !== 'function' || !syActivo()) return showToast('ℹ️ El PIN personal es para la nube: primero entra con tu usuario', '#1565C0', 3500);
+    const id = sySes.id, u = syUsuarios[id]; if (!u) return;
+    pPedirTexto('🔑 Cambiar mi PIN', 'Escribe tu PIN ACTUAL:', '', async function(p) {
+        if (!p) return;
+        if ((await syHash(p, id)) !== u.h) { showToast('❌ PIN incorrecto', '#B71C1C'); return; }
+        _pvPedirNuevoPin(id, '');
+    });
+}
+
+// ════════════════ 7. RESPALDO AUTOMÁTICO EN GOOGLE DRIVE ════════════════
+// La app envía el respaldo comprimido a tu Apps Script (vía el proxy de Cloudflare),
+// que lo guarda en la carpeta "PIEERS PRO - Respaldos" de tu Drive.
+const PV_DRIVE_CADA = 15 * 60000;   // como máximo cada 15 minutos
+let _pvSucio = false, _pvSubiendo = false;
+// Cualquier dato que la app guarde marca que hay algo nuevo por respaldar
+(function() {
+    try {
+        const orig = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k, v) {
+            const r = orig.apply(this, arguments);
+            try { if (this === window.localStorage && !PV_NO_SUBIR.includes(k) && k !== 'pieers_cache_keys') _pvSucio = true; } catch(e) {}
+            return r;
+        };
+    } catch(e) {}
+})();
+function pvDrivePass() { try { return localStorage.getItem('pieers_drive_pass') || (typeof drivePass !== 'undefined' ? drivePass : '') || ''; } catch(e) { return ''; } }
+function pvDriveNombre() {
+    const limpio = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 -]/g, '').trim().replace(/\s+/g, '-').slice(0, 24);
+    let id = 'x'; try { id = _pDevId(); } catch(e) {}
+    return (limpio(pvUsuario()) || 'SinUsuario') + '_' + (limpio(pvCelular()) || 'Celular') + '_' + id;
+}
+function _pvB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+async function _pvGzip(texto) {
+    const datos = new TextEncoder().encode(texto);
+    if (typeof CompressionStream === 'undefined') return datos;   // celulares muy antiguos: sin comprimir
+    const cs = new Blob([datos]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(cs).arrayBuffer());
+}
+async function _pvGunzip(bytes) {
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(ds).text();
+    }
+    return new TextDecoder().decode(bytes);
+}
+function _pvHace(ts) {
+    if (!ts) return 'nunca';
+    const m = Math.round((Date.now() - ts) / 60000);
+    return m < 1 ? 'hace un momento' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : pvHora(ts);
+}
+async function pvDriveSubir(manual) {
+    const pass = pvDrivePass();
+    if (!pass) { if (manual) showToast('🔑 Primero entra una vez a "☁️ Desde Drive" con la contraseña y marca "recordar"', '#E65100', 5000); return false; }
+    if (_pvSubiendo) { if (manual) showToast('⏳ Ya se está subiendo un respaldo…', '#111'); return false; }
+    if (!navigator.onLine) { if (manual) showToast('📵 Sin internet: se subirá cuando vuelva la conexión', '#E65100', 4000); return false; }
+    _pvSubiendo = true; const sucioAntes = _pvSucio; _pvSucio = false;
+    try {
+        if (manual) showToast('☁️ Subiendo respaldo a Drive…', '#1565C0', 8000);
+        const obj = await pvRespaldoObjeto();
+        const gz = await _pvGzip(JSON.stringify(obj));
+        const info = { usuario: obj.usuario, celular: obj.celular, lecturas: obj.vivo && obj.vivo.hist ? obj.vivo.hist.length : 0, almacen: (localStorage.getItem('p_alm_v1') || '').length > 2, kardex: obj.kardex.length, ver: obj.ver };
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
+        const resp = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'backup_save', pass, dev: pvDriveNombre(), info, data: _pvB64(gz) }), signal: ctl.signal });
+        clearTimeout(t);
+        const r = await resp.json();
+        if (!r || !r.ok) throw new Error((r && r.error) || 'Respuesta inválida');
+        localStorage.setItem('pieers_drive_ultimo', String(Date.now()));
+        localStorage.removeItem('pieers_drive_error');
+        pvRespaldoMarcar();
+        if (manual) showToast('✅ Respaldo guardado en Google Drive (' + Math.max(1, Math.round(gz.length / 1024)) + ' KB)', '#2E7D32', 4000);
+        return true;
+    } catch(e) {
+        _pvSucio = true;   // se reintenta en la próxima revisión
+        const msg = e && e.name === 'AbortError' ? 'tardó demasiado' : (e && e.message) || 'error';
+        try { localStorage.setItem('pieers_drive_error', msg); } catch(x) {}
+        if (manual) showToast('❌ No se pudo subir a Drive: ' + msg, '#c62828', 5000);
+        return false;
+    } finally { _pvSubiendo = false; }
+}
+// Revisión automática cada minuto: sube si hay cambios y pasaron 15 minutos
+setInterval(() => {
+    try {
+        if (!_pvSucio || !pvDrivePass() || !navigator.onLine) return;
+        const ult = +localStorage.getItem('pieers_drive_ultimo') || 0;
+        if (Date.now() - ult >= PV_DRIVE_CADA) pvDriveSubir(false);
+    } catch(e) {}
+}, 60000);
+// Al volver la conexión, o al dejar la app en segundo plano, se intenta subir lo pendiente
+window.addEventListener('online', () => { if (_pvSucio) setTimeout(() => pvDriveSubir(false), 3000); });
+document.addEventListener('visibilitychange', () => {
+    try { if (document.visibilityState === 'hidden' && _pvSucio && pvDrivePass() && Date.now() - (+localStorage.getItem('pieers_drive_ultimo') || 0) > 120000) pvDriveSubir(false); } catch(e) {}
+});
+// Al guardar un lote, se sube enseguida
+if (typeof guardarLote === 'function') {
+    const _pvGuardarLoteOrig = guardarLote;
+    guardarLote = function() { const r = _pvGuardarLoteOrig.apply(this, arguments); setTimeout(() => { if (pvDrivePass()) pvDriveSubir(false); }, 2500); return r; };
+}
+// Pantalla: estado + respaldar ahora + restaurar
+function pvDriveAbrir() {
+    const body = pvPantalla('pv-drive', '☁️ Respaldo en Google Drive', '#1565C0');
+    const ult = +localStorage.getItem('pieers_drive_ultimo') || 0, err = localStorage.getItem('pieers_drive_error');
+    const tienePass = !!pvDrivePass();
+    body.innerHTML = '<div style="' + PV_CARD + 'border-left:5px solid ' + (!tienePass ? '#E65100' : err ? '#c62828' : '#2E7D32') + ';">'
+        + '<div style="font:900 15px Inter,sans-serif;color:#111;">' + (!tienePass ? '⚠️ Falta la contraseña de Drive' : err ? '⚠️ El último intento falló' : '✅ Respaldo automático activo') + '</div>'
+        + '<div style="font:600 12.5px Inter,sans-serif;color:#555;margin-top:4px;line-height:1.5;">'
+        + (!tienePass ? 'Entra una vez a <b>☁️ Desde Drive</b> (al cargar una base), escribe la contraseña y marca <b>recordar</b>. Desde ahí este celular se respalda solo.'
+            : 'Último respaldo: <b>' + _pvHace(ult) + '</b>' + (err ? '<br>Error: ' + pvEsc(err) : '') + '<br>Se sube solo cada 15 min si hubo cambios, al guardar un lote y al salir de la app. Este celular se guarda como <b>' + pvEsc(pvDriveNombre()) + '</b>.')
+        + '</div></div>'
+        + (tienePass ? '<button onclick="pvDriveSubir(true).then(()=>pvDriveAbrir())" style="' + PV_BTN + 'width:100%;background:#1565C0;color:#fff;margin-bottom:8px;">☁️ RESPALDAR AHORA</button>'
+            + (pvEsAdmin() ? '<button onclick="pvDriveListar()" style="' + PV_BTN + 'width:100%;background:#111;color:#fff;margin-bottom:10px;">🔐 VER RESPALDOS EN DRIVE (solo administrador)</button>'
+                : '<div style="' + PV_CARD + 'font:600 12px Inter,sans-serif;color:#666;text-align:center;">🔒 Solo el administrador puede ver y restaurar los respaldos.</div>') : '')
+        + '<div id="pv-drive-lista"></div>';
+}
+// La contraseña de administrador NO se guarda en el celular: se pide y se recuerda solo mientras la app está abierta
+let _pvAdminPass = '';
+function pvDriveListar() {
+    if (!pvEsAdmin()) return showToast('🔒 Solo el administrador', '#B71C1C');
+    if (!_pvAdminPass) {
+        return pPedirTexto('🔐 Contraseña de administrador', 'Escribe la contraseña de ADMINISTRADOR de los respaldos (no es la de Drive de todos):', '', p => { if (!p) return; _pvAdminPass = p; pvDriveListar(); });
+    }
+    const box = document.getElementById('pv-drive-lista');
+    box.innerHTML = '<div style="text-align:center;padding:20px;color:#777;">⏳ Buscando respaldos en Drive…</div>';
+    gasRequest({ action: 'backup_list', pass: _pvAdminPass }, function(err, data) {
+        if (data && data.error === 'Contraseña incorrecta') _pvAdminPass = '';
+        if (err || !data || !data.ok) { box.innerHTML = '<div style="text-align:center;padding:20px;color:#c62828;font-weight:700;">❌ ' + pvEsc(err ? err.message : (data && data.error) || 'Error') + '</div>'; return; }
+        const fs = data.files || [];
+        if (!fs.length) { box.innerHTML = '<div style="text-align:center;padding:20px;color:#777;font-weight:700;">Todavía no hay respaldos en Drive.</div>'; return; }
+        box.innerHTML = fs.map(f => {
+            let i = {}; try { i = JSON.parse(f.desc || '{}'); } catch(e) {}
+            const diario = /_\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f.name);
+            return '<div style="' + PV_CARD + 'display:flex;align-items:center;gap:10px;border-left:5px solid ' + (diario ? '#9E9E9E' : '#1565C0') + ';">'
+                + '<div style="flex:1;min-width:0;"><div style="font:800 13.5px Inter,sans-serif;color:#111;">' + pvEsc(i.usuario || 'Sin usuario') + ' · ' + pvEsc(i.celular || '') + '</div>'
+                + '<div style="font:600 12px Inter,sans-serif;color:#666;margin-top:2px;">' + (diario ? '📅 Copia del día · ' : '🕘 Último · ') + pvHora(f.fecha) + ' · ' + Math.max(1, Math.round(f.size / 1024)) + ' KB</div>'
+                + '<div style="font:700 12px Inter,sans-serif;color:#1565C0;margin-top:2px;">' + (+i.lecturas || 0).toLocaleString('es-PE') + ' lecturas · ' + (+i.kardex || 0).toLocaleString('es-PE') + ' mov. kardex</div></div>'
+                + '<button onclick="pvDriveRestaurar(\'' + pvEsc(f.id) + '\')" style="' + PV_BTN + 'background:#1565C0;color:#fff;">RESTAURAR</button></div>';
+        }).join('');
+    });
+}
+function pvDriveRestaurar(id) {
+    if (!pvEsAdmin() || !_pvAdminPass) return showToast('🔒 Solo el administrador', '#B71C1C');
+    showLoading('Descargando respaldo de Drive…', true);
+    gasRequest({ action: 'get', pass: _pvAdminPass, id }, async function(err, data) {
+        try {
+            if (err || !data || !data.ok) throw new Error(err ? err.message : (data && data.error) || 'Error');
+            const bin = atob(data.data), bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const obj = JSON.parse(await _pvGunzip(bytes));
+            hideLoading();
+            if (!obj || obj.app !== 'PIEERS PRO' || !obj.ls) throw new Error('No es un respaldo de PIEERS PRO');
+            const nLect = obj.vivo && obj.vivo.hist ? obj.vivo.hist.length : 0;
+            mostrarConfirm('📥 Restaurar desde Drive',
+                'Respaldo del ' + pvHora(obj.fecha) + (obj.celular ? ' (' + obj.celular + ')' : '') + (obj.usuario ? ' — ' + obj.usuario : '') + '\n'
+                + '• ' + nLect.toLocaleString('es-PE') + ' lecturas de conteo\n• ' + (obj.kardex || []).length.toLocaleString('es-PE') + ' movimientos de kardex\n\n'
+                + 'Se REEMPLAZAN los datos de este celular. Antes se guarda una foto del conteo actual. La app se recargará.',
+                () => pvRespaldoAplicar(obj));
+        } catch(e) { hideLoading(); showToast('❌ No se pudo restaurar: ' + e.message, '#c62828', 5000); }
+    });
+}
+</script>
