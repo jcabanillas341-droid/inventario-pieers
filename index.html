@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.91 — 30/Nov/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.92 — 06/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.91 — 30/Nov/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.92 — 06/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -16593,6 +16593,238 @@ function pvDriveRestaurar(id) {
         } catch(e) { hideLoading(); showToast('❌ No se pudo restaurar: ' + e.message, '#c62828', 5000); }
     });
 }
+
+// ════════════════ 8. COLA DE ENVÍOS A LA NUBE A PRUEBA DE PÉRDIDAS (v27.90) ════════════════
+// Asistencias, afiliados y demás envíos esperan en una cola hasta que hay internet. Esa cola
+// vivía solo en la memoria normal del celular: si estaba llena (bases grandes), no se guardaba y
+// se perdía al cerrar la app o al tocar "ACTUALIZAR AHORA". Ahora la cola tiene copia en la
+// memoria grande (IndexedDB), se recupera al abrir, y la app no se recarga con envíos pendientes.
+let _pvColaFirma = '';
+function _pvColaFirmaAct() { try { const c = syCola || []; return c.length ? c.length + '|' + c[0].m + c[0].p + '|' + c[c.length - 1].m + c[c.length - 1].p : '0'; } catch(e) { return '?'; } }
+function pvColaRespaldar(forzar) {
+    try {
+        if (typeof syCola === 'undefined') return Promise.resolve();
+        const f = _pvColaFirmaAct();
+        if (!forzar && f === _pvColaFirma) return Promise.resolve();
+        _pvColaFirma = f;
+        return pvPut('kv', { ts: Date.now(), ops: syCola.slice() }, 'cola');
+    } catch(e) { return Promise.resolve(); }
+}
+if (typeof syEncolar === 'function') {
+    const _pvEncolarOrig = syEncolar;
+    syEncolar = function() { const r = _pvEncolarOrig.apply(this, arguments); pvColaRespaldar(true); return r; };
+}
+setInterval(() => pvColaRespaldar(false), 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pvColaRespaldar(true); });
+window.addEventListener('pagehide', () => pvColaRespaldar(true));
+// Al abrir: si la memoria normal perdió envíos pendientes, se recuperan de la copia y se envían.
+// Volver a enviar algo que ya llegó no duplica nada: cada envío escribe siempre en el mismo lugar.
+async function pvColaRecuperar() {
+    try {
+        if (typeof syCola === 'undefined') return;
+        const c = await pvGet('kv', 'cola');
+        if (!c || !c.ops || !c.ops.length) return;
+        const clave = op => op.m + ' ' + op.p;
+        const ya = new Set(syCola.map(clave));
+        const faltan = c.ops.filter(op => op && op.p && !ya.has(clave(op)));
+        if (!faltan.length) return;
+        syCola.unshift.apply(syCola, faltan);   // los más antiguos primero
+        try { localStorage.setItem(SY_K.cola, JSON.stringify(syCola)); } catch(e) {}
+        pvColaRespaldar(true);
+        const asis = faltan.filter(op => /^asistencia\//.test(op.p)).length, afi = faltan.filter(op => /^afiliados\//.test(op.p)).length;
+        if (asis || afi) showToast('📤 Se recuperaron ' + (asis ? asis + ' asistencia(s) ' : '') + (afi ? afi + ' afiliado(s) ' : '') + 'sin enviar — enviando…', '#1565C0', 5000);
+        if (typeof syFlush === 'function') syFlush();
+    } catch(e) {}
+}
+setTimeout(pvColaRecuperar, 1500);
+// "ACTUALIZAR AHORA": primero se envía lo pendiente (máx. 25 s); si no hay internet, se guarda y se actualiza igual
+async function pvRecargarSeguro() {
+    try {
+        const pend = () => (typeof syCola !== 'undefined' ? syCola.length : 0);
+        if (pend() && navigator.onLine) {
+            showLoading('Enviando ' + pend() + ' pendiente(s) antes de actualizar…');
+            try { syFlush(); } catch(e) {}
+            const t0 = Date.now();
+            while (pend() && Date.now() - t0 < 25000) await new Promise(r => setTimeout(r, 500));
+            hideLoading();
+        }
+        await pvColaRespaldar(true);
+    } catch(e) {}
+    window._pvSinAvisoSalir = true;   // lo pendiente ya quedó guardado: se recupera al abrir
+    location.reload();
+}
+if (typeof window.pAvisoNuevaVersion === 'function') {
+    const _pvAvisoOrig = window.pAvisoNuevaVersion;
+    window.pAvisoNuevaVersion = function() {
+        const r = _pvAvisoOrig.apply(this, arguments);
+        const b = document.getElementById('p-nv-si'); if (b) b.onclick = pvRecargarSeguro;
+        return r;
+    };
+}
+
+// ════════════════ 9. MEJORAS VISUALES SOLO PARA EL ADMINISTRADOR (v27.90) ════════════════
+// Todo depende de la clase "pv-adm" en <html>: si el que entra no es administrador, la app
+// se ve exactamente igual que antes. No cambia cómo se guardan ni se envían los datos.
+(function() {
+    const css = document.createElement('style');
+    css.textContent = `
+    /* ── Almacén: pestañas en celular (Inventario | Movimientos) ── */
+    #pv-alm-tabs { display: none; }
+    @media (max-width: 699px) {
+        html.pv-adm #pv-alm-tabs { display: flex; gap: 6px; padding: 0 0 6px; flex-shrink: 0; }
+        html.pv-adm #pv-alm-tabs button { flex: 1; padding: 10px 6px; border: 2px solid #DDD; border-radius: 12px; background: #fff; color: #555; font: 800 13px Inter, sans-serif; cursor: pointer; }
+        html.pv-adm #pv-alm-tabs button.on { background: #111; color: #fff; border-color: #111; box-shadow: inset 0 -3px 0 var(--cat-rojo, #E53935); }
+        html.pv-adm #pv-alm-tabs .pv-n { display: inline-block; margin-left: 5px; padding: 1px 7px; border-radius: 10px; background: rgba(229,57,53,.15); font-size: 11px; }
+        html.pv-adm #pv-alm-tabs button.on .pv-n { background: rgba(255,255,255,.18); }
+        html.pv-adm #alm-paneles > .panel:nth-child(2) { display: none; }
+        html.pv-adm #alm-paneles.pv-ver-mov > .panel:nth-child(1) { display: none; }
+        html.pv-adm #alm-paneles.pv-ver-mov > .panel:nth-child(2) { display: flex; }
+    }
+    /* Códigos completos en una sola línea */
+    html.pv-adm #t-alm td:first-child, html.pv-adm #t-alm-mov td:first-child { white-space: nowrap; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+    /* ── Inventario: descripción debajo del código ── */
+    .pv-desc { display: none; }
+    html.pv-adm .pv-desc { display: block; font: 600 11.5px Inter, sans-serif; color: #666; margin-top: 2px; word-break: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+    html.pv-adm.modo-oscuro .pv-desc, body.modo-oscuro .pv-desc { color: #AAA !important; }
+    /* ── Menú: zona de cuidado separada al final ── */
+    .pv-cuidado { display: none; }
+    html.pv-adm .pv-cuidado { display: block; color: #B71C1C !important; background: rgba(183,28,28,.06) !important; }
+    /* ── PC: contenido centrado y cómodo en pantallas anchas ── */
+    @media (min-width: 900px) {
+        html.pv-adm #app-principal { max-width: 1100px; margin: 0 auto; box-shadow: 0 0 40px rgba(0,0,0,.08); }
+        html.pv-adm #alm-paneles { gap: 12px !important; }
+        html.pv-adm .pv-desc { max-width: 520px; }
+    }`;
+    document.head.appendChild(css);
+})();
+function pvAplicarAdminUI() {
+    try {
+        const adm = pvEsAdmin() && !!(typeof syActivo === 'function' && syActivo());
+        document.documentElement.classList.toggle('pv-adm', adm);
+        if (adm) { pvAlmTabsPreparar(); pvMenuOrdenar(); }   // la descripción bajo el código ya la pone la v27.91 para todos
+    } catch(e) {}
+}
+// El aspecto se ajusta cada vez que cambia el usuario o su rol
+if (typeof syAplicarRol === 'function') {
+    const _pvRolOrig = syAplicarRol;
+    syAplicarRol = function() { const r = _pvRolOrig.apply(this, arguments); pvAplicarAdminUI(); return r; };
+}
+setTimeout(pvAplicarAdminUI, 300);
+
+// ── Almacén con pestañas ──
+function pvAlmTabsPreparar() {
+    const p1 = document.querySelector('#vista-alm .panel'); if (!p1) return;
+    const cont = p1.parentElement;
+    if (!cont.id) cont.id = 'alm-paneles';
+    if (document.getElementById('pv-alm-tabs')) return pvAlmTabsContar();
+    const bar = document.createElement('div'); bar.id = 'pv-alm-tabs';
+    bar.innerHTML = '<button class="on" data-t="inv">📦 Inventario<span class="pv-n" id="pv-n-inv">0</span></button>'
+        + '<button data-t="mov">🔄 Movimientos<span class="pv-n" id="pv-n-mov">0</span></button>';
+    bar.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        cont.classList.toggle('pv-ver-mov', b.dataset.t === 'mov');
+    });
+    cont.parentElement.insertBefore(bar, cont);
+    pvAlmTabsContar();
+}
+function pvAlmTabsContar() {
+    try {
+        const a = document.getElementById('pv-n-inv'), b = document.getElementById('pv-n-mov');
+        if (a) a.textContent = almMap.size.toLocaleString('es-PE');
+        if (b) b.textContent = almMovs.length.toLocaleString('es-PE');
+    } catch(e) {}
+}
+if (typeof renderAlm === 'function') {
+    const _pvRenderAlmOrig = renderAlm;
+    renderAlm = function() { const r = _pvRenderAlmOrig.apply(this, arguments); if (document.documentElement.classList.contains('pv-adm')) { pvAlmTabsPreparar(); pvAlmTabsContar(); } return r; };
+}
+
+// ── Inventario: descripción debajo de cada código ──
+let _pvDescObs = null;
+function _pvDescDe(c) { try { const d = descripcionMap.get(c); return (d && typeof d === 'object') ? (d.desc || d.descripcion || '') : (d || ''); } catch(e) { return ''; } }
+function pvDescFilas() {
+    const tb = document.getElementById('t-comp-unif'); if (!tb || !document.documentElement.classList.contains('pv-adm')) return;
+    tb.querySelectorAll('tr').forEach(tr => {
+        const td = tr.children[1]; if (!td || td.querySelector('.pv-desc')) return;
+        const cod = (td.textContent || '').trim(); const d = _pvDescDe(cod);
+        if (!d) return;
+        const div = document.createElement('div'); div.className = 'pv-desc'; div.textContent = d; td.appendChild(div);
+    });
+}
+function pvDescComp() {
+    const tb = document.getElementById('t-comp-unif'); if (!tb || _pvDescObs) return pvDescFilas();
+    _pvDescObs = new MutationObserver(() => pvDescFilas());
+    _pvDescObs.observe(tb, { childList: true });
+    pvDescFilas();
+}
+
+// ── Menú: lo peligroso va al final, en una "zona de cuidado" ──
+function pvMenuOrdenar() {
+    const menu = document.getElementById('menuContent'); if (!menu || menu.dataset.pvOrden) return;
+    menu.dataset.pvOrden = '1';
+    const sec = document.createElement('div'); sec.className = 'menu-section pv-cuidado'; sec.textContent = '⚠️ Zona de cuidado';
+    menu.appendChild(sec);
+    ['btn-comp-reiniciar', 'btn-alm-reiniciar', 'btn-stock-borrar'].forEach(id => { const b = document.getElementById(id); if (b) menu.appendChild(b); });
+    const todo = menu.querySelector('.menu-btn-danger'); if (todo) menu.appendChild(todo);
+}
+
+// ════════════════ 10. ALARMA: ASISTENCIA AÚN SIN ENVIAR (v27.90) ════════════════
+// Si una asistencia lleva más de 15 s en la cola (sin internet o señal débil), suena una alarma,
+// el celular vibra y aparece un aviso rojo arriba, cada 30 s, hasta que llega a la nube.
+// Cuando llega, suena un tono de confirmación. Así nadie cierra la app creyendo que ya se envió.
+window.PV_ALARMA_SEG = window.PV_ALARMA_SEG || 15;    // segundos sin enviar antes de sonar
+window.PV_ALARMA_CADA = window.PV_ALARMA_CADA || 30;  // cada cuántos segundos repite
+let _pvAsisDesde = 0, _pvAsisUltAlarma = 0, _pvAsisHabia = 0;
+function _pvAsisPend() { try { return (syCola || []).filter(op => /^asistencia\//.test(op.p)).length; } catch(e) { return 0; } }
+function _pvTono(f, ini, dur, tipo, vol) {
+    try {
+        const ctx = getAudio(); if (ctx.state === 'suspended') ctx.resume();
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + ini;
+        o.type = tipo; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.start(t); o.stop(t + dur + 0.02);
+    } catch(e) {}
+}
+function pvAlarmaAsis() {
+    for (let i = 0; i < 6; i++) _pvTono(i % 2 ? 660 : 990, i * 0.28, 0.24, 'square', 0.22);   // ti-ta ti-ta ti-ta
+    try { vibrar([400, 150, 400, 150, 400]); } catch(e) {}
+}
+function pvTonoEnviado() { _pvTono(784, 0, 0.12, 'sine', 0.2); _pvTono(1046, 0.14, 0.22, 'sine', 0.2); try { vibrar(60); } catch(e) {} }
+function _pvAvisoAsis(n) {
+    let a = document.getElementById('pv-asis-alarma');
+    if (!n) { if (a) a.remove(); return; }
+    if (!a) {
+        a = document.createElement('div'); a.id = 'pv-asis-alarma';
+        a.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99990;background:#B71C1C;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:Inter,sans-serif;display:flex;align-items:center;gap:10px;animation:pPop .25s ease;';
+        document.body.appendChild(a);
+    }
+    a.innerHTML = '<div style="font-size:28px;line-height:1;">🔔</div>'
+        + '<div style="flex:1;min-width:0;"><div style="font:900 14px Inter,sans-serif;">' + (n === 1 ? 'TU ASISTENCIA AÚN NO SE ENVÍA' : n + ' ASISTENCIAS AÚN NO SE ENVÍAN') + '</div>'
+        + '<div style="font:600 12px Inter,sans-serif;opacity:.9;margin-top:2px;">' + (navigator.onLine ? 'Señal débil. NO cierres la app hasta que diga "enviada".' : 'Sin internet. Conéctate y NO cierres la app.') + '</div></div>'
+        + '<button onclick="try{syFlush()}catch(e){};showToast(\'📤 Reintentando…\',\'#1565C0\')" style="border:none;border-radius:10px;padding:9px 10px;background:#fff;color:#B71C1C;font:900 12px Inter,sans-serif;cursor:pointer;">REINTENTAR</button>';
+}
+function pvRevisarAsis() {
+    const n = _pvAsisPend(), ahora = Date.now();
+    if (n) {
+        if (!_pvAsisDesde) _pvAsisDesde = ahora;
+        if (ahora - _pvAsisDesde >= window.PV_ALARMA_SEG * 1000) {
+            _pvAvisoAsis(n);
+            if (ahora - _pvAsisUltAlarma >= window.PV_ALARMA_CADA * 1000) { _pvAsisUltAlarma = ahora; pvAlarmaAsis(); }
+        }
+    } else {
+        if (_pvAsisHabia && _pvAsisDesde) {
+            _pvAvisoAsis(0); pvTonoEnviado();
+            showToast('✅ Asistencia enviada al administrador', '#2E7D32', 4000);
+        }
+        _pvAsisDesde = 0; _pvAsisUltAlarma = 0;
+    }
+    _pvAsisHabia = n;
+}
+setInterval(pvRevisarAsis, 2000);
+// Si intentan salir con una asistencia pendiente, el navegador pide confirmación
+window.addEventListener('beforeunload', e => { if (_pvAsisPend() && !window._pvSinAvisoSalir) { e.preventDefault(); e.returnValue = 'Tu asistencia aún no se envía'; return e.returnValue; } });
 </script>
 
 <script>
