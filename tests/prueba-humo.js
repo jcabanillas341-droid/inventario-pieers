@@ -171,12 +171,14 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         // Memoria normal llena: la cola no se puede guardar ahí
         const orig = Storage.prototype.setItem;
         Storage.prototype.setItem = function(k, v) { if (k === 'pieers_sync_cola') throw new Error('QuotaExceededError'); return orig.apply(this, arguments); };
+        window.PV_ALARMA_SEG = 1;   // en la prueba la alarma suena al segundo
         _asi.foto = 'data:image/jpeg;base64,AAAA'; _asi.tipo = 'INGRESO'; _asi.huella = ''; _asi.horaOCR = '08:01';
         try { asiGuardar('2026-11-29', '08:01', false); } catch(e) {}   // la pantalla de asistencia no está abierta en la prueba
         return syCola.find(o => /^asistencia\//.test(o.p)).d.id;
     });
     await espera(3500);
     ok(await pag.evaluate(() => !localStorage.getItem('pieers_sync_cola')), 'la memoria normal NO pudo guardar la cola (simulado)');
+    ok(await pag.evaluate(() => !!document.getElementById('pv-asis-alarma')), '🔔 suena la alarma y aparece el aviso rojo: la asistencia aún no se envía');
     // El vendedor toca "ACTUALIZAR AHORA" sin internet → la app se recarga
     await pag.evaluate(() => { window.pAvisoNuevaVersion('v99.0'); document.getElementById('p-nv-si').click(); });
     await pag.waitForEvent('load', { timeout: 30000 }).catch(() => {});
@@ -186,7 +188,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(recuperada === 2, 'después de actualizar, la asistencia y su foto siguen pendientes (' + recuperada + ')');
     // Vuelve el internet → llega a la nube con el formato de siempre
     nubeOnline = true;
-    await pag.evaluate(() => syFlush()); await espera(1500);
+    await pag.evaluate(() => syFlush()); await espera(3500);
+    ok(await pag.evaluate(() => !document.getElementById('pv-asis-alarma')), 'al enviarse, el aviso rojo desaparece');
     const reg = nube.find(x => x.p === 'asistencia/2026-11-29/' + asisId);
     ok(!!nube.find(x => x.p === 'asisFotos/' + asisId), 'la foto llegó a la nube');
     const d = reg ? JSON.parse(reg.d) : {};

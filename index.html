@@ -16643,6 +16643,7 @@ async function pvRecargarSeguro() {
         }
         await pvColaRespaldar(true);
     } catch(e) {}
+    window._pvSinAvisoSalir = true;   // lo pendiente ya quedó guardado: se recupera al abrir
     location.reload();
 }
 if (typeof window.pAvisoNuevaVersion === 'function') {
@@ -16760,4 +16761,61 @@ function pvMenuOrdenar() {
     ['btn-comp-reiniciar', 'btn-alm-reiniciar', 'btn-stock-borrar'].forEach(id => { const b = document.getElementById(id); if (b) menu.appendChild(b); });
     const todo = menu.querySelector('.menu-btn-danger'); if (todo) menu.appendChild(todo);
 }
+
+// ════════════════ 10. ALARMA: ASISTENCIA AÚN SIN ENVIAR (v27.90) ════════════════
+// Si una asistencia lleva más de 15 s en la cola (sin internet o señal débil), suena una alarma,
+// el celular vibra y aparece un aviso rojo arriba, cada 30 s, hasta que llega a la nube.
+// Cuando llega, suena un tono de confirmación. Así nadie cierra la app creyendo que ya se envió.
+window.PV_ALARMA_SEG = window.PV_ALARMA_SEG || 15;    // segundos sin enviar antes de sonar
+window.PV_ALARMA_CADA = window.PV_ALARMA_CADA || 30;  // cada cuántos segundos repite
+let _pvAsisDesde = 0, _pvAsisUltAlarma = 0, _pvAsisHabia = 0;
+function _pvAsisPend() { try { return (syCola || []).filter(op => /^asistencia\//.test(op.p)).length; } catch(e) { return 0; } }
+function _pvTono(f, ini, dur, tipo, vol) {
+    try {
+        const ctx = getAudio(); if (ctx.state === 'suspended') ctx.resume();
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + ini;
+        o.type = tipo; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.start(t); o.stop(t + dur + 0.02);
+    } catch(e) {}
+}
+function pvAlarmaAsis() {
+    for (let i = 0; i < 6; i++) _pvTono(i % 2 ? 660 : 990, i * 0.28, 0.24, 'square', 0.22);   // ti-ta ti-ta ti-ta
+    try { vibrar([400, 150, 400, 150, 400]); } catch(e) {}
+}
+function pvTonoEnviado() { _pvTono(784, 0, 0.12, 'sine', 0.2); _pvTono(1046, 0.14, 0.22, 'sine', 0.2); try { vibrar(60); } catch(e) {} }
+function _pvAvisoAsis(n) {
+    let a = document.getElementById('pv-asis-alarma');
+    if (!n) { if (a) a.remove(); return; }
+    if (!a) {
+        a = document.createElement('div'); a.id = 'pv-asis-alarma';
+        a.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99990;background:#B71C1C;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:Inter,sans-serif;display:flex;align-items:center;gap:10px;animation:pPop .25s ease;';
+        document.body.appendChild(a);
+    }
+    a.innerHTML = '<div style="font-size:28px;line-height:1;">🔔</div>'
+        + '<div style="flex:1;min-width:0;"><div style="font:900 14px Inter,sans-serif;">' + (n === 1 ? 'TU ASISTENCIA AÚN NO SE ENVÍA' : n + ' ASISTENCIAS AÚN NO SE ENVÍAN') + '</div>'
+        + '<div style="font:600 12px Inter,sans-serif;opacity:.9;margin-top:2px;">' + (navigator.onLine ? 'Señal débil. NO cierres la app hasta que diga "enviada".' : 'Sin internet. Conéctate y NO cierres la app.') + '</div></div>'
+        + '<button onclick="try{syFlush()}catch(e){};showToast(\'📤 Reintentando…\',\'#1565C0\')" style="border:none;border-radius:10px;padding:9px 10px;background:#fff;color:#B71C1C;font:900 12px Inter,sans-serif;cursor:pointer;">REINTENTAR</button>';
+}
+function pvRevisarAsis() {
+    const n = _pvAsisPend(), ahora = Date.now();
+    if (n) {
+        if (!_pvAsisDesde) _pvAsisDesde = ahora;
+        if (ahora - _pvAsisDesde >= window.PV_ALARMA_SEG * 1000) {
+            _pvAvisoAsis(n);
+            if (ahora - _pvAsisUltAlarma >= window.PV_ALARMA_CADA * 1000) { _pvAsisUltAlarma = ahora; pvAlarmaAsis(); }
+        }
+    } else {
+        if (_pvAsisHabia && _pvAsisDesde) {
+            _pvAvisoAsis(0); pvTonoEnviado();
+            showToast('✅ Asistencia enviada al administrador', '#2E7D32', 4000);
+        }
+        _pvAsisDesde = 0; _pvAsisUltAlarma = 0;
+    }
+    _pvAsisHabia = n;
+}
+setInterval(pvRevisarAsis, 2000);
+// Si intentan salir con una asistencia pendiente, el navegador pide confirmación
+window.addEventListener('beforeunload', e => { if (_pvAsisPend() && !window._pvSinAvisoSalir) { e.preventDefault(); e.returnValue = 'Tu asistencia aún no se envía'; return e.returnValue; } });
 </script>
