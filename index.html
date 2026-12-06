@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.90 — 29/Nov/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.92 — 06/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.90 — 29/Nov/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.92 — 06/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -2631,7 +2631,7 @@ function seleccionarModo(modo) {
 
         const scannerEl2 = $('scanner');
         if (scannerEl2) scannerEl2.style.display = (modo === 'alm' || modo === 'stock' || modo === 'ticket') ? 'none' : '';
-        const panelDesc = $('panel-desc'); if(panelDesc) panelDesc.style.display = 'none';
+        const panelDesc = $('panel-desc'); if(panelDesc) panelDesc.style.display = 'none'; const _ul=$('comp-ult-lect'); if(_ul) _ul.style.display='none';
         const _badgeC = document.getElementById('comp-archivo-badge');
         if (_badgeC) _badgeC.style.display = 'none';
         const pbox = document.querySelector('.progress-box'); if(pbox) pbox.style.display = (modo === 'alm' || modo === 'stock' || modo === 'ticket') ? 'none' : '';
@@ -4314,13 +4314,14 @@ function renderComp(ultimoCod=null, filtro='') {
         const v = maestroMap.get(c) || {exp:0, real:0};
         const diff=v.real-v.exp;
         const cls=diff<0?'falta':diff>0?'sobrante':v.real>0?'match':'';
+        const _d0 = descripcionMap.get(c) || ''; const _d = String(_d0).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));   // v27.91: descripción al pie del código
         const tr=document.createElement('tr');
         if (cls) tr.className=cls;
         if (i===historial.length-1) tr.style.outline='3px solid var(--rojo)';
         tr.style.cursor='pointer';
         tr.style.borderBottom='2px solid #ccc';
         tr.innerHTML=`<td style="color:#111111;padding:6px 4px;font-size:14px;font-weight:bold;text-align:center;border:1px solid #ddd;border-radius:6px;background:#f0f0f0;white-space:nowrap;">${i+1}</td>
-            <td style="font-size:19px;text-align:left;padding:6px 6px;word-break:break-all;font-weight:bold;border-bottom:2px solid #ddd;">${c}</td>
+            <td style="font-size:19px;text-align:left;padding:6px 6px;word-break:break-all;font-weight:bold;border-bottom:2px solid #ddd;">${c}${_d ? `<div style="font-size:10px;line-height:1.15;font-weight:700;color:#222;word-break:normal;margin-top:1px;letter-spacing:0;">${_d}</div>` : ''}</td>
             <td style="font-size:15px;padding:6px 3px;border-bottom:2px solid #ddd;">${v.exp}</td>
             <td style="font-weight:bold;font-size:15px;padding:6px 3px;border-bottom:2px solid #ddd;">${v.real}</td>`;
         attachLongPress(tr, ()=>{ abrirModalEliminarLectura(i); });
@@ -4439,10 +4440,13 @@ function guardarLote() {
             guardadoPor: (typeof pUsuarioActual === 'function' ? pUsuarioActual() : ''),
             lectInfo: (typeof pLectInfoSnapshot === 'function' ? pLectInfoSnapshot() : null)};
         const _ix = lotes.findIndex(l => l.nombre === n);
+        if (_ix >= 0 && lotes[_ix]._rid) _nuevo._rid = lotes[_ix]._rid;   // v27.90: mismo nombre = mismo reporte en la nube
         if (_ix >= 0) lotes[_ix] = _nuevo; else lotes.push(_nuevo);
         window._loteReanudado = '';
         historial=[]; maestroMap.forEach(v=>v.real=0);
         saveComp(); saveLotes(); renderComp();
+        try { const _u=document.getElementById('comp-ult-lect'); if(_u) _u.style.display='none'; } catch(e) {}
+        try { if (typeof syReporteSubir === 'function') syReporteSubir(_nuevo, true); } catch(e) {}   // v27.90: el administrador lo ve en la nube
         showToast('✅ Guardado: '+n,'#111');
         // Abrir detalle del lote recién guardado
         verDetalleLote(_ix >= 0 ? _ix : lotes.length - 1);
@@ -4467,6 +4471,7 @@ function resetearModulo() {
             maestroMap = new Map(); descripcionMap = new Map();
             guiaMap = new Map(); guiasCargadas = [];
             historial = []; totalEsp = 0; window._loteReanudado = '';
+            try { const _u=document.getElementById('comp-ult-lect'); if(_u) _u.style.display='none'; } catch(e) {}
             // Re-renderizar pantalla en blanco
             renderComp();
             showToast('✅ Conteo reiniciado — tus ' + lotes.length + ' reporte(s) guardados se conservan', '#E65100');
@@ -4536,7 +4541,9 @@ function renderLotes() {
     const d=document.getElementById('listaLotes'); d.innerHTML='';
     document.getElementById('modal-lotes-title').textContent='REPORTES COMPARATIVO';
     const btnS=(bg,c)=>`background:${bg};color:${c};border:none;padding:8px 10px;border-radius:6px;font-size:11px;margin:3px;cursor:pointer;font-family:'Barlow',sans-serif;font-weight:700;`;
-    if (!lotes.length) { d.innerHTML='<p style="color:#111111;text-align:center;margin-top:50px;font-family:Barlow,sans-serif;">Sin reportes guardados</p>'; return; }
+    try { if (typeof syBotonRepNube === 'function') d.insertAdjacentHTML('beforeend', syBotonRepNube()); } catch(e) {}   // v27.90
+    if (!lotes.length) {
+        if (d.innerHTML) { d.insertAdjacentHTML('beforeend', '<p style="color:#111111;text-align:center;margin-top:30px;font-family:Barlow,sans-serif;">Sin reportes guardados en este celular</p>'); return; } d.innerHTML='<p style="color:#111111;text-align:center;margin-top:50px;font-family:Barlow,sans-serif;">Sin reportes guardados</p>'; return; }
     lotes.forEach((l,i)=>{
         const div=document.createElement('div'); div.className='card-lote';
         const _quien = (typeof pResumenLectores === 'function') ? pResumenLectores(l) : '';
@@ -10230,7 +10237,7 @@ function syModal(vista, html) {
         m.addEventListener('click', e => { if (e.target === m) syCerrarModal(); });
     }
     m.dataset.vista = vista;
-    const tit = { tkvend:'👥 TICKETS POR VENDEDOR', nube:'☁️ NUBE Y USUARIOS', conteo:'☁️ CONTEO COMPARTIDO', alm:'☁️ ALMACÉN COMPARTIDO', bases:'☁️ BASES Y PRECIOS', carpetas:'📁 BASES COMPARTIDAS' }[vista] || '☁️ NUBE';
+    const tit = { tkvend:'👥 TICKETS POR VENDEDOR', nube:'☁️ NUBE Y USUARIOS', conteo:'☁️ CONTEO COMPARTIDO', alm:'☁️ ALMACÉN COMPARTIDO', bases:'☁️ BASES Y PRECIOS', carpetas:'📁 BASES COMPARTIDAS', repnube:'📋 REPORTES DE TODOS' }[vista] || '☁️ NUBE';
     document.getElementById('sy-tit').textContent = tit;
     document.getElementById('sy-body').innerHTML = html;
     try { syOjos(document.getElementById('sy-body')); } catch(e) {}
@@ -16694,7 +16701,7 @@ function pvAplicarAdminUI() {
     try {
         const adm = pvEsAdmin() && !!(typeof syActivo === 'function' && syActivo());
         document.documentElement.classList.toggle('pv-adm', adm);
-        if (adm) { pvAlmTabsPreparar(); pvMenuOrdenar(); pvDescComp(); }
+        if (adm) { pvAlmTabsPreparar(); pvMenuOrdenar(); }   // la descripción bajo el código ya la pone la v27.91 para todos
     } catch(e) {}
 }
 // El aspecto se ajusta cada vez que cambia el usuario o su rol
@@ -16818,4 +16825,112 @@ function pvRevisarAsis() {
 setInterval(pvRevisarAsis, 2000);
 // Si intentan salir con una asistencia pendiente, el navegador pide confirmación
 window.addEventListener('beforeunload', e => { if (_pvAsisPend() && !window._pvSinAvisoSalir) { e.preventDefault(); e.returnValue = 'Tu asistencia aún no se envía'; return e.returnValue; } });
+</script>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+//  v27.90 — (1) Descripción de la última lectura abajo (modo inventario)
+//           (2) Los reportes guardados suben a la nube y el administrador los ve
+// ══════════════════════════════════════════════════════════════════════════
+function _culEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function compUltLectura(cod) {
+    const p = document.getElementById('comp-ult-lect'); if (!p) return;
+    const m = maestroMap.get(cod) || { exp: 0, real: 0 };
+    let desc = descripcionMap.get(cod) || '';
+    if (!desc) { try { const a = (typeof almMap !== 'undefined' && almMap) ? almMap.get(cod) : null; if (a && a.desc) desc = a.desc; } catch(e) {} }
+    let est, col;
+    if (!m.exp)                { est = 'NO ESTÁ EN EL MAESTRO'; col = '#E65100'; }
+    else if (m.real > m.exp)   { est = 'SOBRA ' + (m.real - m.exp); col = '#1565C0'; }
+    else if (m.real === m.exp) { est = 'COMPLETO'; col = '#2E7D32'; }
+    else                       { est = 'FALTA ' + (m.exp - m.real); col = '#C62828'; }
+    document.getElementById('cul-cod').textContent = cod;
+    const e = document.getElementById('cul-est'); e.textContent = est; e.style.background = col;
+    document.getElementById('cul-desc').textContent = desc || '(sin descripción)';
+    document.getElementById('cul-nums').textContent = 'Esperado ' + m.exp + ' · Leído ' + m.real;
+    p.style.borderColor = col; p.style.display = 'block';
+}
+
+// ── Reportes → nube ──
+function _repRid(l) { if (!l._rid) l._rid = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); return l._rid; }
+async function syReporteSubir(l, avisar) {
+    if (typeof syActivo !== 'function' || !syActivo() || !l) return false;
+    const rid = _repRid(l);
+    const por = l.guardadoPor || (sySes && sySes.n) || '';
+    const unid = (l.datosLectura || []).length;
+    const idx = { n: l.nombre, f: l.fecha, por, u: unid, ts: Date.now(), dev: (typeof _pDevId === 'function' ? _pDevId() : '') };
+    let cuerpo;
+    try { const c = Object.assign({}, l); delete c._subido; cuerpo = { d: JSON.stringify(c) }; } catch(e) { return false; }
+    try {
+        await syReq('PUT', 'reportes/' + rid, cuerpo);
+        await syReq('PUT', 'reportesIdx/' + rid, idx);
+        l._subido = true; try { saveLotes(); } catch(e) {}
+        if (avisar) showToast('☁️ Reporte enviado: el administrador ya lo puede ver', '#1565C0', 3000);
+        return true;
+    } catch(e) {
+        if (avisar) showToast('⚠️ Sin internet: el reporte se enviará solo cuando vuelva la conexión', '#E65100', 4000);
+        return false;
+    }
+}
+let _repSubiendo = false;
+async function syReportesPendientes() {
+    if (_repSubiendo || typeof syActivo !== 'function' || !syActivo() || !navigator.onLine) return;
+    _repSubiendo = true;
+    try {
+        for (const l of lotes.slice()) {
+            if (l._subido || l.deNube) continue;
+            const ok = await syReporteSubir(l, false);
+            if (!ok) break;
+        }
+    } finally { _repSubiendo = false; }
+}
+setTimeout(() => { try { syReportesPendientes(); } catch(e) {} }, 12000);
+setInterval(() => { try { syReportesPendientes(); } catch(e) {} }, 120000);
+window.addEventListener('online', () => setTimeout(() => { try { syReportesPendientes(); } catch(e) {} }, 3000));
+
+// ── Vista del administrador ──
+function _repVeTodos() { try { return syActivo() && (sySes.r === 'admin' || sySes.r === 'supervisor'); } catch(e) { return false; } }
+function syBotonRepNube() {
+    if (!_repVeTodos()) return '';
+    return '<button onclick="syRepNubeAbrir()" style="width:100%;padding:13px;border:none;border-radius:10px;background:#1565C0;color:#fff;font-family:Barlow,sans-serif;font-weight:900;font-size:14px;letter-spacing:.5px;margin-bottom:10px;">☁️ VER REPORTES DE TODOS LOS USUARIOS</button>';
+}
+async function syRepNubeAbrir() {
+    if (!_repVeTodos()) return;
+    syModal('repnube', '<div class="sy-p">Cargando reportes…</div>');
+    try {
+        const idx = await syReq('GET', 'reportesIdx') || {};
+        const arr = Object.entries(idx).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        let h = '<div class="sy-p">Reportes guardados por cada usuario al terminar su inventario. Toca <b>VER</b> para traerlo a este celular.</div>';
+        if (!arr.length) h += '<div class="sy-card"><div class="sy-p">Aún no hay reportes en la nube. Aparecen cuando alguien guarda su lote (con internet).</div></div>';
+        arr.forEach(r => {
+            const tengo = lotes.some(l => l._rid === r.id);
+            h += '<div class="sy-card"><div class="sy-h" style="word-break:break-word;">' + _culEsc(r.n) + '</div>'
+              + '<div class="sy-p">👤 <b>' + _culEsc(r.por || '—') + '</b> · ' + _culEsc(r.f || '') + ' · ' + (r.u || 0).toLocaleString('es-PE') + ' unid.' + (tengo ? ' · ✅ ya en este celular' : '') + '</div>'
+              + '<div style="display:flex;gap:6px;"><button class="sy-btn" style="margin:0;flex:2;padding:10px;" onclick="syRepNubeTraer(\'' + r.id + '\',\'ver\')">👁 VER</button>'
+              + '<button class="sy-btn" style="margin:0;flex:2;padding:10px;background:#D32F2F;" onclick="syRepNubeTraer(\'' + r.id + '\',\'excel\')">📊 EXCEL</button>'
+              + (sySes.r === 'admin' ? '<button class="sy-btn" style="margin:0;flex:1;padding:10px;background:#B71C1C;" onclick="syRepNubeBorrar(\'' + r.id + '\')">🗑️</button>' : '') + '</div></div>';
+        });
+        syModal('repnube', h);
+    } catch(e) { syModal('repnube', '<div class="sy-card"><div class="sy-p">❌ No se pudo leer la nube: ' + _culEsc(e.message) + '</div></div>'); }
+}
+async function syRepNubeTraer(id, que) {
+    showLoading('Trayendo reporte...');
+    try {
+        const r = await syReq('GET', 'reportes/' + id);
+        if (!r || !r.d) throw new Error('El reporte ya no existe');
+        const l = JSON.parse(r.d); l._rid = id; l._subido = true; l.deNube = true;
+        const ix = lotes.findIndex(x => x._rid === id);
+        if (ix >= 0) lotes[ix] = l; else lotes.push(l);
+        saveLotes(); hideLoading();
+        try { syCerrarModal(); } catch(e) {}
+        const i = lotes.findIndex(x => x._rid === id);
+        try { cerrarModal('modalLotes'); } catch(e) {}
+        if (que === 'excel') exportarExcel(i); else verDetalleLote(i);
+    } catch(e) { hideLoading(); showToast('❌ ' + e.message, '#B71C1C', 4000); }
+}
+function syRepNubeBorrar(id) {
+    mostrarConfirm('🗑️ Borrar reporte de la nube', 'Se borra de la nube para todos. Las copias que ya estén en celulares se conservan.', async () => {
+        try { await syReq('DELETE', 'reportes/' + id); await syReq('DELETE', 'reportesIdx/' + id); showToast('🗑️ Borrado de la nube', '#111'); syRepNubeAbrir(); }
+        catch(e) { showToast('❌ ' + e.message, '#B71C1C', 4000); }
+    });
+}
 </script>
