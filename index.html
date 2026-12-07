@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.93 — 07/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.94 — 07/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.93 — 07/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.94 — 07/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17035,7 +17035,8 @@ async function pvCamAbrir() {
     try { getAudio().resume && getAudio().resume(); } catch(e) {}
     let stream;
     try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        // v27.94: más resolución: las etiquetas PIEERS usan Code 93, de barras muy finas
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     } catch(e) {
         m.style.display = 'none';
         return showToast(e && e.name === 'NotAllowedError' ? '🔒 Permite el uso de la cámara para PIEERS PRO en el navegador' : '❌ No se pudo abrir la cámara: ' + (e && e.message || e), '#c62828', 5000);
@@ -17043,6 +17044,8 @@ async function pvCamAbrir() {
     _pvCam = { stream, timer: null, lector: null, ult: '', ultT: 0, n: 0 };
     video.srcObject = stream;
     try { await video.play(); } catch(e) {}
+    // Enfoque continuo (si el celular lo permite): las etiquetas se leen de cerca
+    try { const tr = stream.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch(e) {}
     // Linterna, si el celular la tiene
     try {
         const track = stream.getVideoTracks()[0], cap = track.getCapabilities ? track.getCapabilities() : {};
@@ -17050,24 +17053,63 @@ async function pvCamAbrir() {
         if (cap.torch) { let on = false; bl.style.display = ''; bl.onclick = () => { on = !on; track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); bl.style.background = on ? '#FFD600' : '#333'; bl.style.color = on ? '#111' : '#fff'; }; }
         else bl.style.display = 'none';
     } catch(e) {}
-    if ('BarcodeDetector' in window) {
-        let det;
-        try { det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'code_128', 'code_39'] }); } catch(e) { det = new BarcodeDetector(); }
-        const ciclo = async () => {
-            if (!_pvCam) return;
-            try { if (video.readyState >= 2) { const r = await det.detect(video); if (r && r.length) pvCamLeido(r[0].rawValue); } } catch(e) {}
-            if (_pvCam) _pvCam.timer = setTimeout(ciclo, 120);
-        };
-        ciclo();
-    } else {
-        // iPhone y navegadores sin lector nativo: se usa ZXing (se descarga solo la primera vez)
+    pvCamMotor(video);
+}
+// v27.94: dos lectores trabajando juntos
+//  1) el lector nativo del celular (BarcodeDetector), con TODOS los formatos que soporte (incluye Code 93)
+//  2) ZXing sobre el recuadro blanco ampliado (respaldo; lee Code 93 aunque el nativo no pueda)
+const PV_ZX_FORMATOS = ['CODE_93', 'CODE_128', 'CODE_39', 'EAN_13', 'EAN_8', 'UPC_A', 'ITF', 'CODABAR'];
+async function pvCamMotor(video) {
+    let det = null;
+    try {
+        if ('BarcodeDetector' in window) {
+            let fmts = [];
+            try { fmts = await BarcodeDetector.getSupportedFormats(); } catch(e) {}
+            det = fmts && fmts.length ? new BarcodeDetector({ formats: fmts }) : new BarcodeDetector();
+        }
+    } catch(e) { det = null; }
+    let zx = null;
+    pvCamCargarZXing().then(() => {
         try {
-            await pvCamCargarZXing();
-            const lector = new ZXing.BrowserMultiFormatReader();
-            _pvCam.lector = lector;
-            lector.decodeFromStream(stream, video, (res) => { if (res && _pvCam) pvCamLeido(res.getText()); });
-        } catch(e) { showToast('❌ No se pudo cargar el lector de códigos: ' + (e && e.message || e), '#c62828', 5000); }
+            const hints = new Map();
+            hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, PV_ZX_FORMATOS.map(f => ZXing.BarcodeFormat[f]));
+            const r = new ZXing.MultiFormatReader(); r.setHints(hints);
+            zx = { r, c: document.createElement('canvas') };
+        } catch(e) {}
+    }).catch(() => { if (!det) showToast('❌ No se pudo cargar el lector de códigos (¿sin internet?)', '#c62828', 5000); });
+    let vuelta = 0;
+    const ciclo = async () => {
+        if (!_pvCam) return;
+        vuelta++;
+        try {
+            if (video.readyState >= 2 && video.videoWidth) {
+                let leido = '';
+                if (det) { try { const r = await det.detect(video); if (r && r.length) leido = r[0].rawValue; } catch(e) {} }
+                // ZXing: siempre si no hay lector nativo; si lo hay, una vuelta de cada dos
+                if (!leido && zx && (!det || vuelta % 2 === 0)) leido = _pvZxRecuadro(video, zx);
+                if (leido) pvCamLeido(leido);
+            }
+        } catch(e) {}
+        if (_pvCam) _pvCam.timer = setTimeout(ciclo, 110);
+    };
+    ciclo();
+}
+// Recorta la franja central del video (donde está el recuadro blanco) y la pasa a ZXing
+function _pvZxRecuadro(video, zx) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const intentos = vw >= vh ? [[0.05, 0.25, 0.90, 0.50]] : [[0.04, 0.34, 0.92, 0.30], [0.04, 0.28, 0.92, 0.44]];
+    for (const [fx, fy, fw, fh] of intentos) {
+        const sx = Math.round(vw * fx), sy = Math.round(vh * fy), sw = Math.round(vw * fw), sh = Math.round(vh * fh);
+        const esc = Math.min(1, 1400 / sw);
+        zx.c.width = Math.round(sw * esc); zx.c.height = Math.round(sh * esc);
+        zx.c.getContext('2d', { willReadFrequently: true }).drawImage(video, sx, sy, sw, sh, 0, 0, zx.c.width, zx.c.height);
+        try {
+            const lum = new ZXing.HTMLCanvasElementLuminanceSource(zx.c);
+            return zx.r.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum))).getText();
+        } catch(e) {}
     }
+    return '';
 }
 let _pvZX = null;
 function pvCamCargarZXing() {
@@ -17085,7 +17127,9 @@ function pvCamLeido(txt) {
     if (!_pvCam) return;
     const cod = String(txt || '').replace(/[\r\n\t\s]/g, '').trim().toUpperCase(); if (!cod) return;
     const ahora = Date.now();
-    if (cod === _pvCam.ult && ahora - _pvCam.ultT < 1800) return;   // la misma prenda frente a la cámara: no se cuenta dos veces
+    // v27.94: la misma prenda solo se vuelve a contar cuando SALIÓ de la cámara (1,5 s sin verla).
+    // Mientras sigue enfocada, cada lectura solo renueva la marca de "todavía la veo".
+    if (cod === _pvCam.ult && ahora - _pvCam.ultT < 1500) { _pvCam.ultT = ahora; return; }
     _pvCam.ult = cod; _pvCam.ultT = ahora; _pvCam.n++;
     let donde = '';
     try { donde = pvCamEntregar(cod); } catch(e) { showToast('❌ ' + e.message, '#c62828'); }
