@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.92 — 06/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.93 — 07/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.92 — 06/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.93 — 07/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -16933,4 +16933,177 @@ function syRepNubeBorrar(id) {
         catch(e) { showToast('❌ ' + e.message, '#B71C1C', 4000); }
     });
 }
+
+// ════════════════ 11. ESCANEAR CON LA CÁMARA — SOLO ADMINISTRADOR (v27.93) ════════════════
+// Aparece un botón 📷 junto a cada campo de escaneo, visible solo con la clase "pv-adm".
+// El código leído se entrega a la MISMA función que usa la lectora Bluetooth en cada módulo.
+// Usa el lector nativo del celular (BarcodeDetector, Chrome Android); si no existe, carga ZXing.
+(function() {
+    const css = document.createElement('style');
+    css.textContent = `
+    .pv-cam-btn { display: none; }
+    html.pv-adm .pv-cam-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; min-height: 42px; border: none; border-radius: 12px; background: #111; color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+    .pv-cam-wrap { flex-shrink: 0; }
+    html.pv-adm .pv-cam-wrap { display: flex !important; gap: 6px; align-items: center; }
+    html.pv-adm .pv-cam-wrap.pv-cam-scanner { width: 96%; margin: 8px auto; }
+    html.pv-adm .pv-cam-wrap.pv-cam-scanner > #scanner { margin: 0 !important; }
+    html.pv-adm .pv-cam-wrap.pv-oculto { display: none !important; }
+    html.pv-adm .pv-cam-wrap > input { flex: 1; min-width: 0; margin-left: 0 !important; margin-right: 0 !important; width: auto !important; }
+    #pv-cam { display: none; position: fixed; inset: 0; z-index: 99980; background: #000; flex-direction: column; font-family: Inter, sans-serif; }
+    #pv-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #pv-cam .pv-cam-marco { position: absolute; left: 8%; right: 8%; top: 38%; height: 22%; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); }
+    #pv-cam .pv-cam-linea { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #E53935; box-shadow: 0 0 10px #E53935; animation: pvCamLinea 1.6s ease-in-out infinite; }
+    @keyframes pvCamLinea { 0%,100% { transform: translateY(-34px); } 50% { transform: translateY(34px); } }
+    #pv-cam .pv-cam-top, #pv-cam .pv-cam-pie { position: absolute; left: 0; right: 0; padding: 12px 14px; display: flex; gap: 8px; align-items: center; z-index: 2; }
+    #pv-cam .pv-cam-top { top: 0; background: linear-gradient(#000c, #0000); }
+    #pv-cam .pv-cam-pie { bottom: 0; flex-direction: column; align-items: stretch; background: linear-gradient(#0000, #000d); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+    #pv-cam button { border: none; border-radius: 12px; padding: 11px 14px; font: 900 13px Inter, sans-serif; cursor: pointer; }
+    #pv-cam .pv-cam-ult { color: #fff; text-align: center; font: 800 15px Inter, sans-serif; min-height: 22px; }
+    #pv-cam .pv-cam-ult.ok { color: #69F0AE; }
+    #pv-cam.pv-flash::after { content: ''; position: absolute; inset: 0; background: rgba(105,240,174,.35); pointer-events: none; z-index: 3; }`;
+    document.head.appendChild(css);
+})();
+
+// Botón 📷 junto a cada campo de escaneo
+function pvCamBotones() {
+    // Consultar stock y Ticket: el botón va al lado de "📷 Lectora" (su campo de código está oculto hasta activarla)
+    document.querySelectorAll('.p-lec-btn').forEach(lb => {
+        if (lb.nextElementSibling && lb.nextElementSibling.classList.contains('pv-cam-btn')) return;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-cam-btn'; b.title = 'Escanear con la cámara'; b.textContent = '📸';
+        b.style.marginLeft = '6px'; b.onclick = e => { e.preventDefault(); pvCamAbrir(); };
+        lb.after(b);
+    });
+    // Si el campo está oculto (otro módulo), su botón también se oculta
+    document.querySelectorAll('.pv-cam-wrap').forEach(w => { const i = w.querySelector('input'); if (i) w.classList.toggle('pv-oculto', getComputedStyle(i).display === 'none'); });
+    [['scanner', 'comp'], ['mov-scanner', 'mov'], ['pv-rc-scan', 'reconteo']].forEach(([id]) => {
+        const inp = document.getElementById(id); if (!inp || inp.dataset.pvCam) return;
+        inp.dataset.pvCam = '1';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-cam-btn'; b.title = 'Escanear con la cámara'; b.textContent = '📸';
+        b.onclick = e => { e.preventDefault(); pvCamAbrir(); };
+        const padre = inp.parentElement;
+        if (padre && padre.children.length === 1 || (padre && getComputedStyle(padre).display === 'flex')) { padre.classList.add('pv-cam-wrap'); inp.after(b); }
+        else { const w = document.createElement('div'); w.className = 'pv-cam-wrap' + (id === 'scanner' ? ' pv-cam-scanner' : ''); inp.before(w); w.appendChild(inp); w.appendChild(b); }
+    });
+}
+setTimeout(pvCamBotones, 500);
+// Los botones "Lectora" se crean al abrir cada módulo: se revisa al cambiar de módulo
+if (typeof window.seleccionarModo === 'function') {
+    const _pvSelModoOrig = window.seleccionarModo;
+    window.seleccionarModo = function() { const r = _pvSelModoOrig.apply(this, arguments); setTimeout(pvCamBotones, 150); setTimeout(pvCamBotones, 800); return r; };
+}
+if (typeof pvReconteoAbrir === 'function') {
+    const _pvRcAbrirOrig = pvReconteoAbrir;
+    pvReconteoAbrir = function() { const r = _pvRcAbrirOrig.apply(this, arguments); setTimeout(pvCamBotones, 50); return r; };
+}
+
+// Entrega el código a la función que corresponde según dónde está el administrador
+function pvCamEntregar(cod) {
+    const visible = id => { const e = document.getElementById(id); return !!(e && e.style.display && e.style.display !== 'none'); };
+    if (visible('pv-reconteo')) { pvReconteoScan(cod); return 'Reconteo'; }
+    if (modoActual === 'comp') { procesarCodigo(cod); return 'Inventario'; }
+    if (modoActual === 'alm') {
+        if (visible('modal-movimiento')) { try { cerrarModalMovimiento(); } catch(e) {} }
+        almRegistrarPorCodigo(cod, '', 1); return almModo === 'retiro' ? 'Retiro' : 'Ingreso';
+    }
+    if (modoActual === 'stock') { const i = document.getElementById('cs-inp-codbar'); if (i) i.value = cod; csOnBarcodeInput(cod); return 'Consulta'; }
+    if (modoActual === 'ticket') { const i = document.getElementById('tk-inp-codbar'); if (i) i.value = cod; tkOnBarcodeInput(cod); return 'Ticket'; }
+    showToast('ℹ️ Entra a un módulo para escanear', '#1565C0'); return '';
+}
+
+let _pvCam = null;   // { stream, timer, lector, ult, ultT, n }
+function _pvCamPantalla() {
+    let m = document.getElementById('pv-cam');
+    if (m) return m;
+    m = document.createElement('div'); m.id = 'pv-cam';
+    m.innerHTML = '<video playsinline muted autoplay></video><div class="pv-cam-marco"></div><div class="pv-cam-linea"></div>'
+        + '<div class="pv-cam-top"><div style="flex:1;color:#fff;font:400 22px \'Bebas Neue\',Barlow,sans-serif;letter-spacing:1.5px;">📷 ESCANEAR <span id="pv-cam-modo" style="color:#FF8A80;"></span></div>'
+        + '<button id="pv-cam-luz" style="background:#333;color:#fff;display:none;">🔦</button>'
+        + '<button onclick="pvCamCerrar()" style="background:#fff;color:#111;">✕ CERRAR</button></div>'
+        + '<div class="pv-cam-pie"><div class="pv-cam-ult" id="pv-cam-ult">Apunta al código de barras</div>'
+        + '<label style="display:flex;align-items:center;justify-content:center;gap:8px;color:#ddd;font:700 13px Inter,sans-serif;margin-top:8px;"><input type="checkbox" id="pv-cam-seguido" checked style="width:20px;height:20px;"> Seguir escaneando (no cerrar después de cada código)</label></div>';
+    document.body.appendChild(m);
+    return m;
+}
+async function pvCamAbrir() {
+    if (!document.documentElement.classList.contains('pv-adm')) return showToast('🔒 La cámara es solo para el administrador', '#B71C1C');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showToast('❌ Este navegador no permite usar la cámara', '#c62828', 4000);
+    const m = _pvCamPantalla(), video = m.querySelector('video');
+    const modo = (() => { try { const r = document.getElementById('pv-reconteo'); if (r && r.style.display === 'flex') return 'RECONTEO'; return { comp: 'INVENTARIO', alm: almModo === 'retiro' ? 'RETIRO' : 'INGRESO', stock: 'CONSULTA', ticket: 'TICKET' }[modoActual] || ''; } catch(e) { return ''; } })();
+    document.getElementById('pv-cam-modo').textContent = modo ? '· ' + modo : '';
+    document.getElementById('pv-cam-ult').textContent = 'Apunta al código de barras'; document.getElementById('pv-cam-ult').className = 'pv-cam-ult';
+    m.style.display = 'flex';
+    try { getAudio().resume && getAudio().resume(); } catch(e) {}
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    } catch(e) {
+        m.style.display = 'none';
+        return showToast(e && e.name === 'NotAllowedError' ? '🔒 Permite el uso de la cámara para PIEERS PRO en el navegador' : '❌ No se pudo abrir la cámara: ' + (e && e.message || e), '#c62828', 5000);
+    }
+    _pvCam = { stream, timer: null, lector: null, ult: '', ultT: 0, n: 0 };
+    video.srcObject = stream;
+    try { await video.play(); } catch(e) {}
+    // Linterna, si el celular la tiene
+    try {
+        const track = stream.getVideoTracks()[0], cap = track.getCapabilities ? track.getCapabilities() : {};
+        const bl = document.getElementById('pv-cam-luz');
+        if (cap.torch) { let on = false; bl.style.display = ''; bl.onclick = () => { on = !on; track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); bl.style.background = on ? '#FFD600' : '#333'; bl.style.color = on ? '#111' : '#fff'; }; }
+        else bl.style.display = 'none';
+    } catch(e) {}
+    if ('BarcodeDetector' in window) {
+        let det;
+        try { det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'code_128', 'code_39'] }); } catch(e) { det = new BarcodeDetector(); }
+        const ciclo = async () => {
+            if (!_pvCam) return;
+            try { if (video.readyState >= 2) { const r = await det.detect(video); if (r && r.length) pvCamLeido(r[0].rawValue); } } catch(e) {}
+            if (_pvCam) _pvCam.timer = setTimeout(ciclo, 120);
+        };
+        ciclo();
+    } else {
+        // iPhone y navegadores sin lector nativo: se usa ZXing (se descarga solo la primera vez)
+        try {
+            await pvCamCargarZXing();
+            const lector = new ZXing.BrowserMultiFormatReader();
+            _pvCam.lector = lector;
+            lector.decodeFromStream(stream, video, (res) => { if (res && _pvCam) pvCamLeido(res.getText()); });
+        } catch(e) { showToast('❌ No se pudo cargar el lector de códigos: ' + (e && e.message || e), '#c62828', 5000); }
+    }
+}
+let _pvZX = null;
+function pvCamCargarZXing() {
+    if (window.ZXing) return Promise.resolve();
+    if (_pvZX) return _pvZX;
+    _pvZX = new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+        sc.onload = () => res(); sc.onerror = () => { _pvZX = null; rej(new Error('sin internet')); };
+        document.head.appendChild(sc);
+    });
+    return _pvZX;
+}
+function pvCamLeido(txt) {
+    if (!_pvCam) return;
+    const cod = String(txt || '').replace(/[\r\n\t\s]/g, '').trim().toUpperCase(); if (!cod) return;
+    const ahora = Date.now();
+    if (cod === _pvCam.ult && ahora - _pvCam.ultT < 1800) return;   // la misma prenda frente a la cámara: no se cuenta dos veces
+    _pvCam.ult = cod; _pvCam.ultT = ahora; _pvCam.n++;
+    let donde = '';
+    try { donde = pvCamEntregar(cod); } catch(e) { showToast('❌ ' + e.message, '#c62828'); }
+    const u = document.getElementById('pv-cam-ult');
+    u.textContent = '✅ ' + cod + (donde ? ' → ' + donde : '') + '  (' + _pvCam.n + ')'; u.className = 'pv-cam-ult ok';
+    const m = document.getElementById('pv-cam'); m.classList.add('pv-flash'); setTimeout(() => m.classList.remove('pv-flash'), 180);
+    if (!document.getElementById('pv-cam-seguido').checked) setTimeout(pvCamCerrar, 350);
+}
+function pvCamCerrar() {
+    const c = _pvCam; _pvCam = null;
+    if (c) {
+        clearTimeout(c.timer);
+        try { c.lector && c.lector.reset(); } catch(e) {}
+        try { c.stream.getTracks().forEach(t => t.stop()); } catch(e) {}
+    }
+    const m = document.getElementById('pv-cam'); if (m) { m.style.display = 'none'; const v = m.querySelector('video'); if (v) v.srcObject = null; }
+    try { if (modoActual === 'comp') focusScanner(); } catch(e) {}
+}
+// Si la app pasa a segundo plano, se apaga la cámara
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _pvCam) pvCamCerrar(); });
 </script>

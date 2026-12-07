@@ -21,8 +21,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
     await new Promise(r => srv.listen(0, r));
     const url = 'http://127.0.0.1:' + srv.address().port + '/inventario-pieers/index.html';
-    const nav = await chromium.launch();
-    const ctx = await nav.newContext({ acceptDownloads: true, serviceWorkers: 'block', viewport: { width: 400, height: 800 } });
+    // Cámara simulada (el navegador de prueba no tiene cámara real)
+    const nav = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+    const ctx = await nav.newContext({ acceptDownloads: true, serviceWorkers: 'block', viewport: { width: 400, height: 800 }, permissions: ['camera'] });
     const pag = await ctx.newPage();
     const errores = [];
     pag.on('pageerror', e => errores.push(e.message));
@@ -206,6 +207,30 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     });
     ok(vista.admin === true, 'el administrador ve el diseño nuevo');
     ok(vista.vendedor === false, 'el vendedor sigue viendo la app como siempre');
+
+    console.log('12. Escanear con la cámara (solo administrador)');
+    const cam = await pag.evaluate(async () => {
+        const r = {}, cfg = syCfg, ses = sySes;
+        // Lector de códigos simulado: "ve" los códigos de esta lista, uno por ciclo
+        window._camCola = ['7750000000020', '7750000000020', '7750000000021'];
+        window.BarcodeDetector = class { detect() { const c = window._camCola.shift(); return Promise.resolve(c ? [{ rawValue: c }] : []); } };
+        syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
+        sySes = { id: 'v1', n: 'Vendedor', r: 'vendedor' }; syAplicarRol();
+        await pvCamAbrir(); r.vendedorAbre = document.getElementById('pv-cam') ? document.getElementById('pv-cam').style.display === 'flex' : false;
+        sySes = { id: 'a1', n: 'Admin', r: 'admin' }; syAplicarRol();
+        seleccionarModo('comp'); const antes = historial.length;
+        await pvCamAbrir();
+        await new Promise(res => setTimeout(res, 1500));
+        r.leidas = historial.length - antes;
+        r.ultimo = historial[historial.length - 1];
+        pvCamCerrar();
+        r.camApagada = !document.getElementById('pv-cam') || document.getElementById('pv-cam').style.display === 'none';
+        syCfg = cfg; sySes = ses; syAplicarRol();
+        return r;
+    });
+    ok(cam.vendedorAbre === false, 'un vendedor no puede abrir la cámara');
+    ok(cam.leidas === 2 && cam.ultimo === '7750000000021', 'la cámara suma al conteo (2 prendas; la misma prenda frente a la cámara no se cuenta 2 veces)');
+    ok(cam.camApagada, 'al cerrar, la cámara se apaga');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
