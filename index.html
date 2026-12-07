@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.94 — 07/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.95 — 07/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.94 — 07/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.95 — 07/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17030,6 +17030,11 @@ async function pvCamAbrir() {
     const m = _pvCamPantalla(), video = m.querySelector('video');
     const modo = (() => { try { const r = document.getElementById('pv-reconteo'); if (r && r.style.display === 'flex') return 'RECONTEO'; return { comp: 'INVENTARIO', alm: almModo === 'retiro' ? 'RETIRO' : 'INGRESO', stock: 'CONSULTA', ticket: 'TICKET' }[modoActual] || ''; } catch(e) { return ''; } })();
     document.getElementById('pv-cam-modo').textContent = modo ? '· ' + modo : '';
+    // v27.95: en CONSULTA la cámara se cierra sola al leer, para ver el stock y el precio (como con la lectora).
+    // En TICKET se cierra por defecto (se puede marcar "seguir"). Inventario, Almacén y Reconteo siguen escaneando.
+    const seg = document.getElementById('pv-cam-seguido'), segFila = seg.closest('label');
+    seg.checked = !(modo === 'CONSULTA' || modo === 'TICKET');
+    segFila.style.display = modo === 'CONSULTA' ? 'none' : 'flex';
     document.getElementById('pv-cam-ult').textContent = 'Apunta al código de barras'; document.getElementById('pv-cam-ult').className = 'pv-cam-ult';
     m.style.display = 'flex';
     try { getAudio().resume && getAudio().resume(); } catch(e) {}
@@ -17136,7 +17141,7 @@ function pvCamLeido(txt) {
     const u = document.getElementById('pv-cam-ult');
     u.textContent = '✅ ' + cod + (donde ? ' → ' + donde : '') + '  (' + _pvCam.n + ')'; u.className = 'pv-cam-ult ok';
     const m = document.getElementById('pv-cam'); m.classList.add('pv-flash'); setTimeout(() => m.classList.remove('pv-flash'), 180);
-    if (!document.getElementById('pv-cam-seguido').checked) setTimeout(pvCamCerrar, 350);
+    if (!document.getElementById('pv-cam-seguido').checked) setTimeout(pvCamCerrar, 250);
 }
 function pvCamCerrar() {
     const c = _pvCam; _pvCam = null;
