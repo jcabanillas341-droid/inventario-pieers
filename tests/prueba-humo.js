@@ -225,12 +225,23 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         r.ultimo = historial[historial.length - 1];
         pvCamCerrar();
         r.camApagada = !document.getElementById('pv-cam') || document.getElementById('pv-cam').style.display === 'none';
+        // En CONSULTA: al leer, la cámara se cierra sola y se hace la consulta (igual que la lectora)
+        seleccionarModo('stock');
+        window._camCola = ['PPR0DLX0BL109'];
+        let consultado = '';
+        const _orig = csOnBarcodeInput; csOnBarcodeInput = function(v) { consultado = v; try { return _orig.apply(this, arguments); } catch(e) {} };
+        await pvCamAbrir();
+        await new Promise(res => setTimeout(res, 1200));
+        csOnBarcodeInput = _orig;
+        r.consultado = consultado;
+        r.consultaCierra = document.getElementById('pv-cam').style.display === 'none';
         syCfg = cfg; sySes = ses; syAplicarRol();
         return r;
     });
     ok(cam.vendedorAbre === false, 'un vendedor no puede abrir la cámara');
     ok(cam.leidas === 2 && cam.ultimo === '7750000000021', 'la cámara suma al conteo (2 prendas; la misma prenda frente a la cámara no se cuenta 2 veces)');
     ok(cam.camApagada, 'al cerrar, la cámara se apaga');
+    ok(cam.consultado === 'PPR0DLX0BL109' && cam.consultaCierra, 'en Consulta: lee, consulta el código y la cámara se cierra sola para ver stock y precio');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
