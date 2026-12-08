@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.00 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.01 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.00 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.01 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -11517,7 +11517,8 @@ async function _sySubirArchivos(dest, files, reemplazar) {
         hideLoading();
         showToast('✅ ' + ok + ' archivo(s) subidos a "' + nombre + (base ? ' / ' + base : '') + '".', '#2E7D32', 3500);
         syVistaCarpetas(true);
-    } catch(e) { hideLoading(); showToast('❌ No se pudo subir: ' + e.message, '#B71C1C', 4000); }
+        return ok;
+    } catch(e) { hideLoading(); showToast('❌ No se pudo subir: ' + e.message, '#B71C1C', 4000); return 0; }
 }
 // v27.16: el archivo se carga en el módulo donde estás (inventario, almacén o consultar precio/stock)
 const _SY_TIPOS_MOD = {
@@ -17394,5 +17395,42 @@ if (typeof mostrarConfirmDoble === 'function') {
         }
         return _pvConfDobleOrig.apply(this, arguments);
     };
+}
+
+// ════════════════ 15. CARPETA STOCK: SUBIR = REEMPLAZAR + CARGAR + ENVIAR A TODOS (v28.01) ════════════════
+// En "Bases compartidas", el ⬆️ de la carpeta STOCK hace todo de una vez, sin preguntas:
+//  1) sube el archivo reemplazando el que había en la carpeta
+//  2) lo carga como base de Consultar precio y stock
+//  3) lo envía a todos los celulares (los demás lo reciben solos)
+function _pvEsCarpetaStock(cid) { try { return _syNormN(((syCarpetas || {})[cid] || {}).n) === 'STOCK'; } catch(e) { return false; } }
+if (typeof sySubirCarpeta === 'function') {
+    const _pvSubirCarpOrig = sySubirCarpeta;
+    sySubirCarpeta = function(esCarpeta, cidDest, subDest) {
+        if (esCarpeta || !cidDest || subDest || !_pvEsCarpetaStock(cidDest)) return _pvSubirCarpOrig.apply(this, arguments);
+        if (!pPuede('publicar')) return syDenegar();
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.style.display = 'none';
+        inp.accept = '.xlsx,.xls,.csv,.txt,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain';
+        inp.onchange = () => { const f = (inp.files || [])[0]; inp.remove(); if (f) pvStockSubirCargarEnviar(cidDest, f); };
+        document.body.appendChild(inp); inp.click();
+    };
+}
+async function pvStockSubirCargarEnviar(cid, file) {
+    if (!_SY_EXT_OK.test(file.name)) return showToast('⚠️ Elige un archivo Excel o CSV', '#E65100');
+    if (file.size > _SY_MAX_ARCH) return showToast('⚠️ Archivo muy grande (máx. 7 MB)', '#E65100', 4000);
+    // 1) Subir reemplazando lo que había en la carpeta STOCK
+    const ok = await _sySubirArchivos({ cid, nombre: ((syCarpetas || {})[cid] || {}).n || 'STOCK', sub: '' }, [file], true);
+    if (!ok) return;
+    // 2) Cargar como base de Consultar precio y stock (sin el freno de "no reenviar")
+    try {
+        const ab = await file.arrayBuffer();
+        try { syCerrarModal(); } catch(e) {}
+        if (modoActual !== 'stock') seleccionarModo('stock');
+        _syNoAutoHasta = 0;
+        driveArchivoNombre = file.name; driveCurrentTipo = 'guia-cs';
+        driveProcesar(ab, 'guia-cs');
+        // 3) Enviar a todos (la carga dispara el envío automático; aquí solo se avisa)
+        showToast('✅ Stock subido y cargado · enviándolo a todos los celulares…', '#2E7D32', 4500);
+    } catch(e) { showToast('❌ Se subió, pero no se pudo cargar: ' + e.message, '#B71C1C', 5000); }
 }
 </script>
