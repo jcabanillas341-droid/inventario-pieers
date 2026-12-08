@@ -38,7 +38,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     console.log('1. Abrir la app');
     await abrir();
     ok(errores.length === 0, 'abre sin errores de JavaScript ' + (errores.length ? JSON.stringify(errores) : ''));
-    ok(await pag.evaluate(() => /v27\.\d+/.test(document.getElementById('sel-version').textContent)), 'muestra la versión');
+    ok(await pag.evaluate(() => /v\d+\.\d+/.test(document.getElementById('sel-version').textContent)), 'muestra la versión');
 
     console.log('2. Conteo con copia de respaldo');
     await pag.evaluate(() => { seleccionarModo('comp'); maestroMap = new Map(); for (let i = 0; i < 50; i++) maestroMap.set(String(7750000000000 + i), { exp: 2, real: 0 }); totalEsp = 100; saveComp(); });
@@ -271,6 +271,24 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(!ocr.nada.codigo && !ocr.nada.nombre, 'un texto que no es de etiqueta no da resultado');
     ok(ocr.borroso === 'PPR0E6F0NE109', 'una lectura borrosa (ROEGFONETO09) igual encuentra la prenda correcta');
     ok(ocr.empate === '', 'si el texto se parece igual a dos tallas, no adivina');
+
+    console.log('14. Stock del almacén: se reemplaza directo, sin preguntar');
+    const carga = await pag.evaluate(async () => {
+        seleccionarModo('alm');
+        almMap = new Map([['7750000000001', { desc: 'VIEJO', stock: 9 }], ['7750000000002', { desc: 'VIEJO 2', stock: 1 }]]);
+        _cargarResultadosEnModulo([{ codigo: '7750000000001', descripcion: 'POLO NUEVO', cantidad: 3 }, { codigo: '7750000000003', descripcion: 'JEAN NUEVO', cantidad: 5 }], 'alm', 'stock_hoy.xlsx');
+        await new Promise(r => setTimeout(r, 400));
+        const r = { pregunto: document.getElementById('modal-confirm').style.display === 'flex', codigos: almMap.size, stock1: (almMap.get('7750000000001') || {}).stock };
+        // Inventario (guías) sigue preguntando AGREGAR / REEMPLAZAR
+        seleccionarModo('comp'); maestroMap = new Map([['7750000000009', { exp: 1, real: 0 }]]);
+        _cargarResultadosEnModulo([{ codigo: '7750000000010', descripcion: 'GUIA', cantidad: 2 }], 'comp', 'guia.xlsx');
+        await new Promise(r => setTimeout(r, 300));
+        r.compPregunta = document.getElementById('modal-confirm').style.display === 'flex';
+        try { cerrarConfirm(); } catch(e) {}
+        return r;
+    });
+    ok(!carga.pregunto && carga.codigos === 2 && carga.stock1 === 3, 'el stock nuevo reemplaza al anterior sin preguntar (2 códigos, el 001 con 3)');
+    ok(carga.compPregunta, 'la carga de guías en Inventario sigue preguntando AGREGAR / REEMPLAZAR');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
