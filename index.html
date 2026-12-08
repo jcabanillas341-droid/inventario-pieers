@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.03 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.04 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.03 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.04 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -12128,7 +12128,7 @@ function pModulosRol() {
         const xMay = (m && m.mayor > 0) ? m.mayor : 0;
         const ofMay = (m && String(m.tipo || '').toUpperCase() === 'OF' && m.oferta > 0) ? m.oferta : 0;   // producto de OFERTA según precios por mayor
         const cajas = [['Precio x Etiqueta', '#FFFF99', etq]];
-        if (!(p && p.esOferta)) cajas.push(['Precio x Menor', '#FF8000', (p && p.menor) || 0]);
+        if (!(p && p.esOferta)) cajas.push(['Precio Unitario', '#FF8000', (p && p.menor) || 0]);   // v28.04: como en WAMA (P. UNIT), llevando 1
         if (p && p.mayor > 0 && !p.esOferta) cajas.push(['Precio x Combo', '#99CCFF', p.mayor]);
         cajas.push(['Precio x Mayor', '#00FFFF', xMay]);
         cajas.push(['Precio x Oferta', '#00FF00', ofMay || (p && p.oferta) || 0]);
@@ -12145,11 +12145,22 @@ function pModulosRol() {
             filas.push(['PROMO COLOR' + (pc.dataset.color ? ' · ' + pc.dataset.color : ''), parseFloat(pc.dataset.precio) || 0, (p && p.libros && p.libros[p.libros.length - 1]) || '']);
         }
         if (ofMay && !filas.some(f => /OFERTA/i.test(f[0]))) filas.push(['OFERTA', ofMay, 'Precios por mayor']);
-        // v28.03: solo la promoción MÁS ECONÓMICA de todos los memorándums (con el memorándum donde está)
-        { const conPrecio = filas.filter(f => f[1] > 0); if (conPrecio.length) { const mejor = conPrecio.reduce((a, b) => b[1] < a[1] ? b : a); filas.length = 0; filas.push(mejor); } }
+        // v28.04: como en WAMA, una fila por forma de compra, cada una con el precio MÁS ECONÓMICO
+        // de todos los memorándums y el memorándum donde está:
+        //   · PRECIO UNITARIO (lleva 1)  · COMBO (lleva 2 o más, precio c/u)  · OFERTA
+        if (p) {
+            const proms = p.promos || [], cerca = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 0.011;
+            const nomDe = (tipos, precio, libro) => { const x = proms.find(q => tipos.includes(q.tipo) && cerca(q.precio, precio) && (!libro || q.libro === libro)) || proms.find(q => tipos.includes(q.tipo) && cerca(q.precio, precio)); return x ? x.nombre : ''; };
+            const extra = filas.filter(f => /^PROMO COLOR|^OFERTA$/.test(f[0]) && f[2] !== (p.ofertaLibro || ''));
+            filas.length = 0;
+            if (p.menor > 0 && !p.esOferta) filas.push(['§PRECIO UNITARIO (lleva 1)', p.menor, p.menorLibro || '']);
+            if (p.mayor > 0 && !p.esOferta) { const n = nomDe(['combo', 'ejecutivo'], p.mayor, p.mayorLibro); filas.push([(n ? abrev(n) : 'COMBO') + ' (c/u)', p.mayor, p.mayorLibro || '', true]); }
+            if (p.oferta > 0) { const n = nomDe(['oferta'], p.oferta, p.ofertaLibro); filas.push([n ? abrev(n) : 'OFERTA', p.oferta, p.ofertaLibro || '', true]); }
+            extra.forEach(f => filas.push(f));
+        }
         const pct = v => (etq > 0 && v > 0 && v < etq) ? '-' + Math.round((1 - v / etq) * 100) + '%' : '';
         if (filas.length) h += '<table class="rp-tab"><tr><th>Promoción</th><th class="rp-p">%</th><th class="rp-p">Precio</th><th>Memorándum</th></tr>'
-            + filas.map(([n, v, l]) => '<tr><td title="' + esc(n) + '">' + esc(abrev(n)) + '</td><td class="rp-p" style="color:#C62828 !important;">' + pct(v) + '</td><td class="rp-p">' + (v > 0 ? f2(v) : '—') + '</td><td>' + esc(l) + '</td></tr>').join('') + '</table>';
+            + filas.map(([n, v, l, yaAbrev]) => '<tr><td title="' + esc(String(n).replace(/^§/, '')) + '">' + esc(/^§/.test(n) ? String(n).slice(1) : yaAbrev ? n : abrev(n)) + '</td><td class="rp-p" style="color:#C62828 !important;">' + pct(v) + '</td><td class="rp-p">' + (v > 0 ? f2(v) : '—') + '</td><td>' + esc(l) + '</td></tr>').join('') + '</table>';
         else if (p && p.libros && p.libros.length) h += '<table class="rp-tab"><tr><th>Memorándum</th></tr>' + p.libros.map(l => '<tr><td>' + esc(l) + '</td></tr>').join('') + '</table>';
         if (p && p.cambio && p.cambioInfo) h += '<div class="rp-cambio">🔔 Cambió de precio en ' + esc(p.cambioInfo.libro) + '</div>';
         el.innerHTML = h;
