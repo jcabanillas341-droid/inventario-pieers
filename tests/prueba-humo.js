@@ -320,17 +320,20 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         const fila = _pPreciosFila([169.9, 59.9, 59.9], H, 'combo', 'PROMO COMBO CAMISA 2X99.90');
         // Tabla: con varias promociones de varios memorándums, solo la más económica
         const antes = csPreciosDB;
-        csPreciosDB = { CO0CFU0: { etiqueta: 169.9, menor: 59.9, mayor: 49.95, oferta: 0, libros: ['MemorandumOCtubre', 'Memorandum promocion', 'Memorandum camisas'],
+        csPreciosDB = { CO0CFU0: { etiqueta: 169.9, menor: 59.9, mayor: 49.95, oferta: 0, menorLibro: 'Memorandum camisas', mayorLibro: 'Memorandum camisas', libros: ['MemorandumOCtubre', 'Memorandum promocion', 'Memorandum camisas'],
             promos: [{ nombre: 'PROMO CAMISA MJ', precio: 69.9, libro: 'MemorandumOCtubre' }, { nombre: 'PROMO COMBO CAMISA 2X129.90', precio: 64.95, libro: 'Memorandum promocion' },
-                     { nombre: 'PROMO COMBO CAMISA 2X99.90', precio: 49.95, libro: 'Memorandum camisas' }] } };
+                     { nombre: 'PROMO COMBO CAMISA 2X99.90', precio: 49.95, tipo: 'combo', libro: 'Memorandum camisas' }] } };
         let el = document.getElementById('cs-ref-precios'), nuevo = false; if (!el) { el = document.createElement('div'); el.id = 'cs-ref-precios'; document.body.appendChild(el); nuevo = true; }
         _csRefPintar('CO0CFU0');
         const filas = [...el.querySelectorAll('.rp-tab tr')].slice(1).map(tr => [...tr.children].map(td => td.textContent));
+        const caja = [...el.querySelectorAll('.rp-lbl')].map(x => x.textContent);
         csPreciosDB = antes; if (nuevo) el.remove(); else el.innerHTML = '';
-        return { me: fila.me, ma: fila.ma, filas };
+        return { me: fila.me, ma: fila.ma, filas, caja };
     });
     ok(memo.me === 59.9 && memo.ma === 49.95, 'en un combo se guarda el precio unitario (59.90) y el del combo (49.95 c/u)');
-    ok(memo.filas.length === 1 && memo.filas[0][2] === '49.95' && memo.filas[0][3] === 'Memorandum camisas', 'la tabla muestra solo la promoción más económica y su memorándum');
+    ok(memo.caja.includes('Precio Unitario'), 'el cuadro dice "Precio Unitario" (como en WAMA)');
+    ok(memo.filas.length === 2 && /UNITARIO/.test(memo.filas[0][0]) && memo.filas[0][2] === '59.90' && /2X99\.90/.test(memo.filas[1][0]) && memo.filas[1][2] === '49.95' && memo.filas.every(f => f[3] === 'Memorandum camisas'),
+       'la tabla muestra el precio unitario (59.90) y el combo (49.95 c/u), cada uno con su memorándum');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
