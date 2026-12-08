@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.02 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.03 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.02 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.03 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -5698,6 +5698,10 @@ function _pPreciosFila(r, H, tipo, nombre) {
         if (!(pc > 0)) pc = _pPrecioComboDeNombre(nombre);
         if (!(pc > 0) || pc > pMin) pc = pMin;   // siempre el más económico (igual que antes)
         out.ma = pc; out.pMin = Math.min(pMin, pc);
+        // v28.03: el precio UNITARIO de la fila (ej. PRECIO PROP 59.90 en "2X99.90") también vale como
+        // Precio x Menor, si es una rebaja real (menor que la etiqueta) y no es el mismo precio del combo.
+        // Antes se descartaba y quedaba el unitario de un memorándum anterior más caro.
+        if (pMin < etiq && pMin > pc + 0.009) out.me = pMin;
     } else if (tipo === 'ejecutivo') { out.ma = pMin; out.me = uniq.length >= 2 ? uniq[uniq.length - 1] : 0; }
     else out.me = pMin;
     return out;
@@ -5813,7 +5817,7 @@ function csParsePreciosXLSX(wb, nombreLibro) {
 
         // Promos (dedup por nombre+precio)
         if (nombre && nombre.length > 2) {
-            const pFinal = oferta||menor||mayor||0;
+            const pFinal = (tipo === 'combo' || tipo === 'ejecutivo') ? (mayor||menor||oferta||0) : (oferta||menor||mayor||0);   // v28.03
             const key = nombre+'|'+(pFinal>0?pFinal.toFixed(2):'0');
             if (!entry.promos.some(p=>(p.nombre+'|'+p.precio.toFixed(2))===key))
                 entry.promos.push({nombre, precio:pFinal, tipo, libro:libroId});
@@ -12141,6 +12145,8 @@ function pModulosRol() {
             filas.push(['PROMO COLOR' + (pc.dataset.color ? ' · ' + pc.dataset.color : ''), parseFloat(pc.dataset.precio) || 0, (p && p.libros && p.libros[p.libros.length - 1]) || '']);
         }
         if (ofMay && !filas.some(f => /OFERTA/i.test(f[0]))) filas.push(['OFERTA', ofMay, 'Precios por mayor']);
+        // v28.03: solo la promoción MÁS ECONÓMICA de todos los memorándums (con el memorándum donde está)
+        { const conPrecio = filas.filter(f => f[1] > 0); if (conPrecio.length) { const mejor = conPrecio.reduce((a, b) => b[1] < a[1] ? b : a); filas.length = 0; filas.push(mejor); } }
         const pct = v => (etq > 0 && v > 0 && v < etq) ? '-' + Math.round((1 - v / etq) * 100) + '%' : '';
         if (filas.length) h += '<table class="rp-tab"><tr><th>Promoción</th><th class="rp-p">%</th><th class="rp-p">Precio</th><th>Memorándum</th></tr>'
             + filas.map(([n, v, l]) => '<tr><td title="' + esc(n) + '">' + esc(abrev(n)) + '</td><td class="rp-p" style="color:#C62828 !important;">' + pct(v) + '</td><td class="rp-p">' + (v > 0 ? f2(v) : '—') + '</td><td>' + esc(l) + '</td></tr>').join('') + '</table>';
