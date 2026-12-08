@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.01 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.02 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.01 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.02 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17428,9 +17428,34 @@ async function pvStockSubirCargarEnviar(cid, file) {
         if (modoActual !== 'stock') seleccionarModo('stock');
         _syNoAutoHasta = 0;
         driveArchivoNombre = file.name; driveCurrentTipo = 'guia-cs';
+        // v28.02: se espera a que la base quede guardada y se envía a todos DE INMEDIATO (no por la cadena automática)
+        const guardada = new Promise(res => { _pvCsGuardadoRes = res; setTimeout(() => res(false), 90000); });
         driveProcesar(ab, 'guia-cs');
-        // 3) Enviar a todos (la carga dispara el envío automático; aquí solo se avisa)
-        showToast('✅ Stock subido y cargado · enviándolo a todos los celulares…', '#2E7D32', 4500);
+        const ok2 = await guardada; _pvCsGuardadoRes = null;
+        if (!ok2) return showToast('⚠️ El stock se subió, pero la carga tardó demasiado. Usa ☁️ Nube → Bases → ENVIAR A TODOS.', '#E65100', 6000);
+        try { await lsGrandeEsperar(); } catch(e) {}
+        // 3) Enviar a todos
+        if (typeof syActivo === 'function' && syActivo()) {
+            try { clearTimeout(_syAutoBT); } catch(e) {}
+            const env = await syBasesEnviar('boton');   // muestra "Enviando…" y luego "✅ Enviado a todos"
+            try { if (env && _syCarga) _syCarga.bas = _syBasesSig(); } catch(e) {}   // que no se envíe dos veces
+        } else showToast('✅ Stock cargado en este celular. Para enviarlo a todos, entra con tu usuario de la nube.', '#E65100', 5000);
     } catch(e) { showToast('❌ Se subió, pero no se pudo cargar: ' + e.message, '#B71C1C', 5000); }
+}
+// Aviso de "base guardada" para el paso 2 → 3
+let _pvCsGuardadoRes = null;
+if (typeof csSaveDB === 'function') {
+    const _pvCsSaveOrig = csSaveDB;
+    csSaveDB = function() { const r = _pvCsSaveOrig.apply(this, arguments); if (_pvCsGuardadoRes) { const f = _pvCsGuardadoRes; _pvCsGuardadoRes = null; setTimeout(() => f(true), 50); } return r; };
+}
+// Otros celulares: mientras reciben el stock nuevo, la etiqueta lo dice (para no consultar el stock viejo sin saberlo)
+if (typeof syBasesAutoRecibir === 'function') {
+    const _pvRecibirOrig = syBasesAutoRecibir;
+    syBasesAutoRecibir = async function() {
+        const b = document.getElementById('cs-db-badge'), pend = (syMeta.basesVer || 0) > (_syJ(SY_K.basesver, 0) || 0);
+        if (b && pend && navigator.onLine) b.textContent = '⏳ Recibiendo stock nuevo…';
+        try { return await _pvRecibirOrig.apply(this, arguments); }
+        finally { try { csSetBadge(Object.keys(csStockDB || {}).length); } catch(e) {} }
+    };
 }
 </script>
