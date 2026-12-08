@@ -254,6 +254,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
             codigo: pvOcrInterpretar('| PIEERS Fries St 109.00 |\nPIEERS MOCH HILSON CAB\nTE |\nPPROEGFONE109\n', idx).codigo,
             sinP: pvOcrInterpretar('°PROEGFONET09\n', idx),
             nombre: pvOcrInterpretar('l PIEERS Ve EE TE |\nPIEERS MOCH HILSON CAB\nOL OI\n', idx).nombre,
+            modelo1: pvOcrInterpretar('PIEERS MOCH HILSON CAB\n', idx).modelo1,
             nada: pvOcrInterpretar('hola 123', idx),
             // Lectura borrosa real (faltan letras, T por 1, un 0 de más)
             borroso: pvOcrInterpretar('E OC sze ST MEN\nLo ROEGFONETO09 : (\n', idx).codigo
@@ -266,6 +267,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(ocr.codigo === 'PPR0E6F0NE109', 'el código impreso leído como PPROEGFONE109 se corrige a PPR0E6F0NE109');
     ok(ocr.sinP.codigo === 'PPR0E6F0NE109' || ocr.sinP.modelo === 'PR0E6F0', 'aunque falte la primera letra, reconoce la prenda o su modelo');
     ok(ocr.nombre === 'PIEERS MOCH HILSON CAB', 'reconoce el nombre de la prenda');
+    ok(ocr.modelo1 === 'PR0E6F0', 'si el nombre es de un solo modelo, sabe cuál es (va directo a su stock)');
     ok(!ocr.nada.codigo && !ocr.nada.nombre, 'un texto que no es de etiqueta no da resultado');
     ok(ocr.borroso === 'PPR0E6F0NE109', 'una lectura borrosa (ROEGFONETO09) igual encuentra la prenda correcta');
     ok(ocr.empate === '', 'si el texto se parece igual a dos tallas, no adivina');

@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.97 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.98 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.97 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.98 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17039,7 +17039,7 @@ async function pvCamAbrir() {
     const seg = document.getElementById('pv-cam-seguido'), segFila = seg.closest('label');
     seg.checked = !(modo === 'CONSULTA' || modo === 'TICKET');
     segFila.style.display = modo === 'CONSULTA' ? 'none' : 'flex';
-    document.getElementById('pv-cam-ult').textContent = 'Apunta al código de barras'; document.getElementById('pv-cam-ult').className = 'pv-cam-ult';
+    document.getElementById('pv-cam-ult').textContent = 'Apunta a la etiqueta: lee el código de barras o el texto'; document.getElementById('pv-cam-ult').className = 'pv-cam-ult';
     m.style.display = 'flex';
     try { getAudio().resume && getAudio().resume(); } catch(e) {}
     let stream;
@@ -17071,7 +17071,8 @@ async function pvCamAbrir() {
     } catch(e) {}
     pvCamMotor(video);
     const bo = document.getElementById('pv-cam-ocr'); if (bo) bo.classList.remove('pv-pulso');
-    setTimeout(() => { if (_pvCam && !_pvCam.n && bo) bo.classList.add('pv-pulso'); }, 6000);
+    _pvCam.abiertoT = Date.now();
+    pvCamAutoTexto(_pvCam);   // v27.98: código de barras y texto al mismo tiempo; gana el primero
 }
 // v27.96: lectura más rápida
 //  · los dos lectores (nativo del celular y ZXing) analizan SOLO la franja del recuadro, no la imagen entera
@@ -17136,7 +17137,7 @@ async function pvCamMotor(video) {
             let leido = '';
             if (det) { try { const r = await det.detect(c); if (r && r.length) leido = r[0].rawValue; } catch(e) {} }
             if (!leido && zxR) leido = _pvZxLeer(vuelta % 4 === 0 && zxP ? zxP : zxR, c);
-            if (leido) pvCamLeido(leido);
+            if (leido) pvCamLeido(leido, 'barra');
         } catch(e) {}
         ocupado = false;
     };
@@ -17161,10 +17162,13 @@ function pvCamCargarZXing() {
     });
     return _pvZX;
 }
-function pvCamLeido(txt) {
+function pvCamLeido(txt, origen) {
     if (!_pvCam) return;
     const cod = String(txt || '').replace(/[\r\n\t\s]/g, '').trim().toUpperCase(); if (!cod) return;
     const ahora = Date.now();
+    if (origen !== 'texto') _pvCam.barraT = ahora;   // el código de barras se está leyendo bien
+    // El lector de texto es más lento: la misma prenda leída por texto en los últimos 5 s no se vuelve a contar
+    if (origen === 'texto' && cod === _pvCam.ult && ahora - _pvCam.ultT < 5000) return;
     // v27.94: la misma prenda solo se vuelve a contar cuando SALIÓ de la cámara (1,5 s sin verla).
     // Mientras sigue enfocada, cada lectura solo renueva la marca de "todavía la veo".
     if (cod === _pvCam.ult && ahora - _pvCam.ultT < 1500) { _pvCam.ultT = ahora; return; }
@@ -17257,55 +17261,93 @@ function pvOcrInterpretar(texto, idx) {
         T.split(/\n/).forEach(l => {
             const pal = l.replace(/[^A-ZÁÉÍÓÚÑ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
             if (pal.length < 2) return;
-            const n = descs.filter(([, d]) => pal.every(w => d.includes(w))).length;
-            if (n >= 1 && n <= 60 && (!mejor || pal.length > mejor.pal.length)) mejor = { nombre: pal.join(' '), n, pal };
+            const mods = descs.filter(([, d]) => pal.every(w => d.includes(w))).map(([m]) => m), n = mods.length;
+            if (n >= 1 && n <= 60 && (!mejor || pal.length > mejor.pal.length)) mejor = { nombre: pal.join(' '), n, pal, mods };
         });
     } catch(e) {}
-    return mejor ? { nombre: mejor.nombre, n: mejor.n } : {};
+    return mejor ? { nombre: mejor.nombre, n: mejor.n, modelo1: mejor.n === 1 ? mejor.mods[0] : '' } : {};
 }
-let _pvOcrW = null, _pvOcrOcupado = false;
+let _pvOcrW = null, _pvOcrOcupado = false, _pvOcrWP = null;
+// Lector de texto listo para usar (se prepara una sola vez y se reutiliza)
+async function _pvOcrListo() {
+    if (_pvOcrW) return _pvOcrW;
+    if (_pvOcrWP) return _pvOcrWP;
+    _pvOcrWP = (async () => {
+        if (!(await _asiCargarOCR())) throw new Error('No se pudo cargar el lector de texto (¿sin internet?)');
+        const w = await Tesseract.createWorker('spa');
+        // v27.98: solo mayúsculas y números, como un bloque de texto: ~3 veces más rápido
+        try { await w.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /.', tessedit_pageseg_mode: '6' }); } catch(e) {}
+        _pvOcrW = w; return w;
+    })();
+    try { return await _pvOcrWP; } finally { _pvOcrWP = null; }
+}
+// Un intento de lectura de texto. Devuelve true si resolvió (código, modelo o nombre según el módulo)
+async function _pvOcrIntento(auto) {
+    const sesion = _pvCam, video = document.querySelector('#pv-cam video');
+    if (!sesion || !video || !video.videoWidth) return false;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const [fx, fy, fw, fh] = vw >= vh ? [0.03, 0.10, 0.94, 0.80] : [0.03, 0.26, 0.94, 0.48];
+    const sx = vw * fx, sy = vh * fy, sw = vw * fw, sh = vh * fh, esc = Math.min(1.2, 900 / sw);
+    const c = document.createElement('canvas'); c.width = Math.round(sw * esc); c.height = Math.round(sh * esc);
+    c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const w = await _pvOcrListo();
+    if (_pvCam !== sesion) return false;
+    const t0 = performance.now();
+    const texto = (await w.recognize(c)).data.text || '';
+    window._pvOcrUltimo = { texto, ms: Math.round(performance.now() - t0), tam: c.width + 'x' + c.height, auto: !!auto };   // para diagnóstico
+    if (_pvCam !== sesion) return false;
+    const r = pvOcrInterpretar(texto), u = document.getElementById('pv-cam-ult');
+    const cuenta = ['comp', 'alm'].includes(modoActual) || (document.getElementById('pv-reconteo') || {}).style && document.getElementById('pv-reconteo').style.display === 'flex';
+    if (r.codigo) { pvCamLeido(r.codigo, 'texto'); return true; }
+    // Modelo o nombre solo sirven para CONSULTAR (para contar hace falta color y talla).
+    // En el primer segundo y medio se espera: el código de barras (o el impreso) da color y talla exactos.
+    if (auto && (r.modelo || r.nombre) && Date.now() - (sesion.abiertoT || 0) < 1500) return false;
+    if (r.modelo && modoActual === 'stock') {
+        u.className = 'pv-cam-ult ok'; u.textContent = '✅ Modelo ' + r.modelo;
+        const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo; pvCamCerrar(); try { csBuscar(); } catch(e) {}
+        return true;
+    }
+    if (r.nombre && (modoActual === 'stock' || modoActual === 'ticket') && !cuenta) {
+        u.className = 'pv-cam-ult ok'; u.textContent = '✅ ' + r.nombre + ' (' + r.n + ')';
+        pvCamCerrar();
+        // Un solo modelo con ese nombre: directo a su stock (sin lista intermedia)
+        if (modoActual === 'stock' && r.modelo1) { const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo1; try { csBuscar(); } catch(e) {} return true; }
+        if (modoActual === 'stock') { const i = document.getElementById('cs-name-search'); if (i) i.value = r.nombre; try { const wr = document.getElementById('cs-name-search-wrap'); if (wr) wr.style.display = 'block'; } catch(e) {} csBuscarPorNombre(r.nombre); }
+        else { const i = document.getElementById('tk-name-search'); if (i) i.value = r.nombre; tkBuscarPorNombre(r.nombre); }
+        return true;
+    }
+    if (!auto) {
+        if (r.nombre || r.modelo) showToast('📝 Leí "' + (r.nombre || r.modelo) + '". Para contar hace falta el código: apunta al código impreso debajo de las barras.', '#E65100', 5500);
+        else u.textContent = '⚠️ No reconocí el código ni el nombre. Acerca la etiqueta, con luz, y vuelve a intentar.';
+    }
+    return false;
+}
+// Automático: mientras la cámara está abierta, lee el texto una y otra vez junto al código de barras.
+// Al contar (Inventario, Almacén, Reconteo) solo entra si el código de barras no se lee hace 2 s,
+// para que una misma prenda no se cuente dos veces (una por barras y otra por texto).
+async function pvCamAutoTexto(sesion) {
+    try { await _pvOcrListo(); } catch(e) { return; }   // sin internet: queda solo el código de barras
+    const espera = ms => new Promise(r => setTimeout(r, ms));
+    while (_pvCam === sesion) {
+        const cuenta = ['comp', 'alm'].includes(modoActual) || (document.getElementById('pv-reconteo') || { style: {} }).style.display === 'flex';
+        const sinBarras = Date.now() - (sesion.barraT || 0) > 2000;
+        if (_pvOcrOcupado || (cuenta && !sinBarras)) { await espera(300); continue; }
+        _pvOcrOcupado = true;
+        try { if (await _pvOcrIntento(true) && !(document.getElementById('pv-cam-seguido') || {}).checked) break; } catch(e) {}
+        finally { _pvOcrOcupado = false; }
+        await espera(150);
+    }
+}
+// Botón manual (sigue disponible)
 async function pvCamLeerTexto() {
     if (!_pvCam || _pvOcrOcupado) return;
-    const video = document.querySelector('#pv-cam video'), u = document.getElementById('pv-cam-ult');
-    if (!video || !video.videoWidth) return;
     _pvOcrOcupado = true;
-    const bo = document.getElementById('pv-cam-ocr'); if (bo) { bo.classList.remove('pv-pulso'); bo.disabled = true; bo.textContent = '⏳ Leyendo texto…'; }
+    const bo = document.getElementById('pv-cam-ocr'), u = document.getElementById('pv-cam-ult');
+    if (bo) { bo.classList.remove('pv-pulso'); bo.disabled = true; bo.textContent = '⏳ Leyendo texto…'; }
     u.className = 'pv-cam-ult'; u.textContent = '📝 Leyendo el texto de la etiqueta…';
-    try {
-        // Foto del área del recuadro (un poco más grande para incluir el nombre)
-        const vw = video.videoWidth, vh = video.videoHeight;
-        const [fx, fy, fw, fh] = vw >= vh ? [0.03, 0.10, 0.94, 0.80] : [0.03, 0.26, 0.94, 0.48];
-        const sx = vw * fx, sy = vh * fy, sw = vw * fw, sh = vh * fh, esc = Math.min(1.5, 1400 / sw);
-        const c = document.createElement('canvas'); c.width = Math.round(sw * esc); c.height = Math.round(sh * esc);
-        c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
-        if (!(await _asiCargarOCR())) throw new Error('No se pudo cargar el lector de texto (¿sin internet?)');
-        if (!_pvOcrW) _pvOcrW = await Tesseract.createWorker('spa');
-        const t0 = performance.now();
-        const texto = (await _pvOcrW.recognize(c)).data.text || '';
-        window._pvOcrUltimo = { texto, ms: Math.round(performance.now() - t0), tam: c.width + 'x' + c.height };   // para diagnóstico
-        if (!_pvCam) return;
-        const r = pvOcrInterpretar(texto);
-        if (r.codigo) { _pvCam.ult = ''; pvCamLeido(r.codigo); return; }
-        if (r.modelo) {
-            u.className = 'pv-cam-ult ok'; u.textContent = '✅ Modelo ' + r.modelo;
-            if (modoActual === 'stock') { const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo; pvCamCerrar(); try { csBuscar(); } catch(e) {} }
-            else showToast('📝 Leí el modelo ' + r.modelo + ', pero no el código completo (color/talla). Vuelve a intentar o usa el código de barras.', '#E65100', 5000);
-            return;
-        }
-        if (r.nombre) {
-            u.className = 'pv-cam-ult ok'; u.textContent = '✅ ' + r.nombre + ' (' + r.n + ')';
-            if (modoActual === 'stock') { pvCamCerrar(); const i = document.getElementById('cs-name-search'); if (i) { i.value = r.nombre; try { const w = document.getElementById('cs-name-search-wrap'); if (w) w.style.display = 'block'; } catch(e) {} } csBuscarPorNombre(r.nombre); }
-            else if (modoActual === 'ticket') { pvCamCerrar(); const i = document.getElementById('tk-name-search'); if (i) i.value = r.nombre; tkBuscarPorNombre(r.nombre); }
-            else showToast('📝 Leí "' + r.nombre + '". Para contar hace falta el código: apunta al código impreso debajo de las barras.', '#E65100', 5500);
-            return;
-        }
-        u.textContent = '⚠️ No reconocí el código ni el nombre. Acerca la etiqueta, con luz, y vuelve a intentar.';
-    } catch(e) {
-        u.textContent = '❌ ' + (e && e.message || e);
-    } finally {
-        _pvOcrOcupado = false;
-        if (bo) { bo.disabled = false; bo.textContent = '📝 LEER TEXTO (código impreso o nombre)'; }
-    }
+    try { await _pvOcrIntento(false); }
+    catch(e) { u.textContent = '❌ ' + (e && e.message || e); }
+    finally { _pvOcrOcupado = false; if (bo) { bo.disabled = false; bo.textContent = '📝 LEER TEXTO (código impreso o nombre)'; } }
 }
 // El lector de texto ocupa memoria: se libera si la app pasa a segundo plano
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _pvOcrW) { try { _pvOcrW.terminate(); } catch(e) {} _pvOcrW = null; } });
