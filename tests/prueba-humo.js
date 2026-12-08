@@ -292,21 +292,26 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 
     console.log('15. Carpeta STOCK: subir = reemplazar + cargar + enviar');
     const stk = await pag.evaluate(async () => {
-        const r = {}, oSub = _sySubirArchivos, oDp = driveProcesar, oEleg = _syElegirArchivos;
+        const r = { envios: 0 }, oSub = _sySubirArchivos, oDp = driveProcesar, oEleg = _syElegirArchivos, oEnv = syBasesEnviar, oCfg = syCfg, oSes = sySes;
+        syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' }; sySes = { id: 'a1', n: 'Admin', r: 'admin' };
+        syBasesEnviar = async (modo) => { r.envios++; r.modoEnvio = modo; r.enviadoTrasCargar = !!r.cargo; return true; };
         syCarpetas = { d1: { n: 'STOCK', files: { f0: { n: 'stock_ayer.csv' } } }, d2: { n: 'GUÍAS', files: {} } };
         _sySubirArchivos = async (dest, files, reemplazar) => { r.subio = { cid: dest.cid, n: files.length, reemplazar }; return 1; };
-        driveProcesar = (ab, tipo) => { r.cargo = { tipo, bytes: ab.byteLength, modulo: modoActual }; };
+        // la carga real termina guardando la base (csSaveDB); aquí se simula eso un momento después
+        driveProcesar = (ab, tipo) => { setTimeout(() => { r.cargo = { tipo, bytes: ab.byteLength, modulo: modoActual }; try { csSaveDB('GUIA_WAMA', 1); } catch(e) {} }, 200); };
         _syElegirArchivos = () => { r.dialogo = true; };
         await pvStockSubirCargarEnviar('d1', new File(['CODIGO,LINEA\n'], 'stock.csv', { type: 'text/csv' }));
         r.noAuto = _syNoAutoHasta;
-        _sySubirArchivos = oSub; driveProcesar = oDp; _syElegirArchivos = oEleg;
+        await new Promise(res => setTimeout(res, 3500));   // por si el envío automático intentara repetirlo
+        _sySubirArchivos = oSub; driveProcesar = oDp; _syElegirArchivos = oEleg; syBasesEnviar = oEnv; syCfg = oCfg; sySes = oSes;
         r.esStock = _pvEsCarpetaStock('d1'); r.guiasNo = _pvEsCarpetaStock('d2');
         return r;
     });
     ok(stk.esStock && !stk.guiasNo, 'reconoce la carpeta STOCK (y no las demás)');
     ok(stk.subio && stk.subio.cid === 'd1' && stk.subio.reemplazar === true, 'sube el archivo reemplazando el anterior');
     ok(stk.cargo && stk.cargo.tipo === 'guia-cs' && stk.cargo.modulo === 'stock' && stk.cargo.bytes > 0, 'lo carga como base de Consultar precio y stock');
-    ok(stk.noAuto === 0 && !stk.dialogo, 'sin preguntas y con el envío a todos habilitado');
+    ok(stk.noAuto === 0 && !stk.dialogo, 'sin preguntas');
+    ok(stk.envios === 1 && stk.enviadoTrasCargar, 'apenas termina de cargar, se envía a todos (una sola vez)');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
