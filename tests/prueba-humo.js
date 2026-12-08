@@ -313,6 +313,25 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(stk.noAuto === 0 && !stk.dialogo, 'sin preguntas');
     ok(stk.envios === 1 && stk.enviadoTrasCargar, 'apenas termina de cargar, se envía a todos (una sola vez)');
 
+    console.log('16. Memorándums: gana el precio más económico');
+    const memo = await pag.evaluate(() => {
+        // Fila real del memorándum de camisas: etiqueta 169.90, DESC PRP 59.90, PRECIO PROP 59.90, "PROMO COMBO CAMISA 2X99.90"
+        const H = { etiq: 0, dprp: 1, pprop: 2, pact: -1, pcombo: -1 };
+        const fila = _pPreciosFila([169.9, 59.9, 59.9], H, 'combo', 'PROMO COMBO CAMISA 2X99.90');
+        // Tabla: con varias promociones de varios memorándums, solo la más económica
+        const antes = csPreciosDB;
+        csPreciosDB = { CO0CFU0: { etiqueta: 169.9, menor: 59.9, mayor: 49.95, oferta: 0, libros: ['MemorandumOCtubre', 'Memorandum promocion', 'Memorandum camisas'],
+            promos: [{ nombre: 'PROMO CAMISA MJ', precio: 69.9, libro: 'MemorandumOCtubre' }, { nombre: 'PROMO COMBO CAMISA 2X129.90', precio: 64.95, libro: 'Memorandum promocion' },
+                     { nombre: 'PROMO COMBO CAMISA 2X99.90', precio: 49.95, libro: 'Memorandum camisas' }] } };
+        let el = document.getElementById('cs-ref-precios'), nuevo = false; if (!el) { el = document.createElement('div'); el.id = 'cs-ref-precios'; document.body.appendChild(el); nuevo = true; }
+        _csRefPintar('CO0CFU0');
+        const filas = [...el.querySelectorAll('.rp-tab tr')].slice(1).map(tr => [...tr.children].map(td => td.textContent));
+        csPreciosDB = antes; if (nuevo) el.remove(); else el.innerHTML = '';
+        return { me: fila.me, ma: fila.ma, filas };
+    });
+    ok(memo.me === 59.9 && memo.ma === 49.95, 'en un combo se guarda el precio unitario (59.90) y el del combo (49.95 c/u)');
+    ok(memo.filas.length === 1 && memo.filas[0][2] === '49.95' && memo.filas[0][3] === 'Memorandum camisas', 'la tabla muestra solo la promoción más económica y su memorándum');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
