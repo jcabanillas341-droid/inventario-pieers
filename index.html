@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.99 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.00 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.99 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.00 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -10779,7 +10779,9 @@ function syAlmRevisar() {
     if (ver > mia) {
         // Sin datos propios que perder (vacío, o todo lo que tiene vino de la nube) → recibir directo
         const _soloNube = (_syJ(SY_K.almver, 0) || 0) > 0 && !almMovs.some(m => !m._ids);
-        if (!almMap.size || _soloNube) syAlmRecibir(!!almMap.size);
+        // v28.00: el stock se actualiza todos los días → se recibe directo, sin preguntar.
+        // Lo hecho solo en este celular queda en el 🧾 Kardex (y en el respaldo de Drive).
+        if (true) syAlmRecibir(!!almMap.size);
         else if (!syAlmRevisar._avisado || syAlmRevisar._avisado !== ver) {
             syAlmRevisar._avisado = ver;
             mostrarConfirm('🏪 Almacén compartido', (syMeta.almPor || 'El supervisor') + ' compartió un almacén nuevo. ¿Recibirlo ahora? (reemplaza el almacén de este celular)', () => syAlmRecibir(true));
@@ -17375,4 +17377,22 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     }`;
     document.head.appendChild(st);
 })();
+
+// ════════════════ 14. STOCK DEL ALMACÉN: SE REEMPLAZA DIRECTO Y LLEGA A TODOS (v28.00) ════════════════
+// El stock se carga todos los días: al cargarlo ya no pregunta AGREGAR / REEMPLAZAR, reemplaza directo.
+// (La carga de guías en Inventario, "¿Cómo cargar esta base?", sigue preguntando: ahí sumar guías sí sirve.)
+// Compartir con todos ya era automático (administrador/supervisor con la nube) y ahora los demás lo reciben sin preguntar.
+if (typeof mostrarConfirmDoble === 'function') {
+    const _pvConfDobleOrig = mostrarConfirmDoble;
+    mostrarConfirmDoble = function(titulo, msg, labelA, cbA, labelB, cbB) {
+        if (titulo === '¿Cómo cargar?' || titulo === '¿Cómo cargar stock?') {
+            const reemplazar = /REEMPLAZAR/.test(labelA) ? cbA : /REEMPLAZAR/.test(labelB) ? cbB : null;
+            if (reemplazar) {
+                showToast('🔄 Actualizando el stock del almacén' + (typeof syActivo === 'function' && syActivo() ? ' y enviándolo a todos…' : '…'), '#1565C0', 3000);
+                return reemplazar();
+            }
+        }
+        return _pvConfDobleOrig.apply(this, arguments);
+    };
+}
 </script>
