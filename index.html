@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.96 — 07/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v27.97 — 08/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.96 — 07/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v27.97 — 08/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -16960,6 +16960,8 @@ function syRepNubeBorrar(id) {
     #pv-cam button { border: none; border-radius: 12px; padding: 11px 14px; font: 900 13px Inter, sans-serif; cursor: pointer; }
     #pv-cam .pv-cam-ult { color: #fff; text-align: center; font: 800 15px Inter, sans-serif; min-height: 22px; }
     #pv-cam .pv-cam-ult.ok { color: #69F0AE; }
+    #pv-cam-ocr.pv-pulso { animation: pvPulso 1.2s ease-in-out infinite; }
+    @keyframes pvPulso { 0%,100% { box-shadow: 0 0 0 0 rgba(66,165,245,.7); } 50% { box-shadow: 0 0 0 10px rgba(66,165,245,0); } }
     #pv-cam.pv-flash::after { content: ''; position: absolute; inset: 0; background: rgba(105,240,174,.35); pointer-events: none; z-index: 3; }`;
     document.head.appendChild(css);
 })();
@@ -17021,6 +17023,7 @@ function _pvCamPantalla() {
         + '<button id="pv-cam-luz" style="background:#333;color:#fff;display:none;">🔦</button>'
         + '<button onclick="pvCamCerrar()" style="background:#fff;color:#111;">✕ CERRAR</button></div>'
         + '<div class="pv-cam-pie"><div class="pv-cam-ult" id="pv-cam-ult">Apunta al código de barras</div>'
+        + '<button id="pv-cam-ocr" onclick="pvCamLeerTexto()" style="margin-top:8px;background:#1565C0;color:#fff;padding:12px;font-size:14px;">📝 LEER TEXTO (código impreso o nombre)</button>'
         + '<label style="display:flex;align-items:center;justify-content:center;gap:8px;color:#ddd;font:700 13px Inter,sans-serif;margin-top:8px;"><input type="checkbox" id="pv-cam-seguido" checked style="width:20px;height:20px;"> Seguir escaneando (no cerrar después de cada código)</label></div>';
     document.body.appendChild(m);
     return m;
@@ -17067,6 +17070,8 @@ async function pvCamAbrir() {
         else bl.style.display = 'none';
     } catch(e) {}
     pvCamMotor(video);
+    const bo = document.getElementById('pv-cam-ocr'); if (bo) bo.classList.remove('pv-pulso');
+    setTimeout(() => { if (_pvCam && !_pvCam.n && bo) bo.classList.add('pv-pulso'); }, 6000);
 }
 // v27.96: lectura más rápida
 //  · los dos lectores (nativo del celular y ZXing) analizan SOLO la franja del recuadro, no la imagen entera
@@ -17183,4 +17188,125 @@ function pvCamCerrar() {
 }
 // Si la app pasa a segundo plano, se apaga la cámara
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _pvCam) pvCamCerrar(); });
+
+// ════════════════ 12. LEER TEXTO DE LA ETIQUETA (OCR) — SOLO ADMINISTRADOR (v27.97) ════════════════
+// Si el código de barras no se deja leer, el botón 📝 LEER TEXTO lee el texto impreso de la etiqueta
+// con el mismo lector (Tesseract) que usa la asistencia:
+//  · si encuentra el CÓDIGO impreso (13 caracteres), lo compara con la base aceptando las confusiones
+//    típicas del lector (O/0, G/6, I/1, S/5, B/8, Z/2) y lo entrega como si se hubiera escaneado
+//  · si solo encuentra el NOMBRE, en Consultar stock y Ticket muestra la lista de prendas con ese nombre
+const _PV_CONF = { O: '0', Q: '0', I: '1', L: '1', T: '1', Z: '2', S: '5', G: '6', B: '8' };
+function pvOcrNorm(t) { return String(t || '').toUpperCase().replace(/[OQILTZSGB]/g, c => _PV_CONF[c]); }
+// Diferencias entre dos textos (letras cambiadas, de más o de menos); corta si pasa de "tope"
+function _pvDist(a, b, tope) {
+    if (Math.abs(a.length - b.length) > tope) return tope + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+        const cur = [i]; let min = i;
+        for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < min) min = cur[j]; }
+        if (min > tope) return tope + 1;
+        prev = cur;
+    }
+    return prev[b.length];
+}
+// Índice de códigos conocidos (normalizado → código real), armado con todo lo cargado en el celular
+function pvOcrIndice() {
+    const cod = new Map(), mod = new Map();
+    const add = c => { c = String(c || '').toUpperCase(); if (c.length !== 13) return; const n = pvOcrNorm(c); if (!cod.has(n)) cod.set(n, new Set()); cod.get(n).add(c); };
+    try { Object.keys(csStockDB || {}).forEach(m => {
+        const d = csStockDB[m]; const nm = pvOcrNorm(m); if (!mod.has(nm)) mod.set(nm, new Set()); mod.get(nm).add(m);
+        (d.colors || []).forEach(cc => Object.keys(cc.stocks || {}).forEach(t => add('P' + m + cc.code + t)));
+    }); } catch(e) {}
+    try { maestroMap.forEach((v, k) => add(k)); } catch(e) {}
+    try { almMap.forEach((v, k) => add(k)); } catch(e) {}
+    return { cod, mod };
+}
+// Interpreta el texto leído: { codigo } | { modelo } | { nombre, n } | {}
+function pvOcrInterpretar(texto, idx) {
+    idx = idx || pvOcrIndice();
+    const T = String(texto || '').toUpperCase();
+    const fichas = T.replace(/[^A-Z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+    const unico = set => set && set.size === 1 ? [...set][0] : '';
+    for (const f of fichas) {
+        if (f.length < 12 || f.length > 14) continue;
+        const cands = [f]; if (f.length === 12) cands.push('P' + f); if (f.length === 14) cands.push(f.slice(1), f.slice(0, 13));
+        for (const c of cands) { if (c.length !== 13) continue; const r = unico(idx.cod.get(pvOcrNorm(c))); if (r) return { codigo: r }; }
+        // Código no está en la base completa, pero el MODELO sí (posiciones 2-8)
+        for (const c of cands) { if (c.length !== 13) continue; const r = unico(idx.mod.get(pvOcrNorm(c.substring(1, 8)))); if (r) return { modelo: r }; }
+    }
+    // Parecido: el lector a veces se come las primeras letras o mete/cambia una (ej. ROEGFONETO09 → PPR0E6F0NE109).
+    // Se acepta el código de la base con MENOS diferencias (máx. 2), solo si es el único así de parecido.
+    const piezas = []; for (let i = 0; i < fichas.length; i++) { piezas.push(fichas[i]); if (i + 1 < fichas.length) piezas.push(fichas[i] + fichas[i + 1]); }
+    let mejorCod = null, empate = false;
+    piezas.filter(f => f.length >= 10 && f.length <= 15 && /\d/.test(f)).forEach(f => {
+        const nf = pvOcrNorm(f);
+        idx.cod.forEach((reales, nc) => {
+            if (reales.size !== 1) return;
+            const d = Math.min(_pvDist(nf, nc, 2), _pvDist(nf, nc.slice(1), 2), _pvDist(nf, nc.slice(2), 2));
+            if (d > 2) return;
+            const real = [...reales][0];
+            if (!mejorCod || d < mejorCod.d) { mejorCod = { d, real }; empate = false; }
+            else if (d === mejorCod.d && real !== mejorCod.real) empate = true;
+        });
+    });
+    if (mejorCod && !empate) return { codigo: mejorCod.real };
+    // Nombre: la línea con palabras que coincide con menos de 60 prendas de la base
+    let mejor = null;
+    try {
+        const descs = Object.keys(csStockDB || {}).map(m => [m, String(csStockDB[m].desc || '').toUpperCase()]);
+        T.split(/\n/).forEach(l => {
+            const pal = l.replace(/[^A-ZÁÉÍÓÚÑ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+            if (pal.length < 2) return;
+            const n = descs.filter(([, d]) => pal.every(w => d.includes(w))).length;
+            if (n >= 1 && n <= 60 && (!mejor || pal.length > mejor.pal.length)) mejor = { nombre: pal.join(' '), n, pal };
+        });
+    } catch(e) {}
+    return mejor ? { nombre: mejor.nombre, n: mejor.n } : {};
+}
+let _pvOcrW = null, _pvOcrOcupado = false;
+async function pvCamLeerTexto() {
+    if (!_pvCam || _pvOcrOcupado) return;
+    const video = document.querySelector('#pv-cam video'), u = document.getElementById('pv-cam-ult');
+    if (!video || !video.videoWidth) return;
+    _pvOcrOcupado = true;
+    const bo = document.getElementById('pv-cam-ocr'); if (bo) { bo.classList.remove('pv-pulso'); bo.disabled = true; bo.textContent = '⏳ Leyendo texto…'; }
+    u.className = 'pv-cam-ult'; u.textContent = '📝 Leyendo el texto de la etiqueta…';
+    try {
+        // Foto del área del recuadro (un poco más grande para incluir el nombre)
+        const vw = video.videoWidth, vh = video.videoHeight;
+        const [fx, fy, fw, fh] = vw >= vh ? [0.03, 0.10, 0.94, 0.80] : [0.03, 0.26, 0.94, 0.48];
+        const sx = vw * fx, sy = vh * fy, sw = vw * fw, sh = vh * fh, esc = Math.min(1.5, 1400 / sw);
+        const c = document.createElement('canvas'); c.width = Math.round(sw * esc); c.height = Math.round(sh * esc);
+        c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        if (!(await _asiCargarOCR())) throw new Error('No se pudo cargar el lector de texto (¿sin internet?)');
+        if (!_pvOcrW) _pvOcrW = await Tesseract.createWorker('spa');
+        const t0 = performance.now();
+        const texto = (await _pvOcrW.recognize(c)).data.text || '';
+        window._pvOcrUltimo = { texto, ms: Math.round(performance.now() - t0), tam: c.width + 'x' + c.height };   // para diagnóstico
+        if (!_pvCam) return;
+        const r = pvOcrInterpretar(texto);
+        if (r.codigo) { _pvCam.ult = ''; pvCamLeido(r.codigo); return; }
+        if (r.modelo) {
+            u.className = 'pv-cam-ult ok'; u.textContent = '✅ Modelo ' + r.modelo;
+            if (modoActual === 'stock') { const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo; pvCamCerrar(); try { csBuscar(); } catch(e) {} }
+            else showToast('📝 Leí el modelo ' + r.modelo + ', pero no el código completo (color/talla). Vuelve a intentar o usa el código de barras.', '#E65100', 5000);
+            return;
+        }
+        if (r.nombre) {
+            u.className = 'pv-cam-ult ok'; u.textContent = '✅ ' + r.nombre + ' (' + r.n + ')';
+            if (modoActual === 'stock') { pvCamCerrar(); const i = document.getElementById('cs-name-search'); if (i) { i.value = r.nombre; try { const w = document.getElementById('cs-name-search-wrap'); if (w) w.style.display = 'block'; } catch(e) {} } csBuscarPorNombre(r.nombre); }
+            else if (modoActual === 'ticket') { pvCamCerrar(); const i = document.getElementById('tk-name-search'); if (i) i.value = r.nombre; tkBuscarPorNombre(r.nombre); }
+            else showToast('📝 Leí "' + r.nombre + '". Para contar hace falta el código: apunta al código impreso debajo de las barras.', '#E65100', 5500);
+            return;
+        }
+        u.textContent = '⚠️ No reconocí el código ni el nombre. Acerca la etiqueta, con luz, y vuelve a intentar.';
+    } catch(e) {
+        u.textContent = '❌ ' + (e && e.message || e);
+    } finally {
+        _pvOcrOcupado = false;
+        if (bo) { bo.disabled = false; bo.textContent = '📝 LEER TEXTO (código impreso o nombre)'; }
+    }
+}
+// El lector de texto ocupa memoria: se libera si la app pasa a segundo plano
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _pvOcrW) { try { _pvOcrW.terminate(); } catch(e) {} _pvOcrW = null; } });
 </script>

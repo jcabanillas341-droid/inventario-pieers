@@ -243,6 +243,33 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(cam.camApagada, 'al cerrar, la cámara se apaga');
     ok(cam.consultado === 'PPR0DLX0BL109' && cam.consultaCierra, 'en Consulta: lee, consulta el código y la cámara se cierra sola para ver stock y precio');
 
+    console.log('13. Leer texto de la etiqueta (OCR)');
+    const ocr = await pag.evaluate(() => {
+        const antes = csStockDB;
+        csStockDB = { PR0E6F0: { desc: 'PIEERS MOCH HILSON CAB', sizes: ['09'], colors: [{ code: 'NE1', name: 'NEGRO', stocks: { '09': 4 }, total: 4 }] },
+                      PR0DLX0: { desc: 'PIEERS POLO BOX FIT', sizes: ['09'], colors: [{ code: 'BL1', name: 'BLANCO', stocks: { '09': 2 }, total: 2 }] } };
+        const idx = pvOcrIndice();
+        // Textos REALES que sacó el lector de la foto de la etiqueta (confunde 0/O y 6/G)
+        const r = {
+            codigo: pvOcrInterpretar('| PIEERS Fries St 109.00 |\nPIEERS MOCH HILSON CAB\nTE |\nPPROEGFONE109\n', idx).codigo,
+            sinP: pvOcrInterpretar('°PROEGFONET09\n', idx),
+            nombre: pvOcrInterpretar('l PIEERS Ve EE TE |\nPIEERS MOCH HILSON CAB\nOL OI\n', idx).nombre,
+            nada: pvOcrInterpretar('hola 123', idx),
+            // Lectura borrosa real (faltan letras, T por 1, un 0 de más)
+            borroso: pvOcrInterpretar('E OC sze ST MEN\nLo ROEGFONETO09 : (\n', idx).codigo
+        };
+        // Dos tallas del mismo modelo: si el texto se parece igual a las dos, NO adivina
+        csStockDB.PR0E6F0.colors[0].stocks['10'] = 1;
+        r.empate = pvOcrInterpretar('PPROEGFONE1', pvOcrIndice()).codigo || '';
+        csStockDB = antes; return r;
+    });
+    ok(ocr.codigo === 'PPR0E6F0NE109', 'el código impreso leído como PPROEGFONE109 se corrige a PPR0E6F0NE109');
+    ok(ocr.sinP.codigo === 'PPR0E6F0NE109' || ocr.sinP.modelo === 'PR0E6F0', 'aunque falte la primera letra, reconoce la prenda o su modelo');
+    ok(ocr.nombre === 'PIEERS MOCH HILSON CAB', 'reconoce el nombre de la prenda');
+    ok(!ocr.nada.codigo && !ocr.nada.nombre, 'un texto que no es de etiqueta no da resultado');
+    ok(ocr.borroso === 'PPR0E6F0NE109', 'una lectura borrosa (ROEGFONETO09) igual encuentra la prenda correcta');
+    ok(ocr.empate === '', 'si el texto se parece igual a dos tallas, no adivina');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
