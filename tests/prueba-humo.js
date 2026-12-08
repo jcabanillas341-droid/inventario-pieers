@@ -290,6 +290,24 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(!carga.pregunto && carga.codigos === 2 && carga.stock1 === 3, 'el stock nuevo reemplaza al anterior sin preguntar (2 códigos, el 001 con 3)');
     ok(carga.compPregunta, 'la carga de guías en Inventario sigue preguntando AGREGAR / REEMPLAZAR');
 
+    console.log('15. Carpeta STOCK: subir = reemplazar + cargar + enviar');
+    const stk = await pag.evaluate(async () => {
+        const r = {}, oSub = _sySubirArchivos, oDp = driveProcesar, oEleg = _syElegirArchivos;
+        syCarpetas = { d1: { n: 'STOCK', files: { f0: { n: 'stock_ayer.csv' } } }, d2: { n: 'GUÍAS', files: {} } };
+        _sySubirArchivos = async (dest, files, reemplazar) => { r.subio = { cid: dest.cid, n: files.length, reemplazar }; return 1; };
+        driveProcesar = (ab, tipo) => { r.cargo = { tipo, bytes: ab.byteLength, modulo: modoActual }; };
+        _syElegirArchivos = () => { r.dialogo = true; };
+        await pvStockSubirCargarEnviar('d1', new File(['CODIGO,LINEA\n'], 'stock.csv', { type: 'text/csv' }));
+        r.noAuto = _syNoAutoHasta;
+        _sySubirArchivos = oSub; driveProcesar = oDp; _syElegirArchivos = oEleg;
+        r.esStock = _pvEsCarpetaStock('d1'); r.guiasNo = _pvEsCarpetaStock('d2');
+        return r;
+    });
+    ok(stk.esStock && !stk.guiasNo, 'reconoce la carpeta STOCK (y no las demás)');
+    ok(stk.subio && stk.subio.cid === 'd1' && stk.subio.reemplazar === true, 'sube el archivo reemplazando el anterior');
+    ok(stk.cargo && stk.cargo.tipo === 'guia-cs' && stk.cargo.modulo === 'stock' && stk.cargo.bytes > 0, 'lo carga como base de Consultar precio y stock');
+    ok(stk.noAuto === 0 && !stk.dialogo, 'sin preguntas y con el envío a todos habilitado');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
