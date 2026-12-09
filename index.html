@@ -459,6 +459,8 @@
         .confirm-btns { display: flex; gap: 8px; }
         /* v27.89: los mensajes respetan los saltos de línea */
         #confirm-msg, #mpt-msg { white-space: pre-line; }
+        /* v28.09: pantallas nuevas, "Cargando…" y mensajes siempre por encima del inicio */
+        #loading-overlay { z-index: 9060 !important; } #toast { z-index: 9070 !important; }
         /* v27.89: los respaldos son solo para el administrador */
         html.sy-on:not(.rol-admin) #pv-m-resp, html.sy-on:not(.rol-admin) #pv-m-rest { display: none !important; }
         .btn-confirm-yes { flex: 1; padding: 14px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--rojo), var(--rojo-dark)); color: white; font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1px; box-shadow: 0 2px 8px var(--rojo-glow); }
@@ -1642,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.08 — 09/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.09 — 09/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.08 — 09/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.09 — 09/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -15974,7 +15976,7 @@ function pvPantalla(id, titulo, color) {
     let m = document.getElementById(id);
     if (!m) {
         m = document.createElement('div'); m.id = id;
-        m.style.cssText = 'display:none;position:fixed;inset:0;z-index:7800;background:#F2F2F4;flex-direction:column;font-family:Inter,sans-serif;';
+        m.style.cssText = 'display:none;position:fixed;inset:0;z-index:9050;background:#F2F2F4;flex-direction:column;font-family:Inter,sans-serif;';
         m.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:#111;border-bottom:3px solid ' + color + ';flex-shrink:0;">'
             + '<div class="pv-tit" style="flex:1;color:#fff;font:400 22px \'Bebas Neue\',Barlow,sans-serif;letter-spacing:1.5px;"></div>'
             + '<button onclick="pvCerrar(\'' + id + '\')" style="background:#2a2a2a;color:#fff;border:1px solid #444;border-radius:10px;padding:8px 12px;font-weight:800;">✕ CERRAR</button></div>'
@@ -17720,4 +17722,40 @@ if (typeof syAplicarRol === 'function') {
     const _pvTgRol = syAplicarRol;
     syAplicarRol = function() { const r = _pvTgRol.apply(this, arguments); setTimeout(pvTgBoton, 700); return r; };
 }
+
+// ════════════════ 20. OPCIONES DEL ADMINISTRADOR EN EL INICIO (v28.09) ════════════════
+// En el inicio no hay menú ☰: las opciones del administrador van en el desplegable NUBE · BASES · CONTEO.
+function pvInicioAdmin() {
+    const panel = document.getElementById('p-nube-panel'); if (!panel) return;
+    const adm = pvAvEsAdmin();
+    const opc = [
+        ['pv-op-avisos', '🔔', 'Avisos de asistencia', '', () => pvAvPedirPermiso()],
+        ['pv-op-tg', '📨', 'Probar aviso por Telegram', 'Te llega un mensaje de prueba a Telegram', () => pvTgProbar()],
+        ['pv-op-drive', '☁️', 'Respaldo en Google Drive', 'Estado, respaldar ahora y restaurar', () => pvDriveAbrir()]
+    ];
+    const ref = document.getElementById('p-op-nube');
+    opc.forEach(([id, ico, tit, sub, fn]) => {
+        let b = document.getElementById(id);
+        if (!b) {
+            b = document.createElement('button'); b.id = id; b.className = 'p-nube-op';
+            b.innerHTML = '<span style="font-size:22px;">' + ico + '</span><span><span class="pv-op-t">' + tit + '</span><small>' + sub + '</small></span>';
+            b.onclick = fn;
+            if (ref && ref.parentNode === panel) panel.insertBefore(b, ref); else panel.appendChild(b);
+        }
+        b.style.display = adm ? '' : 'none';
+    });
+    // Estado de los avisos
+    const av = document.getElementById('pv-op-avisos');
+    if (av) {
+        const ok = ('Notification' in window) && Notification.permission === 'granted';
+        av.querySelector('small').textContent = ok ? '✅ Activados: te llega cada ENTRADA y SALIDA' : 'Toca para activar las notificaciones';
+    }
+    const ult = +localStorage.getItem('pieers_drive_ultimo') || 0, dr = document.getElementById('pv-op-drive');
+    if (dr && ult) dr.querySelector('small').textContent = 'Último respaldo: ' + _pvHace(ult);
+}
+if (typeof pNubeHomePintar === 'function') {
+    const _pvNubePintarOrig = pNubeHomePintar;
+    pNubeHomePintar = function() { const r = _pvNubePintarOrig.apply(this, arguments); try { pvInicioAdmin(); } catch(e) {} return r; };
+}
+setTimeout(pvInicioAdmin, 1500);
 </script>

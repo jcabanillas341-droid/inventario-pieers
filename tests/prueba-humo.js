@@ -421,6 +421,19 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     });
     ok(tg.length === 1 && tg[0].action === 'tg_asis' && tg[0].n === 'Nilson' && tg[0].tipo === 'ENTRADA' && tg[0].hora === '08:40', 'al llegar la asistencia a la nube se manda UN aviso a Telegram con nombre, tipo y hora');
 
+    console.log('21. Opciones del administrador en el inicio');
+    const ini = await pag.evaluate(() => {
+        const oCfg = syCfg, oSes = sySes, r = {};
+        const ver = () => ['pv-op-avisos', 'pv-op-tg', 'pv-op-drive'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
+        syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
+        sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; syAplicarRol(); pvInicioAdmin(); r.admin = ver();
+        sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; syAplicarRol(); pvInicioAdmin(); r.vendedor = ver();
+        syCfg = oCfg; sySes = oSes; syAplicarRol();
+        return r;
+    });
+    ok(ini.admin.every(Boolean), 'el administrador ve en el inicio: avisos, probar Telegram y respaldo en Drive');
+    ok(ini.vendedor.every(v => !v), 'el vendedor no ve esas opciones');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
