@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.12 — 09/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.13 — 09/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.12 — 09/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.13 — 09/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17711,11 +17711,8 @@ async function pvTgProbar() {
     const ok = await pvTgAvisar({ id: 'prueba-' + Date.now(), n: (sySes && sySes.n) || 'Prueba', tipo: 'ENTRADA', hora: new Date().toTimeString().slice(0, 5), fecha: _afiF(Date.now()), obs: 'MENSAJE DE PRUEBA' });
     showToast(ok ? '✅ Mensaje enviado: revisa tu Telegram' : '❌ No llegó. Revisa los pasos de Cloudflare (TG_TOKEN y TG_CHAT) o el internet', ok ? '#2E7D32' : '#B71C1C', 6000);
 }
-function pvTgBoton() {
-    const mc = document.getElementById('menuContent'); if (!mc) return;
-    let b = document.getElementById('pv-tg-btn');
-    if (!pvAvEsAdmin()) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement('button'); b.id = 'pv-tg-btn'; b.textContent = '📨 Probar aviso por Telegram'; b.onclick = () => { toggleMenu(); pvTgProbar(); }; const ref = document.getElementById('pv-av-btn'); if (ref && ref.parentNode === mc) ref.after(b); else mc.appendChild(b); }
+function pvTgBoton() {   // v28.13: los botones de prueba se quitaron (todo es automático)
+    ['pv-tg-btn', 'pv-op-tg', 'pv-op-resumen', 'pv-op-fbt'].forEach(id => { const b = document.getElementById(id); if (b) b.remove(); });
 }
 setTimeout(pvTgBoton, 3200);
 if (typeof syAplicarRol === 'function') {
@@ -17730,10 +17727,7 @@ function pvInicioAdmin() {
     const adm = pvAvEsAdmin();
     const opc = [
         ['pv-op-avisos', '🔔', 'Avisos de asistencia', '', () => pvAvPedirPermiso()],
-        ['pv-op-tg', '📨', 'Probar aviso por Telegram', 'Te llega un mensaje de prueba a Telegram', () => pvTgProbar()],
-        ['pv-op-drive', '☁️', 'Respaldo en Google Drive', 'Estado, respaldar ahora y restaurar', () => pvDriveAbrir()],
-        ['pv-op-resumen', '📋', 'Enviar resumen de asistencia ahora', 'Quién no marcó ENTRADA o SALIDA hoy (a Telegram)', () => pvResumenAhora()],
-        ['pv-op-fbt', '🔑', 'Dirección de la tienda (para el resumen)', 'Copiar y guardar en Cloudflare como FB_TIENDA', () => pvCopiarTienda()]
+        ['pv-op-drive', '☁️', 'Respaldo en Google Drive', 'Estado, respaldar ahora y restaurar', () => pvDriveAbrir()]
     ];
     const ref = document.getElementById('p-op-nube');
     opc.forEach(([id, ico, tit, sub, fn]) => {

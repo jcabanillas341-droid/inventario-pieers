@@ -424,15 +424,16 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     console.log('21. Opciones del administrador en el inicio');
     const ini = await pag.evaluate(() => {
         const oCfg = syCfg, oSes = sySes, r = {};
-        const ver = () => ['pv-op-avisos', 'pv-op-tg', 'pv-op-drive', 'pv-op-resumen', 'pv-op-fbt'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
+        const ver = () => ['pv-op-avisos', 'pv-op-drive'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
         syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
         sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; syAplicarRol(); pvInicioAdmin(); r.admin = ver();
-        sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; syAplicarRol(); pvInicioAdmin(); r.vendedor = ver();
+        sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; syAplicarRol(); pvInicioAdmin(); r.vendedor = ver(); r.prueba = ['pv-op-tg', 'pv-op-resumen', 'pv-op-fbt', 'pv-tg-btn'].filter(id => document.getElementById(id)).length;
         syCfg = oCfg; sySes = oSes; syAplicarRol();
         return r;
     });
     ok(ini.admin.every(Boolean), 'el administrador ve en el inicio: avisos, probar Telegram y respaldo en Drive');
     ok(ini.vendedor.every(v => !v), 'el vendedor no ve esas opciones');
+    ok(ini.prueba === 0, 'ya no hay botones de prueba (Telegram, resumen, dirección)');
 
     console.log('22. Reporte de movimientos WAMA (una fila por prenda) → inventario');
     const mov = await pag.evaluate(async () => {
