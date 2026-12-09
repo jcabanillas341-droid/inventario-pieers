@@ -57,3 +57,13 @@ self.addEventListener('fetch', e => {
     if (CDN.test(url)) { e.respondWith(libreria(req)); return; }
     // Todo lo demás (nube Firebase, EventSource, etc.) va directo a internet, sin caché
 });
+
+// v28.07: al tocar una notificación (ej. aviso de asistencia) se abre o enfoca la app
+self.addEventListener('notificationclick', e => {
+    e.notification.close();
+    e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+        const c = cs.find(x => x.url.includes('/inventario-pieers/'));
+        if (c) return c.focus();
+        return self.clients.openWindow('/inventario-pieers/');
+    }));
+});
