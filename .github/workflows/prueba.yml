@@ -22,3 +22,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Probar la app
         run: node tests/prueba-humo.js
+      - name: Probar el Worker de Cloudflare
+        run: node tests/prueba-worker.mjs

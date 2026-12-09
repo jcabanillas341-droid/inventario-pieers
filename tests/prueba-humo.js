@@ -424,7 +424,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     console.log('21. Opciones del administrador en el inicio');
     const ini = await pag.evaluate(() => {
         const oCfg = syCfg, oSes = sySes, r = {};
-        const ver = () => ['pv-op-avisos', 'pv-op-tg', 'pv-op-drive'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
+        const ver = () => ['pv-op-avisos', 'pv-op-tg', 'pv-op-drive', 'pv-op-resumen', 'pv-op-fbt'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
         syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
         sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; syAplicarRol(); pvInicioAdmin(); r.admin = ver();
         sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; syAplicarRol(); pvInicioAdmin(); r.vendedor = ver();
