@@ -465,6 +465,34 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(/GS\/065-0007335/.test(mov.msg) && /5 prendas/.test(mov.msg) && /1 prendas \(1 artículos\) sin código/.test(mov.msg), 'muestra un resumen antes de cargar');
     ok(['PPR009T30E604', 'PPR009T30E606', 'PRP0D6E0E1404'].every(c => mov.maestro.includes(c)) && mov.total === 5 && mov.guia === 'GS-065-0007335', 'carga 5 prendas al inventario con el nombre de la guía ');
 
+    console.log('23. Guía en texto "código|cantidad" y aprender colores del Excel');
+    const txt = await pag.evaluate(async () => {
+        ['pieers_mov_dic', 'pieers_mov_filas', 'pieers_txt_ult'].forEach(k => localStorage.removeItem(k));
+        const oCs = csStockDB, oAlm = almMap, oDesc = new Map(descripcionMap); csStockDB = {}; almMap = new Map(); descripcionMap.clear();
+        const V = v => { const f = new Array(40).fill(''); Object.keys(v).forEach(k => f[k] = v[k]); return f; };
+        const fila = (m, d, c, t, q) => V({ 5: m, 10: d, 22: c, 29: t, 31: 0, 34: q });
+        const libro = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+            V({ 5: 'CODIGO', 10: 'MODELO', 22: 'COLOR', 28: 'TALLA', 31: 'INGRESO', 34: 'EGRESO' }), V({ 4: 'GS/065-0000001' }),
+            fila('PR009T3', 'PANT ELISA', 'CHARCOAL', '32', 1), fila('PR009T3', 'PANT ELISA', 'CHARCOAL', '34', 2),
+            fila('PR009T3', 'PANT ELISA', 'BORGONA', '32', 3), fila('PR0DYJ0', 'PANT MODELS', 'SURTIDO', '32', 4)]), 'S');
+            return XLSX.read(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), { type: 'array' }); };
+        const r = {};
+        r.antes = pvConvertirMovDetalle(libro())._pendientes.length;                  // sin TXT ni stock: no inventa
+        const t = _convertirStockCSV(parsearCSV('PPR009T30E604|1\nPPR009T30E605|2\nPPR009T3BGN04|3\nZPR0DYJ0SU104|4\n'));
+        r.txt = t.map(x => x.codigo + ':' + x.cantidad + ':' + x.descripcion);
+        const d = pvConvertirMovDetalle(libro());
+        r.despues = d.map(x => x.codigo + ':' + x.cantidad).sort(); r.pend = d._pendientes.length;
+        r.cuenta = _convertirStockCSV(parsearCSV('PSX0BCZ0NE103\nPSX0BCZ0NE103\nPSX0BCZ0NE104\n')).map(x => x.codigo + ':' + x.cantidad);
+        r.noEs = _convertirStockCSV(parsearCSV('hola mundo\nesto no es una guia\n')).length;
+        csStockDB = oCs; almMap = oAlm; oDesc.forEach((v, k) => descripcionMap.set(k, v));
+        return r;
+    });
+    ok(txt.antes === 4, 'el Excel solo (sin código de color) no inventa códigos');
+    ok(txt.txt.length === 4 && txt.txt[0] === 'PPR009T30E604:1:PANT ELISA CHARCOAL T/32' && txt.txt[3].startsWith('ZPR0DYJ0SU104:4'), 'el TXT se carga directo con 13 dígitos y toma la descripción del Excel ' + JSON.stringify(txt.txt));
+    ok(JSON.stringify(txt.despues) === JSON.stringify(['PPR009T30E604:1', 'PPR009T30E605:2', 'PPR009T3BGN04:3', 'ZPR0DYJ0SU104:4']) && txt.pend === 0, 'después de ver el TXT, el Excel solo ya sale con los códigos correctos (P y Z) ' + JSON.stringify(txt.despues));
+    ok(JSON.stringify(txt.cuenta) === JSON.stringify(['PSX0BCZ0NE103:2', 'PSX0BCZ0NE104:1']), 'un código por línea también vale (se suman)');
+    ok(txt.noEs === 0, 'un texto que no es guía no se carga');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
