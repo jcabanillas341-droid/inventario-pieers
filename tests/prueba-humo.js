@@ -434,6 +434,37 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(ini.admin.every(Boolean), 'el administrador ve en el inicio: avisos, probar Telegram y respaldo en Drive');
     ok(ini.vendedor.every(v => !v), 'el vendedor no ve esas opciones');
 
+    console.log('22. Reporte de movimientos WAMA (una fila por prenda) → inventario');
+    const mov = await pag.evaluate(async () => {
+        // Reporte como el de "SALIDA X SEGURO": CODIGO=modelo, COLOR=nombre, TALLA=etiqueta, sin código de 13 dígitos
+        const V = (c, v) => { const f = new Array(40).fill(''); Object.keys(v).forEach(k => f[k] = v[k]); return f; };
+        const aoa = [V(0, { 0: 'EMPRESA: CORPORACION WAMA S.A.C.' }),
+            V(0, { 5: 'CODIGO', 10: 'MODELO', 22: 'COLOR', 28: 'TALLA', 31: 'INGRESO', 34: 'EGRESO', 37: 'PREC.UNIT' }),
+            V(0, { 2: 98, 5: 'SALIDA X SEGURO', 34: 6 }), V(0, { 4: 'GS/065-0007335', 10: 'CORPORACION WAMA S.A.C.', 34: 6 }),
+            V(0, { 5: 'PR009T3', 10: 'PIEERS PANT ELISA DAM', 22: 'CHARCOAL', 29: '32', 31: 0, 34: 1 }),
+            V(0, { 5: 'PR009T3', 10: 'PIEERS PANT ELISA DAM', 22: 'CHARCOAL', 29: '36', 31: 0, 34: 2 }),   // 36 no está en el stock: se deduce
+            V(0, { 5: 'PR009T3', 10: 'PIEERS PANT ELISA DAM', 22: 'CHARCOAL', 29: '32', 31: 0, 34: 1 }),   // repetida: se suma
+            V(0, { 5: 'RP0D6E0', 10: 'REPORTER TSHIRT CAB', 22: 'CHARCOAL', 29: 'XL', 31: 0, 34: 1 }),     // código conocido por el almacén
+            V(0, { 5: 'NW0C4A0', 10: 'NEW WAVE PANT', 22: 'MAIZ', 29: 'M', 31: 0, 34: 1 })];                 // modelo sin stock
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Sheet1');
+        const oCs = csStockDB, oAlm = almMap;
+        csStockDB = { PR009T3: { desc: 'PIEERS PANT ELISA', sizes: [], colors: [{ code: '0E6', name: 'Charcoal' }], tallaLabels: { '03': '30', '04': '32', '05': '34' } } };
+        almMap = new Map([['PRP0D6E0E1404', { desc: 'REPORTER TSHIRT CHARCOAL T/XL', stock: 3 }]]);
+        const res = _convertirGuiaTallasDin(XLSX.read(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), { type: 'array' }));
+        csStockDB = oCs; almMap = oAlm;
+        seleccionarModo('comp'); maestroMap = new Map(); guiaMap.clear(); totalEsp = 0;
+        _cargarResultadosEnModulo(res, 'comp', 'reporte.xlsx');
+        const titulo = document.getElementById('confirm-title').textContent, msg = document.getElementById('confirm-msg').textContent;
+        document.getElementById('btn-confirm-yes').click();
+        await new Promise(r => setTimeout(r, 300));
+        return { cods: res.map(r => r.codigo + ':' + r.cantidad).sort(), pend: res._pendientes.map(p => p.modelo + ' ' + p.talla), titulo, msg,
+                 maestro: Array.from(maestroMap.keys()).sort(), total: totalEsp, guia: guiaMap.get('PPR009T30E604') };
+    });
+    ok(JSON.stringify(mov.cods) === JSON.stringify(['PPR009T30E604:2', 'PPR009T30E606:2', 'PRP0D6E0E1404:1']), 'arma el código de 13 dígitos con el stock (talla 36 deducida, repetidas sumadas) ' + JSON.stringify(mov.cods));
+    ok(mov.pend.length === 1 && mov.pend[0] === 'NW0C4A0 M', 'lo que no está en el stock queda aparte, sin inventar códigos');
+    ok(/GS\/065-0007335/.test(mov.msg) && /5 prendas/.test(mov.msg) && /1 prendas \(1 artículos\) sin código/.test(mov.msg), 'muestra un resumen antes de cargar');
+    ok(['PPR009T30E604', 'PPR009T30E606', 'PRP0D6E0E1404'].every(c => mov.maestro.includes(c)) && mov.total === 5 && mov.guia === 'GS-065-0007335', 'carga 5 prendas al inventario con el nombre de la guía ');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
