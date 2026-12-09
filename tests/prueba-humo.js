@@ -404,6 +404,23 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(av.trasResumen === 1 && /2 marcaciones/.test(av.avisos[0]) && /NILSON · ENTRADA 08:40/.test(av.avisos[0]), 'al abrir: un resumen con las marcaciones que llegaron mientras no estaba');
     ok(av.avisos.length === 2 && /NILSON · SALIDA 18:05/.test(av.avisos[1]), 'cada marcación nueva llega como aviso propio (🔴 NILSON · SALIDA 18:05)');
 
+    console.log('20. Aviso por Telegram cuando llega una asistencia');
+    const tg = [];
+    await pag.route(/telegram-prueba-default-rtdb\.firebaseio\.com/, r => r.fulfill({ contentType: 'application/json', body: 'null' }));
+    await pag.route(/pieers-proxy\.jcabanillas341\.workers\.dev/, r => { if (r.request().method() === 'POST') tg.push(JSON.parse(r.request().postData())); r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+    await pag.evaluate(async () => {
+        const oCfg = syCfg; syCfg = { url: 'https://telegram-prueba-default-rtdb.firebaseio.com', clave: 'tiendaprueba12345678' };
+        localStorage.removeItem('pieers_tg_avisados');
+        const r = { id: 'asTG1', u: 'u1', n: 'Nilson', tipo: 'ENTRADA', fecha: '2026-12-09', hora: '08:40', ts: 1, obs: '' };
+        await syReq('PUT', 'asistencia/2026-12-09/asTG1', r);
+        await new Promise(res => setTimeout(res, 400));
+        await syReq('PUT', 'asistencia/2026-12-09/asTG1', r);      // la cola la reenvía: no se repite el aviso
+        await syReq('PUT', 'asisFotos/asTG1', 'data:image/jpeg;base64,AAAA');   // la foto no avisa
+        await new Promise(res => setTimeout(res, 400));
+        syCfg = oCfg;
+    });
+    ok(tg.length === 1 && tg[0].action === 'tg_asis' && tg[0].n === 'Nilson' && tg[0].tipo === 'ENTRADA' && tg[0].hora === '08:40', 'al llegar la asistencia a la nube se manda UN aviso a Telegram con nombre, tipo y hora');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
