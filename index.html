@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.05 — 09/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.06 — 09/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.05 — 09/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.06 — 09/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17536,4 +17536,53 @@ if (typeof syVistaCarpetas === 'function') {
     const _pvVistaCarpOrig = syVistaCarpetas;
     syVistaCarpetas = async function() { const r = await _pvVistaCarpOrig.apply(this, arguments); setTimeout(pvGuiaContarPendientes, 300); return r; };
 }
+
+// ════════════════ 17. ALARMA DE ASISTENCIA: QUE SUENE (v28.06) ════════════════
+// Los celulares solo dejan sonar una página si el sonido se "activa" con un toque del usuario.
+// La alarma sonaba desde un temporizador (sin toque) → el celular la bloqueaba y solo vibraba.
+// Ahora: (1) con cualquier toque se activa y se deja listo el sonido; (2) la alarma usa un sonido
+// grabado (más fuerte y compatible) y, si falla, el tono generado; (3) la vibración sigue igual.
+function _pvWavAlarma() {
+    // ti-ta ti-ta ti-ta: 6 pitidos alternando 990 Hz y 660 Hz, 1,7 s, sonido fuerte (8 kHz, 16 bits)
+    const sr = 8000, dur = 1.7, n = Math.floor(sr * dur), datos = new Int16Array(n);
+    for (let i = 0; i < n; i++) {
+        const t = i / sr, k = Math.floor(t / 0.28), dentro = (t % 0.28) < 0.24;
+        const f = k % 2 ? 660 : 990;
+        datos[i] = dentro && k < 6 ? (Math.sin(2 * Math.PI * f * t) >= 0 ? 1 : -1) * 22000 : 0;
+    }
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    new Int16Array(buf, 44).set(datos);
+    let bin = ''; const u8 = new Uint8Array(buf);
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return 'data:audio/wav;base64,' + btoa(bin);
+}
+let _pvAlarmaAudio = null, _pvAudioListo = false;
+function pvActivarSonido() {
+    try { const c = getAudio(); if (c.state === 'suspended') c.resume(); } catch(e) {}
+    if (_pvAudioListo) return;
+    try {
+        if (!_pvAlarmaAudio) { _pvAlarmaAudio = new Audio(_pvWavAlarma()); _pvAlarmaAudio.preload = 'auto'; }
+        const a = _pvAlarmaAudio; a.muted = true;
+        const pr = a.play();
+        const listo = () => { try { a.pause(); a.currentTime = 0; } catch(e) {} a.muted = false; _pvAudioListo = true; };
+        if (pr && pr.then) pr.then(listo).catch(() => { a.muted = false; }); else listo();
+    } catch(e) {}
+}
+['pointerdown', 'touchstart', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, pvActivarSonido, { capture: true, passive: true }));
+pvAlarmaAsis = function() {
+    let sono = false;
+    try {
+        if (_pvAlarmaAudio && _pvAudioListo) {
+            _pvAlarmaAudio.muted = false; _pvAlarmaAudio.volume = 1; _pvAlarmaAudio.currentTime = 0;
+            const pr = _pvAlarmaAudio.play(); sono = true;
+            if (pr && pr.catch) pr.catch(() => { for (let i = 0; i < 6; i++) _pvTono(i % 2 ? 660 : 990, i * 0.28, 0.24, 'square', 0.3); });
+        }
+    } catch(e) {}
+    if (!sono) { try { const c = getAudio(); if (c.state === 'suspended') c.resume(); } catch(e) {} for (let i = 0; i < 6; i++) _pvTono(i % 2 ? 660 : 990, i * 0.28, 0.24, 'square', 0.3); }
+    try { vibrar([400, 150, 400, 150, 400]); } catch(e) {}
+};
 </script>
