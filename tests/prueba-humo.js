@@ -29,6 +29,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     pag.on('pageerror', e => errores.push(e.message));
     // Sin internet de terceros en la prueba: fuentes y CDN se bloquean (la app debe abrir igual)
     await pag.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    // Librería de Excel: copia local si se indica (XLSX_LIB), si no, desde internet (GitHub)
+    await pag.route(/xlsx\.full\.min\.js/, r => process.env.XLSX_LIB && fs.existsSync(process.env.XLSX_LIB)
+        ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(process.env.XLSX_LIB, 'utf8') }) : r.continue());
     // La prueba no inicia sesión en la nube: se oculta la pantalla de ingreso
     const abrir = async () => { await pag.goto(url); await pag.waitForFunction(() => typeof seleccionarModo === 'function'); await pag.addStyleTag({ content: '#sy-login{display:none!important}' }); await espera(500); };
     // Borra datos con la app CERRADA (la app guarda todo al cerrarse, igual que en el celular)
@@ -334,6 +337,26 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(memo.caja.includes('Precio Unitario'), 'el cuadro dice "Precio Unitario" (como en WAMA)');
     ok(memo.filas.length === 2 && /UNITARIO/.test(memo.filas[0][0]) && memo.filas[0][2] === '59.90' && /2X99\.90/.test(memo.filas[1][0]) && memo.filas[1][2] === '49.95' && memo.filas.every(f => f[3] === 'Memorandum camisas'),
        'la tabla muestra el precio unitario (59.90) y el combo (49.95 c/u), cada uno con su memorándum');
+
+    console.log('17. Guías: cuántas prendas y códigos trae cada una');
+    const guia = await pag.evaluate(async () => {
+        try { window.pXlsxCargar && window.pXlsxCargar(); } catch(e) {}
+        for (let i = 0; i < 60 && !window.XLSX; i++) await new Promise(r => setTimeout(r, 250));
+        if (!window.XLSX) return { sinXlsx: true };
+        // Guía WAMA: modelo PR0E6F0 con tallas S y M; NEGRO 3 S + 2 M, AZUL 1 S → 6 prendas, 3 códigos
+        const fila = (o) => { const a = []; Object.keys(o).forEach(k => a[+k] = o[k]); for (let i = 0; i < 60; i++) if (a[i] === undefined) a[i] = ''; return a; };
+        const aoa = [fila({ 0: 'PR0E6F0', 5: 'MOCHILA HILSON', 21: 'S', 25: 'M' }), fila({ 8: 'NE1', 11: 'NEGRO', 21: 3, 25: 2 }), fila({ 8: 'AZ1', 11: 'AZUL', 21: 1, 25: 0 })];
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Guia');
+        const ab = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const c = await pvGuiaContar(ab);
+        const html = pvGuiaCntHtml('dG', 'f1', { n: 'g.xlsx', u: c && c.u, k: c && c.k });
+        return { c, html };
+    });
+    if (guia.sinXlsx) console.log('  ⚠️ sin librería de Excel en esta máquina: se omite');
+    else {
+        ok(guia.c && guia.c.u === 6 && guia.c.k === 3, 'cuenta 6 prendas y 3 códigos en la guía (' + JSON.stringify(guia.c) + ')');
+        ok(/6<\/b> prendas · 3 códigos/.test(guia.html), 'muestra "🧮 6 prendas · 3 códigos" en el archivo');
+    }
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
