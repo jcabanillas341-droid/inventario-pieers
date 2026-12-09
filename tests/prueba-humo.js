@@ -377,6 +377,33 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(son.reproducido, 'la alarma reproduce el sonido grabado');
     ok(son.duracion === 1.7, 'el sonido de alarma es un audio válido de 1,7 s (' + son.duracion + ')');
 
+    console.log('19. Avisos de asistencia para el administrador');
+    const av = await pag.evaluate(async () => {
+        const r = { avisos: [] }, oEsc = syEscuchar, oNot = pvAvNotificar, oCfg = syCfg, oSes = sySes;
+        let cb = null;
+        syEscuchar = (nombre, path, f) => { if (nombre === 'pv-asis') { cb = f; r.ruta = path; syStreams[nombre] = { es: { close() {}, readyState: 1 }, path, onCambio: f }; } };
+        pvAvNotificar = async (t, c) => { r.avisos.push(t + ' | ' + c); return true; };
+        localStorage.removeItem('pieers_asis_vistos'); _pvAvDia = '';
+        syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
+        // Vendedor: no recibe avisos
+        sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; pvAvIniciar(); r.vendedorEscucha = !!cb;
+        // Administrador
+        sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; pvAvIniciar();
+        const hoy = _afiF(Date.now());
+        cb({ as1: { id: 'as1', u: 'u1', n: 'Nilson', tipo: 'ENTRADA', hora: '08:40', ts: 1 }, as2: { id: 'as2', u: 'u2', n: 'Maria', tipo: 'ENTRADA', hora: '08:55', ts: 2 } });
+        r.trasResumen = r.avisos.length;
+        cb({ as1: { id: 'as1', u: 'u1', n: 'Nilson', tipo: 'ENTRADA', hora: '08:40', ts: 1 }, as2: { id: 'as2', u: 'u2', n: 'Maria', tipo: 'ENTRADA', hora: '08:55', ts: 2 },
+             as3: { id: 'as3', u: 'u1', n: 'Nilson', tipo: 'SALIDA', hora: '18:05', ts: 3 } });
+        r.hoyOk = r.ruta === 'asistencia/' + hoy;
+        try { syCerrar('pv-asis'); } catch(e) {}
+        syEscuchar = oEsc; pvAvNotificar = oNot; syCfg = oCfg; sySes = oSes; _pvAvDia = '';
+        return r;
+    });
+    ok(!av.vendedorEscucha, 'un vendedor no recibe avisos de asistencia');
+    ok(av.hoyOk, 'el administrador escucha las asistencias de hoy en tiempo real');
+    ok(av.trasResumen === 1 && /2 marcaciones/.test(av.avisos[0]) && /NILSON · ENTRADA 08:40/.test(av.avisos[0]), 'al abrir: un resumen con las marcaciones que llegaron mientras no estaba');
+    ok(av.avisos.length === 2 && /NILSON · SALIDA 18:05/.test(av.avisos[1]), 'cada marcación nueva llega como aviso propio (🔴 NILSON · SALIDA 18:05)');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');

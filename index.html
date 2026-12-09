@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.06 — 09/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.07 — 09/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.06 — 09/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.07 — 09/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17585,4 +17585,94 @@ pvAlarmaAsis = function() {
     if (!sono) { try { const c = getAudio(); if (c.state === 'suspended') c.resume(); } catch(e) {} for (let i = 0; i < 6; i++) _pvTono(i % 2 ? 660 : 990, i * 0.28, 0.24, 'square', 0.3); }
     try { vibrar([400, 150, 400, 150, 400]); } catch(e) {}
 };
+
+// ════════════════ 18. AVISOS DE ASISTENCIA PARA EL ADMINISTRADOR (v28.07) ════════════════
+// Cuando alguien envía su asistencia (entrada o salida), al administrador le llega:
+//   notificación del celular + sonido + aviso en pantalla ("🟢 NILSON · ENTRADA 08:40").
+// Si tenía la app cerrada, al abrirla recibe un resumen de lo que llegó mientras no estaba.
+// Escucha la nube en tiempo real (asistencia/<hoy>). Solo funciona con la app abierta o recién
+// minimizada: con la app cerrada del todo, el celular no deja a una página recibir nada.
+const PV_AV_K = 'pieers_asis_vistos';
+let _pvAvDia = '', _pvAvVistos = new Set(), _pvAvPrimera = true;
+function pvAvEsAdmin() { try { return typeof syActivo === 'function' && syActivo() && sySes && sySes.r === 'admin'; } catch(e) { return false; } }
+function _pvAvCargarVistos(dia) {
+    try { const o = JSON.parse(localStorage.getItem(PV_AV_K) || '{}'); return new Set(o.dia === dia ? o.ids || [] : []); } catch(e) { return new Set(); }
+}
+function _pvAvGuardarVistos() { try { localStorage.setItem(PV_AV_K, JSON.stringify({ dia: _pvAvDia, ids: [..._pvAvVistos].slice(-500) })); } catch(e) {} }
+function pvAvTexto(r) {
+    const ent = /ENTRADA|INGRESO/i.test(r.tipo || '');
+    return (ent ? '🟢 ' : '🔴 ') + String(r.n || 'Alguien').toUpperCase() + ' · ' + (ent ? 'ENTRADA' : 'SALIDA') + ' ' + (r.hora || '') + (r.obs ? ' — ' + r.obs : '');
+}
+async function pvAvNotificar(titulo, cuerpo, tag) {
+    try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+        const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration('/inventario-pieers/');
+        const op = { body: cuerpo, tag: tag || ('asis-' + Date.now()), renotify: true, icon: '/inventario-pieers/icon-192.png', badge: '/inventario-pieers/icon-192.png', vibrate: [200, 100, 200] };
+        if (reg && reg.showNotification) { await reg.showNotification(titulo, op); return true; }
+        new Notification(titulo, op); return true;
+    } catch(e) { return false; }
+}
+function pvAvTimbre() { try { _pvTono(880, 0, 0.15, 'sine', 0.25); _pvTono(1175, 0.17, 0.25, 'sine', 0.25); vibrar([120, 60, 120]); } catch(e) {} }
+function pvAvRecibir(datos) {
+    const lista = Object.values(datos || {}).filter(r => r && r.id && !_pvAvVistos.has(r.id)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    lista.forEach(r => _pvAvVistos.add(r.id)); _pvAvGuardarVistos();
+    if (!lista.length) return;
+    const yo = sySes && sySes.id, ajenas = lista.filter(r => r.u !== yo);
+    if (!ajenas.length) return;
+    if (_pvAvPrimera && ajenas.length > 1) {
+        // Al abrir la app: resumen de lo que llegó mientras no estaba
+        const cuerpo = ajenas.slice(-8).map(pvAvTexto).join('\n') + (ajenas.length > 8 ? '\n… y ' + (ajenas.length - 8) + ' más' : '');
+        pvAvNotificar('🕒 ' + ajenas.length + ' marcaciones de asistencia', cuerpo, 'asis-resumen');
+        showToast('🕒 ' + ajenas.length + ' marcaciones nuevas de asistencia:\n' + ajenas.slice(-4).map(pvAvTexto).join('\n'), '#1565C0', 7000);
+    } else {
+        ajenas.forEach(r => pvAvNotificar('Asistencia', pvAvTexto(r), 'asis-' + r.id));
+        showToast(ajenas.map(pvAvTexto).join('\n'), '#1565C0', 5000);
+    }
+    pvAvTimbre();
+}
+function pvAvIniciar() {
+    if (!pvAvEsAdmin() || typeof syEscuchar !== 'function') { try { syCerrar('pv-asis'); } catch(e) {} _pvAvDia = ''; return; }
+    const hoy = _afiF(Date.now());
+    if (_pvAvDia === hoy && syStreams['pv-asis']) return;
+    _pvAvDia = hoy; _pvAvVistos = _pvAvCargarVistos(hoy); _pvAvPrimera = true;
+    syEscuchar('pv-asis', 'asistencia/' + hoy, (espejo) => { pvAvRecibir(espejo); _pvAvPrimera = false; });
+}
+// Se revisa al iniciar sesión / cambiar de rol, y cada minuto (cambio de día, reconexión)
+if (typeof syAplicarRol === 'function') {
+    const _pvAvRolOrig = syAplicarRol;
+    syAplicarRol = function() { const r = _pvAvRolOrig.apply(this, arguments); setTimeout(pvAvIniciar, 500); return r; };
+}
+setTimeout(pvAvIniciar, 2500);
+setInterval(pvAvIniciar, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { try { syReconectar(); } catch(e) {} pvAvIniciar(); } });
+// Permiso de notificaciones: botón en el menú (solo administrador) y aviso una vez
+function pvAvPedirPermiso() {
+    if (!('Notification' in window)) return showToast('Este celular no permite notificaciones de la app', '#E65100', 4000);
+    Notification.requestPermission().then(p => {
+        if (p === 'granted') { showToast('🔔 Avisos de asistencia activados', '#2E7D32', 3000); pvAvNotificar('PIEERS PRO', '🔔 Así te llegarán los avisos de asistencia', 'asis-prueba'); }
+        else showToast('🔕 Permiso denegado. Actívalo en: Ajustes → Apps → Chrome → Notificaciones', '#E65100', 6000);
+        pvAvBoton();
+    });
+}
+function pvAvBoton() {
+    const mc = document.getElementById('menuContent'); if (!mc) return;
+    let b = document.getElementById('pv-av-btn');
+    if (!pvAvEsAdmin()) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('button'); b.id = 'pv-av-btn'; b.onclick = () => { toggleMenu(); pvAvPedirPermiso(); }; const ref = mc.querySelector('.menu-section:last-of-type') || null; mc.insertBefore(b, mc.querySelector('[onclick*="pvDriveAbrir"]') || ref); }
+    const ok = ('Notification' in window) && Notification.permission === 'granted';
+    b.textContent = ok ? '🔔 Avisos de asistencia: ACTIVADOS' : '🔕 Activar avisos de asistencia';
+}
+setTimeout(pvAvBoton, 3000);
+if (typeof syAplicarRol === 'function') {
+    const _pvAvRol2 = syAplicarRol;
+    syAplicarRol = function() { const r = _pvAvRol2.apply(this, arguments); setTimeout(pvAvBoton, 600); return r; };
+}
+// Primera vez como administrador: ofrecer activar los avisos (necesita un toque)
+setTimeout(() => {
+    try {
+        if (!pvAvEsAdmin() || !('Notification' in window) || Notification.permission !== 'default' || localStorage.getItem('pieers_av_ofrecido')) return;
+        localStorage.setItem('pieers_av_ofrecido', '1');
+        mostrarConfirm('🔔 Avisos de asistencia', '¿Quieres que te llegue una notificación cada vez que alguien envía su ENTRADA o SALIDA?', pvAvPedirPermiso);
+    } catch(e) {}
+}, 6000);
 </script>
