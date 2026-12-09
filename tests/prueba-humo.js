@@ -358,6 +358,25 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         ok(/6<\/b> prendas · 3 códigos/.test(guia.html), 'muestra "🧮 6 prendas · 3 códigos" en el archivo');
     }
 
+    console.log('18. La alarma de asistencia suena (no solo vibra)');
+    await pag.mouse.click(5, 5);   // un toque del usuario activa el sonido
+    await espera(400);
+    const son = await pag.evaluate(async () => {
+        const r = { listo: _pvAudioListo };
+        let plays = 0; const orig = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() { plays++; return orig.apply(this, arguments); };
+        pvAlarmaAsis();
+        HTMLMediaElement.prototype.play = orig;
+        r.reproducido = plays > 0;
+        // el sonido grabado es un audio válido de ~1,7 s
+        r.duracion = await new Promise(res => { const a = new Audio(_pvWavAlarma()); a.onloadedmetadata = () => res(Math.round(a.duration * 10) / 10); a.onerror = () => res(-1); setTimeout(() => res(-2), 4000); });
+        try { _pvAlarmaAudio.pause(); } catch(e) {}
+        return r;
+    });
+    ok(son.listo, 'con un toque, el sonido queda activado');
+    ok(son.reproducido, 'la alarma reproduce el sonido grabado');
+    ok(son.duracion === 1.7, 'el sonido de alarma es un audio válido de 1,7 s (' + son.duracion + ')');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
