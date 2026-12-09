@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.04 — 08/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.05 — 09/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.04 — 08/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.05 — 09/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -11336,7 +11336,7 @@ function _syArbolHtml(cid, files, puede, fh, abierto) {
         nodo.files.push([fid, f]);
     });
     const contar = n => n.files.length + Object.values(n.sub).reduce((a, x) => a + contar(x), 0);
-    const fila = ([fid, f]) => '<div class="sy-urow">' + (puede ? '<input type="checkbox" ' + (_sySelArch.has(cid + '|' + fid) ? 'checked ' : '') + 'onclick="_syToggleSel(\'' + cid + '\',\'' + fid + '\',this.checked)" style="width:20px;height:20px;accent-color:#C62828;flex-shrink:0;">' : '') + '<div class="sy-uname">📄 <b>' + syEsc(f.n) + '</b><br><span class="sy-p" style="font-size:10.5px;">' + _syTam(f.s || 0) + (f.ts ? ' · ' + fh(f.ts) : '') + '</span>' + _syOffBadge(cid, fid, f) + '</div>'
+    const fila = ([fid, f]) => '<div class="sy-urow">' + (puede ? '<input type="checkbox" ' + (_sySelArch.has(cid + '|' + fid) ? 'checked ' : '') + 'onclick="_syToggleSel(\'' + cid + '\',\'' + fid + '\',this.checked)" style="width:20px;height:20px;accent-color:#C62828;flex-shrink:0;">' : '') + '<div class="sy-uname">📄 <b>' + syEsc(f.n) + '</b><br><span class="sy-p" style="font-size:10.5px;">' + _syTam(f.s || 0) + (f.ts ? ' · ' + fh(f.ts) : '') + '</span>' + (typeof pvGuiaCntHtml === 'function' ? pvGuiaCntHtml(cid, fid, f) : '') + _syOffBadge(cid, fid, f) + '</div>'
         + '<button class="sy-btn sy-mini" onclick="syCargarDeCarpeta(\'' + cid + '\',\'' + fid + '\')">CARGAR</button>'
         + (puede ? '<button class="sy-ib" title="Borrar archivo" onclick="syBorrarArchivoCarpeta(\'' + cid + '\',\'' + fid + '\')">🗑️</button>' : '') + '</div>';
     const dibujar = (nodo, nivel, ruta) => {
@@ -11512,6 +11512,8 @@ async function _sySubirArchivos(dest, files, reemplazar) {
             const fid = Object.keys(existentes).find(k => existentes[k].n === f.name && (existentes[k].p || '') === sub) || syId('f');
             await syReq('PUT', 'carpetasData/' + cid + '/' + fid, _syAbToB64(ab));
             const meta = { n: f.name, p: sub, s: f.size, ts: Date.now(), porN: sySes.n };
+            // v28.05: prendas y códigos de la guía (no para memorándums)
+            try { if (!/MEMO/.test(_syNormN(nombre))) { const c = await pvGuiaContar(ab.slice(0)); if (c) { meta.u = c.u; meta.k = c.k; } } } catch(e) {}
             await syReq('PUT', 'carpetas/' + cid + '/files/' + fid, meta);
             _syOffPut(cid, fid, meta, ab.slice(0));
             ok++;
@@ -17474,5 +17476,64 @@ if (typeof syBasesAutoRecibir === 'function') {
         try { return await _pvRecibirOrig.apply(this, arguments); }
         finally { try { csSetBadge(Object.keys(csStockDB || {}).length); } catch(e) {} }
     };
+}
+
+// ════════════════ 16. CUÁNTO STOCK TRAE CADA GUÍA (v28.05) ════════════════
+// En Bases compartidas, cada archivo muestra "🧮 N prendas · K códigos".
+// Se cuenta con la MISMA lectura que usa la app al cargar la guía. Al subir se guarda con el archivo
+// (todos lo ven); los archivos que ya estaban se cuentan solos al abrir la carpeta, una sola vez.
+async function pvGuiaContar(ab) {
+    const wb = await pXlsxLeer(new Uint8Array(ab), { type: 'array' });
+    let csvTxt = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
+    const det = _detalleStockXLSXaCSV(wb); if (det) csvTxt = det;
+    const lineas = () => csvTxt.split(/\r?\n/).map(l => csParseCSVLine(l));
+    let res = [];
+    if (csvTxt.indexOf(',LINEA,') >= 0 || csvTxt.indexOf('"LINEA"') >= 0) res = _convertirStockCSV(lineas());
+    else {
+        try { res = _convertirGuiaXLSX(wb); } catch(e) { res = []; }
+        if (!res.length) res = _convertirStockCSV(lineas());
+        if (!res.length) { try { res = _convertirPedidoXLSX(wb); } catch(e) { res = []; } }
+        if (!res.length) { try { res = _convertirGuiaTallasDin(wb); } catch(e) { res = []; } }
+    }
+    if (!res || !res.length) return null;
+    const cods = new Set(); let u = 0;
+    res.forEach(r => { u += (+r.cantidad || 0); if (r.codigo) cods.add(String(r.codigo).toUpperCase()); });
+    return { u, k: cods.size };
+}
+// Conteos guardados en este celular (para no volver a contar)
+let _pvGuiaCnt = {}; try { _pvGuiaCnt = JSON.parse(localStorage.getItem('pieers_guia_cnt') || '{}') || {}; } catch(e) {}
+const _pvGuiaClave = (cid, fid, f) => cid + '|' + fid + '|' + (f.ts || 0) + '|' + (f.s || 0);
+function _pvGuiaCntDe(cid, fid, f) { if (f && f.u != null) return { u: f.u, k: f.k }; return _pvGuiaCnt[_pvGuiaClave(cid, fid, f)] || null; }
+function _pvGuiaTexto(c) { return c ? '🧮 <b>' + (+c.u || 0).toLocaleString('es-PE') + '</b> prendas · ' + (+c.k || 0).toLocaleString('es-PE') + ' códigos' : '⏳ contando prendas…'; }
+function pvGuiaCntHtml(cid, fid, f) {
+    if (/MEMO/.test(_syNormN(((syCarpetas || {})[cid] || {}).n))) return '';
+    return '<br><span id="pv-cnt-' + cid + '-' + fid + '" style="font:700 12px Inter,sans-serif;color:#1B5E20;">' + _pvGuiaTexto(_pvGuiaCntDe(cid, fid, f)) + '</span>';
+}
+let _pvGuiaCola = false;
+async function pvGuiaContarPendientes() {
+    if (_pvGuiaCola) return; _pvGuiaCola = true;
+    try {
+        for (const cid of Object.keys(syCarpetas || {})) {
+            const c = syCarpetas[cid]; if (!c || /MEMO/.test(_syNormN(c.n))) continue;
+            for (const fid of Object.keys(c.files || {})) {
+                const f = c.files[fid]; if (_pvGuiaCntDe(cid, fid, f)) continue;
+                let ab = null;
+                try { if (_syOffTiene(cid, fid, f)) { const g = await _syOffGet(cid, fid); if (g && g.byteLength) ab = g.slice(0); } } catch(e) {}
+                if (!ab && navigator.onLine) { try { const b64 = await syReq('GET', 'carpetasData/' + cid + '/' + fid); if (b64) ab = _syB64ToAb(b64); } catch(e) {} }
+                if (!ab) continue;
+                let cnt = null; try { cnt = await pvGuiaContar(ab); } catch(e) {}
+                if (!cnt) cnt = { u: 0, k: 0 };
+                _pvGuiaCnt[_pvGuiaClave(cid, fid, f)] = cnt;
+                try { localStorage.setItem('pieers_guia_cnt', JSON.stringify(_pvGuiaCnt)); } catch(e) {}
+                // El administrador lo guarda en la nube: los demás ya no tienen que contar
+                try { if (pPuede('publicar')) { f.u = cnt.u; f.k = cnt.k; syReq('PATCH', 'carpetas/' + cid + '/files/' + fid, { u: cnt.u, k: cnt.k }).catch(() => {}); } } catch(e) {}
+                const el = document.getElementById('pv-cnt-' + cid + '-' + fid); if (el) el.innerHTML = _pvGuiaTexto(cnt);
+            }
+        }
+    } finally { _pvGuiaCola = false; }
+}
+if (typeof syVistaCarpetas === 'function') {
+    const _pvVistaCarpOrig = syVistaCarpetas;
+    syVistaCarpetas = async function() { const r = await _pvVistaCarpOrig.apply(this, arguments); setTimeout(pvGuiaContarPendientes, 300); return r; };
 }
 </script>
