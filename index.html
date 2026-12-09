@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.11 — 09/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.12 — 09/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.11 — 09/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.12 — 09/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17805,6 +17805,14 @@ function _pvMovIndice() {
     };
     try { descripcionMap.forEach((d, c) => conDesc(c, d)); } catch(e) {}
     try { almMap.forEach((v, c) => conDesc(c, v && v.desc)); } catch(e) {}
+    try {
+        const dic = pvMovDic();
+        Object.keys(dic).forEach(mod => { const d = dic[mod], x = m(mod);
+            if (d.pre) x.pre = d.pre;
+            Object.assign(x.colores, d.col || {});
+            Object.keys(d.tal || {}).forEach(l => { x.tallas[l] = d.tal[l]; });
+        });
+    } catch(e) {}
     return ix;
 }
 // Talla que no está en el stock: se deduce SOLO si las tallas conocidas del modelo siguen el orden de WAMA
@@ -17830,7 +17838,7 @@ function _pvMovColorCod(x, color) {
     return d ? d.cod.substring(8, 11) : '';
 }
 function pvConvertirMovDetalle(wb) {
-    const res = []; res._pendientes = []; res._docs = [];
+    const res = []; res._pendientes = []; res._docs = []; const filasMov = [];
     try {
         let ix = null;
         for (const nh of wb.SheetNames) {
@@ -17860,9 +17868,10 @@ function pvConvertirMovDetalle(wb) {
                 else {
                     ix = ix || _pvMovIndice();
                     const x = ix[cod.length === 8 && cod[0] === 'P' ? cod.slice(1) : cod];
-                    if (x) { const cc = _pvMovColorCod(x, color), tp = _pvMovTallaPos(x, talla); if (cc && tp) codigo = 'P' + cod.slice(-7) + cc + tp; }
+                    if (x) { const cc = _pvMovColorCod(x, color), tp = _pvMovTallaPos(x, talla); if (cc && tp) codigo = (x.pre || 'P') + cod.slice(-7) + cc + tp; }
                 }
                 const descripcion = (desc ? desc + ' ' : '') + color + ' T/' + talla;
+                filasMov.push([cod.length === 13 ? cod.substring(1, 8) : cod.slice(-7), desc, color, talla, cant]);
                 if (codigo) res.push({ codigo, descripcion, cantidad: cant, colorNom: color, _doc: doc });
                 else res._pendientes.push({ modelo: cod, descripcion, color, talla, cantidad: cant, doc });
             }
@@ -17871,6 +17880,10 @@ function pvConvertirMovDetalle(wb) {
         const uno = new Map();
         res.forEach(r => { const p = uno.get(r.codigo); if (p) p.cantidad += r.cantidad; else uno.set(r.codigo, Object.assign({}, r)); });
         const out = Array.from(uno.values()); out._pendientes = res._pendientes; out._docs = res._docs; out._mov = true;
+        // si ya se subió el TXT de esta guía, se aprende de él y se vuelve a convertir una vez
+        if (filasMov.length && typeof pvMovGuardarFilas === 'function' && pvMovGuardarFilas(filasMov) && out._pendientes.length && !wb._pvOtraVez) {
+            wb._pvOtraVez = 1; try { return pvConvertirMovDetalle(wb); } finally { delete wb._pvOtraVez; }
+        }
         return out;
     } catch(e) { const o = []; o._pendientes = []; o._docs = []; return o; }
 }
@@ -17906,10 +17919,10 @@ if (typeof _cargarResultadosEnModulo === 'function') {
         hideLoading();
         let msg = '📄 ' + (docs.join(', ') || nombreGuia) + '\n✅ ' + pz.toLocaleString() + ' prendas · ' + res.length.toLocaleString() + ' códigos listos para el inventario';
         if (pend.length) {
-            msg += '\n\n⚠️ ' + pzP.toLocaleString() + ' prendas (' + pend.length + ' artículos) sin código: su color o talla no está en el Stock cargado.\n'
+            msg += '\n\n⚠️ ' + pzP.toLocaleString() + ' prendas (' + pend.length + ' artículos) sin código: el Excel no trae el código de color.\n'
                 + pend.slice(0, 8).map(p => '• ' + p.modelo + ' ' + p.color + ' T/' + p.talla + ' (' + p.cantidad + ')').join('\n')
                 + (pend.length > 8 ? '\n… y ' + (pend.length - 8) + ' más (van en la hoja "SIN CODIGO" del Excel)' : '')
-                + '\n\nCarga el Stock del día y vuelve a cargar la guía para completarlas.';
+                + '\n\n👉 Sube también el TXT de esta guía (código|cantidad): se carga directo con los 13 dígitos y la app aprende los colores para las próximas guías.';
         }
         if (!res.length) {
             mostrarConfirmDoble('⚠️ Reporte de movimientos', msg, '⬇️ DESCARGAR EXCEL', () => pvMovDescargar(res, nombre), 'CERRAR', () => {});
@@ -17918,6 +17931,99 @@ if (typeof _cargarResultadosEnModulo === 'function') {
         mostrarConfirmDoble('📦 Reporte de movimientos', msg,
             '✅ CARGAR', () => { showLoading('Cargando…'); _pvCargarResOrig.call(this, res, modulo, nombre); },
             '⬇️ DESCARGAR EXCEL', () => pvMovDescargar(res, nombre));
+    };
+}
+
+// ════════════════ 23. GUÍA EN TEXTO "CÓDIGO|CANTIDAD" + APRENDER COLORES (v28.12) ════════════════
+// El TXT de WAMA (ej. PCO07J10NB002|1) ya trae el código de 13 dígitos: se carga directo en cualquier
+// botón (Guía, Inventario, Almacén, Drive, carpetas compartidas). Si también se sube el Excel de la
+// misma guía, se emparejan: el TXT recibe la descripción y la app aprende el código de color, la talla
+// y la letra inicial (P/Z) de cada modelo, para que el próximo Excel solo ya salga con códigos.
+const PV_MOV_DIC = 'pieers_mov_dic', PV_MOV_FIL = 'pieers_mov_filas', PV_TXT_ULT = 'pieers_txt_ult';
+function pvMovDic() { try { return JSON.parse(localStorage.getItem(PV_MOV_DIC) || '{}') || {}; } catch(e) { return {}; } }
+function _pvJ(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch(e) { return null; } }
+function _pvTallaRango(t) { t = String(t);
+    if (/^\d+(\.5)?$/.test(t)) return +t; const i = ['S','M','L','XL','XS','2X','4X','3X','ST'].indexOf(t); return i >= 0 ? 1000 + i : 5000; }
+// Empareja filas del Excel [modelo, desc, color, talla, cant] con códigos del TXT [[cod, cant]]
+function pvMovAprender(filas, txt) {
+    if (!filas || !txt || !filas.length || !txt.length) return 0;
+    const tot = a => a.reduce((s, x) => s + x[x.length - 1], 0);
+    const X = {}, T = {}, D = {};
+    filas.forEach(([m, d, c, t, q]) => { const k = (X[m] = X[m] || {}); k[c] = k[c] || {}; k[c][t] = (k[c][t] || 0) + q; if (d) D[m] = d; });
+    txt.forEach(([cod, q]) => { if (cod.length !== 13) return; const m = cod.substring(1, 8), k = (T[m] = T[m] || {pre: cod[0], c: {}}); const cc = cod.substring(8, 11), pos = cod.substring(11);
+        k.c[cc] = k.c[cc] || {}; k.c[cc][pos] = (k.c[cc][pos] || 0) + q; });
+    const mx = Object.keys(X), comunes = mx.filter(m => T[m]);
+    // solo si son la MISMA guía: mismas prendas y casi los mismos modelos
+    if (tot(filas) !== tot(txt) || comunes.length < 0.8 * Math.max(mx.length, Object.keys(T).length)) return 0;
+    const dic = pvMovDic(); let n = 0;
+    comunes.forEach(m => {
+        const dm = dic[m] = dic[m] || { col: {}, tal: {} }; dm.pre = T[m].pre; if (D[m]) dm.d = D[m];
+        const firma = (o, orden) => Object.keys(o).sort(orden).map(k => o[k]).join(',');
+        const xc = Object.keys(X[m]), tc = Object.keys(T[m].c);
+        const sx = c => firma(X[m][c], (a, b) => _pvTallaRango(a) - _pvTallaRango(b)), st = c => firma(T[m].c[c], (a, b) => a.localeCompare(b));
+        const pares = [];
+        let libresX = xc.slice(), libresT = tc.slice(), cambio = true;
+        while (cambio && libresX.length && libresT.length) {
+            cambio = false;
+            if (libresX.length === 1 && libresT.length === 1) { pares.push([libresX[0], libresT[0]]); libresX = []; libresT = []; break; }
+            for (const c of libresX.slice()) {
+                const cand = libresT.filter(t => st(t) === sx(c)), otros = libresX.filter(o => sx(o) === sx(c));
+                if (cand.length === 1 && otros.length === 1) { pares.push([c, cand[0]]); libresX = libresX.filter(o => o !== c); libresT = libresT.filter(o => o !== cand[0]); cambio = true; }
+            }
+        }
+        pares.forEach(([cn, cc]) => {
+            dm.col[_pvNorm(cn)] = cc; n++;
+            const ta = Object.keys(X[m][cn]).sort((a, b) => _pvTallaRango(a) - _pvTallaRango(b)), po = Object.keys(T[m].c[cc]).sort();
+            if (ta.length === po.length && sx(cn) === st(cc)) ta.forEach((t, i) => { const l = _pvNorm(t); if (!dm.tal[l]) dm.tal[l] = po[i]; });
+        });
+    });
+    _pvJ(PV_MOV_DIC, dic);
+    return n;
+}
+function pvMovGuardarFilas(filas) { _pvJ(PV_MOV_FIL, { ts: Date.now(), filas }); const t = _pvJ(PV_TXT_ULT); return (t && t.cods) ? pvMovAprender(filas, t.cods) : 0; }
+// Descripción de un código: lo que la app ya conoce, o lo aprendido del Excel de la guía
+function pvDescDeCodigo(cod) {
+    try { const d = descripcionMap.get(cod); if (d) return d; } catch(e) {}
+    try { const a = almMap.get(cod); if (a && a.desc) return a.desc; } catch(e) {}
+    const m = cod.substring(1, 8), cc = cod.substring(8, 11), pos = cod.substring(11);
+    const dm = pvMovDic()[m], e = (csStockDB || {})[m];
+    let desc = (dm && dm.d) || (e && e.desc) || '', color = '', talla = '';
+    if (dm) { color = Object.keys(dm.col || {}).find(k => dm.col[k] === cc) || ''; talla = Object.keys(dm.tal || {}).find(k => dm.tal[k] === pos) || ''; }
+    if (e) { if (!color) { const c = (e.colors || []).find(c => c.code === cc); if (c) color = c.name; } if (!talla && e.tallaLabels) talla = e.tallaLabels[pos] || ''; }
+    return desc ? (desc + (color ? ' ' + color : '') + (talla ? ' T/' + talla : '')).trim() : '';
+}
+// Líneas de texto → [{codigo, descripcion, cantidad}] si el archivo es "código|cantidad" (o un código por línea)
+function pvTxtCodigos(lineas) {
+    const tot = new Map(); let buenas = 0, malas = 0;
+    (lineas || []).forEach(l => {
+        const txt = (Array.isArray(l) ? l.filter(v => v !== '' && v != null).join('|') : String(l == null ? '' : l)).trim();
+        if (!txt) return;
+        const p = txt.split(/[|;\t, ]+/).filter(Boolean);
+        const cod = String(p[0] || '').toUpperCase();
+        if (p.length > 3 || !/^[A-Z0-9]{8,14}$/.test(cod) || !/[A-Z]/.test(cod) || !/\d/.test(cod)) { malas++; return; }
+        let q = 1; if (p.length > 1) { q = parseInt(p[1], 10); if (!isFinite(q)) { malas++; return; } }
+        buenas++; if (q > 0) tot.set(cod, (tot.get(cod) || 0) + q);
+    });
+    const res = [];
+    if (!buenas || buenas < 0.8 * (buenas + malas)) return res;
+    const cods = Array.from(tot.entries());
+    // si el Excel de la misma guía ya se cargó, se aprende de los dos
+    try { const f = _pvJ(PV_MOV_FIL); if (f && f.filas) pvMovAprender(f.filas, cods); _pvJ(PV_TXT_ULT, { ts: Date.now(), cods }); } catch(e) {}
+    cods.forEach(([codigo, cantidad]) => res.push({ codigo, descripcion: pvDescDeCodigo(codigo), cantidad }));
+    res._mov = true; res._pendientes = []; res._docs = []; res._txt = true;
+    return res;
+}
+if (typeof _convertirStockCSV === 'function') {
+    const _pvStockCSVOrig = _convertirStockCSV;
+    _convertirStockCSV = function(filas) { const r = _pvStockCSVOrig.apply(this, arguments); if (r && r.length) return r; const t = pvTxtCodigos(filas); return t.length ? t : r; };
+}
+if (typeof _convertirGuiaTallasDin === 'function') {
+    const _pvTallasDin2 = _convertirGuiaTallasDin;
+    _convertirGuiaTallasDin = function(wb) {
+        const r = _pvTallasDin2.apply(this, arguments);
+        if (r && (r.length || (r._pendientes && r._pendientes.length))) return r;
+        try { const t = pvTxtCodigos(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })); if (t.length) return t; } catch(e) {}
+        return r;
     };
 }
 </script>
