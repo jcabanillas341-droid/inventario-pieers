@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.13 — 09/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.14 — 13/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.13 — 09/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.14 — 13/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -11515,7 +11515,7 @@ async function _sySubirArchivos(dest, files, reemplazar) {
             await syReq('PUT', 'carpetasData/' + cid + '/' + fid, _syAbToB64(ab));
             const meta = { n: f.name, p: sub, s: f.size, ts: Date.now(), porN: sySes.n };
             // v28.05: prendas y códigos de la guía (no para memorándums)
-            try { if (!/MEMO/.test(_syNormN(nombre))) { const c = await pvGuiaContar(ab.slice(0)); if (c) { meta.u = c.u; meta.k = c.k; } } } catch(e) {}
+            try { if (!/MEMO/.test(_syNormN(nombre))) { const c = await pvGuiaContar(ab.slice(0)); if (c) { meta.u = c.u; meta.k = c.k; if (c.i) meta.i = c.i; } } } catch(e) {}
             await syReq('PUT', 'carpetas/' + cid + '/files/' + fid, meta);
             _syOffPut(cid, fid, meta, ab.slice(0));
             ok++;
@@ -18019,5 +18019,168 @@ if (typeof _convertirGuiaTallasDin === 'function') {
         try { const t = pvTxtCodigos(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })); if (t.length) return t; } catch(e) {}
         return r;
     };
+}
+
+// ════════════════ 24. QUÉ GUÍA ES, DE DÓNDE VIENE Y SU DETALLE (v28.14) ════════════════
+// Al subir o abrir la carpeta, se lee la CABECERA del documento (tipo de movimiento, origen → destino,
+// número de documento, fecha…) y se muestra debajo de cada archivo. "👁️ Ver detalle" abre la guía:
+// todos los datos de la cabecera y la lista de prendas con su código de 13 dígitos.
+function pvGuiaInfo(wb) {
+    const info = { t: [], p: [], d: '' };
+    try {
+        const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }).slice(0, 40);
+        const LBL = /^(TIENDA|TIENDA ORIGEN|TIENDA DESTINO|ORIGEN|DESTINO|MOTIVO|DOCUMENTO|GU[IÍ]A|(N[°ºO]?|NRO|NUM|NÚM)\.? ?(DE )?(GU[IÍ]A|DOC(UMENTO)?)|NRO\.?|N[UÚ]MERO|FECHA( [A-ZÁÉÍÓÚ.]+)*|ALMAC[EÉ]N( [A-ZÁÉÍÓÚ]+)*|CLIENTE|PROVEEDOR|TRANSPORTISTA|OBSERVACI[OÓ]N(ES)?|PEDIDO|FACTURA|REFERENCIA|PUNTO DE (PARTIDA|LLEGADA)|DESDE|HASTA|DEL|AL|SERIE|TIPO( [A-ZÁÉÍÓÚ]+)*|CONCEPTO|RESPONSABLE|SOLICITANTE|DESPACHO|ENV[IÍ]O)$/i;
+        const NO_VALOR = /^(TOT|IMPORTE|CANT|C[OÓ]DIGO|MODELO|COLOR|TALLA|DESCRIPCI|PREC|INGRESO|EGRESO|DOC\.? ?REF|FECH\.? ?REF|TOTAL|PRODUCTO|UNID|ITEM|SUBTOTAL)/i;
+        const SALTAR = /^(FECH\.? ?PRINT|HORA\.? ?PRINT|P[AÁ]GINA|RUC|USUARIO)/i;
+        const TIT = /(SALIDA|INGRESO|TRASPASO|TRANSFERENCIA|DEVOLUCI|MOVIMIENTO|REMISI[OÓ]N|DESPACHO|REPOSICI|PEDIDO|ENV[IÍ]O)/i;
+        const DOC = /^[A-Z]{1,4}\d{0,4} ?[\/-] ?\d{2,6}( ?- ?\d{3,})?$/i;
+        const vistos = new Set();
+        const add = (l, v) => {
+            l = String(l).replace(/[:.\s]+$/, '').trim(); v = String(v).trim().replace(/\s+(12:00:00 ?a\.? ?m\.?|00:00(:00)?)$/i, '');
+            if (!l || !v || SALTAR.test(l) || NO_VALOR.test(v) || vistos.has(l + '|' + v) || info.p.length >= 14) return;
+            vistos.add(l + '|' + v); info.p.push([l, v]);
+            if (!info.d && /GU[IÍ]A|DOC|NRO|N[UÚ]M/i.test(l) && /\d{3,}/.test(v)) info.d = v.toUpperCase();
+        };
+        const esLbl = c => LBL.test(String(c).replace(/\s*:\s*$/, '').trim());
+        for (const row of filas) {
+            const cel = row.map(v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim());
+            for (let j = 0; j < cel.length; j++) {
+                const c = cel[j]; if (!c) continue;
+                const m = c.match(/^([A-Za-zÁÉÍÓÚÑáéíóúñ°º. ]{2,30}?) ?: ?(.+)$/);
+                if (m && LBL.test(m[1].trim())) { add(m[1], m[2]); continue; }
+                if (esLbl(c)) {
+                    let k = j + 1; while (k < cel.length && !cel[k]) k++;
+                    if (k < cel.length && !esLbl(cel[k])) { add(c, cel[k]); j = k; }
+                    continue;
+                }
+                if (!info.d && DOC.test(c)) { info.d = c.toUpperCase(); continue; }
+                if (c.length >= 6 && c.length <= 60 && c.includes(' ') && TIT.test(c) && !/^\d/.test(c) && info.t.length < 3 && !info.t.includes(c)) info.t.push(c);
+            }
+        }
+    } catch(e) {}
+    return info;
+}
+function pvGuiaResumen(i) {
+    if (!i) return '';
+    const g = re => (i.p.find(p => re.test(p[0])) || [])[1];
+    const partes = [];
+    // tipo de movimiento: el dato TIPO/MOTIVO/CONCEPTO, o el título más específico (SALIDA X TRASPASO antes que MOVIMIENTOS DE TIENDAS)
+    const tipo = g(/^(TIPO|MOTIVO|CONCEPTO)/i) || (i.t || []).find(t => /SALIDA|INGRESO|TRASPASO|TRANSFERENCIA|DEVOLUCI|REMISI/i.test(t)) || (i.t || [])[0];
+    if (tipo) partes.push(tipo);
+    const o = g(/ORIGEN|PARTIDA|DESDE/i), d = g(/DESTINO|LLEGADA|HASTA/i), t = g(/^TIENDA$/i);
+    if (o || d) partes.push((o || '?') + ' → ' + (d || '?')); else if (t) partes.push('Tienda ' + t);
+    if (i.d) partes.push('Doc ' + i.d);
+    const f = g(/^FECHA/i) || g(/^DEL$/i); if (f) partes.push(f);
+    return partes.join(' · ');
+}
+// Lee la guía como la carga la app: prendas convertidas + cabecera
+async function pvGuiaLeer(ab) {
+    const wb = await pXlsxLeer(new Uint8Array(ab), { type: 'array' });
+    let csvTxt = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
+    const det = _detalleStockXLSXaCSV(wb); if (det) csvTxt = det;
+    const lineas = () => csvTxt.split(/\r?\n/).map(l => csParseCSVLine(l));
+    let res = [];
+    if (csvTxt.indexOf(',LINEA,') >= 0 || csvTxt.indexOf('"LINEA"') >= 0) res = _convertirStockCSV(lineas());
+    else {
+        try { res = _convertirGuiaXLSX(wb); } catch(e) { res = []; }
+        if (!res.length) res = _convertirStockCSV(lineas());
+        if (!res.length) { try { res = _convertirPedidoXLSX(wb); } catch(e) { res = []; } }
+        if (!res.length) { try { res = _convertirGuiaTallasDin(wb); } catch(e) { res = []; } }
+    }
+    const info = pvGuiaInfo(wb);
+    if (!info.d && res && res._docs && res._docs.length) info.d = res._docs.join(', ');
+    return { res: res || [], info };
+}
+pvGuiaContar = async function(ab) {
+    const { res, info } = await pvGuiaLeer(ab);
+    if (!res.length && !(res._pendientes || []).length) return null;
+    const cods = new Set(); let u = 0;
+    res.forEach(r => { u += (+r.cantidad || 0); if (r.codigo) cods.add(String(r.codigo).toUpperCase()); });
+    (res._pendientes || []).forEach(p => { u += (+p.cantidad || 0); });
+    return { u, k: cods.size, i: info };
+};
+// Un conteo viejo (sin cabecera) se vuelve a leer una sola vez
+_pvGuiaCntDe = function(cid, fid, f) {
+    if (f && f.u != null && f.i !== undefined) return { u: f.u, k: f.k, i: f.i };
+    const c = _pvGuiaCnt[_pvGuiaClave(cid, fid, f)];
+    return (c && c.i !== undefined) ? c : null;
+};
+_pvGuiaTexto = function(c) {
+    if (!c) return '⏳ leyendo guía…';
+    const r = pvGuiaResumen(c.i);
+    return '🧮 <b>' + (+c.u || 0).toLocaleString('es-PE') + '</b> prendas · ' + (+c.k || 0).toLocaleString('es-PE') + ' códigos'
+        + (r ? '<br><span style="color:#0D47A1;font-weight:700;">🏷️ ' + syEsc(r) + '</span>' : '');
+};
+pvGuiaCntHtml = function(cid, fid, f) {
+    if (/MEMO/.test(_syNormN(((syCarpetas || {})[cid] || {}).n))) return '';
+    const q = v => String(v).replace(/[^A-Za-z0-9_\-]/g, '');
+    return '<br><span id="pv-cnt-' + cid + '-' + fid + '" style="font:700 12px Inter,sans-serif;color:#1B5E20;">' + _pvGuiaTexto(_pvGuiaCntDe(cid, fid, f)) + '</span>'
+        + '<br><button type="button" onclick="event.stopPropagation();pvGuiaDetalle(\'' + q(cid) + '\',\'' + q(fid) + '\')" style="margin-top:6px;padding:7px 12px;border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:10px;font:800 12px Inter,sans-serif;cursor:pointer;">👁️ Ver detalle</button>';
+};
+async function _pvGuiaBytes(cid, fid, f) {
+    try { if (_syOffTiene(cid, fid, f)) { const g = await _syOffGet(cid, fid); if (g && g.byteLength) return g.slice(0); } } catch(e) {}
+    if (navigator.onLine) { try { const b64 = await syReq('GET', 'carpetasData/' + cid + '/' + fid); if (b64) return _syB64ToAb(b64); } catch(e) {} }
+    return null;
+}
+pvGuiaContarPendientes = async function() {
+    if (_pvGuiaCola) return; _pvGuiaCola = true;
+    try {
+        for (const cid of Object.keys(syCarpetas || {})) {
+            const c = syCarpetas[cid]; if (!c || /MEMO/.test(_syNormN(c.n))) continue;
+            for (const fid of Object.keys(c.files || {})) {
+                const f = c.files[fid]; if (_pvGuiaCntDe(cid, fid, f)) continue;
+                const ab = await _pvGuiaBytes(cid, fid, f); if (!ab) continue;
+                let cnt = null; try { cnt = await pvGuiaContar(ab); } catch(e) {}
+                if (!cnt) cnt = { u: 0, k: 0, i: { t: [], p: [], d: '' } };
+                _pvGuiaCnt[_pvGuiaClave(cid, fid, f)] = cnt;
+                try { localStorage.setItem('pieers_guia_cnt', JSON.stringify(_pvGuiaCnt)); } catch(e) {}
+                try { if (pPuede('publicar')) { f.u = cnt.u; f.k = cnt.k; f.i = cnt.i; syReq('PATCH', 'carpetas/' + cid + '/files/' + fid, { u: cnt.u, k: cnt.k, i: cnt.i }).catch(() => {}); } } catch(e) {}
+                const el = document.getElementById('pv-cnt-' + cid + '-' + fid); if (el) el.innerHTML = _pvGuiaTexto(cnt);
+            }
+        }
+    } finally { _pvGuiaCola = false; }
+};
+let _pvGuiaDet = null;
+async function pvGuiaDetalle(cid, fid) {
+    const f = (((syCarpetas || {})[cid] || {}).files || {})[fid];
+    if (!f) return showToast('⚠️ No se encontró el archivo', '#E65100');
+    showLoading('Abriendo ' + f.n + '…');
+    let datos = null;
+    try { const ab = await _pvGuiaBytes(cid, fid, f); if (ab) datos = await pvGuiaLeer(ab); } catch(e) {}
+    hideLoading();
+    if (!datos) return showToast('❌ No se pudo abrir la guía (¿sin internet?)', '#c62828');
+    const { res, info } = datos, pend = res._pendientes || [];
+    const filas = res.map(r => ({ c: String(r.codigo || '').toUpperCase(), d: r.descripcion || '', q: +r.cantidad || 0 }))
+        .concat(pend.map(p => ({ c: '', d: (p.descripcion || p.modelo) + ' (sin código)', q: +p.cantidad || 0 })))
+        .sort((a, b) => a.d.localeCompare(b.d) || a.c.localeCompare(b.c));
+    _pvGuiaDet = filas;
+    const pz = filas.reduce((s, x) => s + x.q, 0), e = syEsc;
+    const body = pvPantalla('pv-guia-det', '📄 ' + f.n, '#1565C0');
+    const resumen = pvGuiaResumen(info);
+    const datosCab = (info.t || []).map(t => '<div style="font:800 15px Inter,sans-serif;color:#0D47A1;margin-bottom:4px;">' + e(t) + '</div>').join('')
+        + (info.d ? '<div style="font:700 13px Inter,sans-serif;margin-bottom:6px;">📄 Documento: <b>' + e(info.d) + '</b></div>' : '')
+        + (info.p.length ? '<table style="width:100%;border-collapse:collapse;font:13px Inter,sans-serif;box-shadow:none;background:transparent;">' + info.p.map(([l, v]) =>
+            '<tr><td style="padding:5px 8px 5px 0;color:#666;font-weight:700;vertical-align:top;white-space:nowrap;text-align:left;border:0;">' + e(l) + '</td><td style="padding:5px 0;font-weight:600;text-align:left;border:0;">' + e(v) + '</td></tr>').join('') + '</table>' : '')
+        || '<div style="color:#888;font-size:13px;">El documento no trae datos de cabecera.</div>';
+    body.innerHTML = '<div style="' + PV_CARD + '"><div style="font:800 12px Inter,sans-serif;color:#888;letter-spacing:.5px;margin-bottom:8px;">DATOS DE LA GUÍA</div>' + datosCab + '</div>'
+        + '<div style="' + PV_CARD + 'display:flex;gap:10px;text-align:center;">'
+        + '<div style="flex:1;"><div style="font:900 24px Inter,sans-serif;color:#1B5E20;">' + pz.toLocaleString('es-PE') + '</div><div style="font:700 11px Inter,sans-serif;color:#666;">PRENDAS</div></div>'
+        + '<div style="flex:1;"><div style="font:900 24px Inter,sans-serif;color:#0D47A1;">' + res.length.toLocaleString('es-PE') + '</div><div style="font:700 11px Inter,sans-serif;color:#666;">CÓDIGOS</div></div>'
+        + (pend.length ? '<div style="flex:1;"><div style="font:900 24px Inter,sans-serif;color:#E65100;">' + pend.length + '</div><div style="font:700 11px Inter,sans-serif;color:#666;">SIN CÓDIGO</div></div>' : '')
+        + '</div>'
+        + '<input id="pv-gd-q" placeholder="🔍 Buscar código o descripción…" oninput="pvGuiaDetFiltrar(this.value)" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #ccc;border-radius:12px;font:600 14px Inter,sans-serif;margin-bottom:10px;">'
+        + '<div id="pv-gd-lista"></div>';
+    pvGuiaDetFiltrar('');
+}
+function pvGuiaDetFiltrar(q) {
+    const el = document.getElementById('pv-gd-lista'); if (!el || !_pvGuiaDet) return;
+    q = String(q || '').trim().toUpperCase();
+    const l = q ? _pvGuiaDet.filter(x => x.c.includes(q) || x.d.toUpperCase().includes(q)) : _pvGuiaDet;
+    el.innerHTML = '<div style="' + PV_CARD + 'padding:4px 12px;">' + (l.length ? l.map(x =>
+        '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eee;">'
+        + '<div style="flex:1;min-width:0;"><div style="font:600 13px Inter,sans-serif;">' + syEsc(x.d || '—') + '</div>'
+        + '<div style="font:700 12px monospace;color:' + (x.c ? '#555' : '#E65100') + ';">' + syEsc(x.c || 'sin código de 13 dígitos') + '</div></div>'
+        + '<div style="font:900 17px Inter,sans-serif;min-width:34px;text-align:right;">' + x.q + '</div></div>').join('')
+        : '<div style="padding:20px;text-align:center;color:#888;">Sin resultados</div>') + '</div>';
 }
 </script>
