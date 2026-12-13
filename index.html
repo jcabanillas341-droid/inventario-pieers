@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.18 — 13/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.19 — 13/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.18 — 13/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.19 — 13/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17646,8 +17646,8 @@ if (typeof syAplicarRol === 'function') {
     const _pvAvRolOrig = syAplicarRol;
     syAplicarRol = function() { const r = _pvAvRolOrig.apply(this, arguments); setTimeout(pvAvIniciar, 500); return r; };
 }
-setTimeout(pvAvIniciar, 2500);
-setInterval(pvAvIniciar, 60000);
+setTimeout(() => pvAvIniciar(), 2500);
+setInterval(() => pvAvIniciar(), 60000);   // v28.19: siempre la versión vigente (la v28.16 la apaga)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { try { syReconectar(); } catch(e) {} pvAvIniciar(); } });
 // Permiso de notificaciones: botón en el menú (solo administrador) y aviso una vez
 function pvAvPedirPermiso() {
@@ -17666,7 +17666,7 @@ function pvAvBoton() {
     const ok = ('Notification' in window) && Notification.permission === 'granted';
     b.textContent = ok ? '🔔 Avisos de asistencia: ACTIVADOS' : '🔕 Activar avisos de asistencia';
 }
-setTimeout(pvAvBoton, 3000);
+setTimeout(() => pvAvBoton(), 3000);
 if (typeof syAplicarRol === 'function') {
     const _pvAvRol2 = syAplicarRol;
     syAplicarRol = function() { const r = _pvAvRol2.apply(this, arguments); setTimeout(pvAvBoton, 600); return r; };
@@ -18210,6 +18210,9 @@ function pvGuiaDetFiltrar(q) {
 // La app ya no muestra notificaciones ni sonidos de asistencia al administrador.
 try { localStorage.setItem('pieers_av_ofrecido', '1'); } catch(e) {}
 pvAvIniciar = function() { try { syCerrar('pv-asis'); } catch(e) {} _pvAvDia = ''; };
+pvAvRecibir = function() {};                                // v28.19: la app no avisa nada de asistencia
+pvAvNotificar = async function() { return false; };
+pvAvTimbre = function() {};
 pvAvBoton = function() { ['pv-av-btn', 'pv-op-avisos'].forEach(id => { const b = document.getElementById(id); if (b) b.remove(); }); };
 setTimeout(pvAvIniciar, 0);
 </script>
