@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.16 — 13/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.17 — 13/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.16 — 13/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.17 — 13/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -15369,7 +15369,7 @@ function asiPersonal() {
     const cfg = _asiCfg || {}, out = [];
     Object.entries(syUsuarios || {}).forEach(([id, u]) => {
         const c = cfg[id] || {};
-        const on = c.on !== undefined ? !!c.on : (u.r !== 'admin');    // por defecto marcan todos menos el administrador
+        const on = c.on !== undefined ? !!c.on : true;    // por defecto marcan todos, también el administrador
         if (on) out.push({ id, n: u.n, h: (c.h && _asiHora(c.h)) ? c.h : '09:00' });
     });
     return out.sort((a, b) => String(a.n).localeCompare(String(b.n)));
@@ -15380,7 +15380,7 @@ async function asiConfig() {
     await asiCargarCfg();
     const cfg = _asiCfg || {};
     const filas = Object.entries(syUsuarios || {}).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n))).map(([id, u]) => {
-        const k = cfg[id] || {}, on = k.on !== undefined ? !!k.on : (u.r !== 'admin');
+        const k = cfg[id] || {}, on = k.on !== undefined ? !!k.on : true;
         return '<div class="as-fila" style="display:flex;align-items:center;gap:10px;">'
             + '<input type="checkbox" class="asi-on" data-id="' + id + '"' + (on ? ' checked' : '') + ' style="width:22px;height:22px;accent-color:#2E7D32;flex-shrink:0;">'
             + '<span style="flex:1;"><b>' + syEsc(u.n) + '</b><br><span style="color:#777;font-size:11.5px;">' + (SY_ROLES[u.r] || '') + '</span></span>'

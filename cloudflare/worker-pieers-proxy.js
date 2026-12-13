@@ -1,12 +1,12 @@
-// Copia de referencia del Worker "pieers-proxy" de Cloudflare (v28.16). Sin claves. En Cloudflare → pieers-proxy → Configuración:
+// Copia de referencia del Worker "pieers-proxy" de Cloudflare (v28.17). Sin claves. En Cloudflare → pieers-proxy → Configuración:
 //   Variables y secretos: TG_TOKEN (secreto), TG_CHAT, FB_TIENDA (secreto: dirección de la tienda, ver la app).
 //   Desencadenadores → Cron (en UTC; Lima = UTC-5):
 //     • la hora del resumen diario de asistencia (ej. 15 2 * * * = 9:15 p. m. de Perú)
-//     • */5 * * * *  → cada 5 minutos avisa quién ya pasó su hora de entrada y aún no marca
+//     • */5 * * * *  → cada 5 minutos avisa quién ya pasó su hora de ENTRADA o de SALIDA y aún no marca
 // ── RESUMEN DIARIO DE ASISTENCIA ──
 // Lee de la nube: usuarios, meta/asisCfg (quién marca), asisHor/<fecha> (turno o DESCANSO/FERIADO)
 // y asistencia/<fecha>. Avisa SOLO a quien le tocaba trabajar y le falta la ENTRADA o la SALIDA.
-// Misma regla que la app: marcan todos menos el administrador (o lo que diga "Personal y hora de entrada");
+// Misma regla que la app: marcan todos, también el administrador (salvo que se desmarque en "Personal y horario");
 // sin horario cargado para ese día, se usa su hora base.
 function fechaLima(d) { const t = new Date(d.getTime() - 5 * 3600 * 1000); return t.toISOString().slice(0, 10); }
 async function resumenAsistencia(env, fecha) {
@@ -21,7 +21,7 @@ async function resumenAsistencia(env, fecha) {
   const limpio = t => String(t || '').replace(/[<>&]/g, '').slice(0, 40);
   Object.entries(usuarios).forEach(([id, u]) => {
     const c = cfg[id] || {};
-    const marca = c.on !== undefined ? !!c.on : (u.r !== 'admin');
+    const marca = c.on !== undefined ? !!c.on : true;
     if (!marca) return;
     const h = hor[id] || null;
     if (h && h.d) { descanso.push(limpio(u.n)); return; }                 // DESCANSO, FERIADO, etc.: no le corresponde
@@ -48,9 +48,10 @@ async function resumenAsistencia(env, fecha) {
   return { ok: enviado, fecha: dia, sinEntrada: sinEntrada.length, sinSalida: sinSalida.length, descanso: descanso.length };
 }
 
-// ── AVISO CADA 5 MINUTOS: quién ya pasó su hora de entrada y aún no marca ENTRADA ──
-// Se repite en cada vuelta (cada 5 min) hasta que la persona marque. Se deja de avisar a su hora de
-// salida (o a las 10 p. m. si no tiene) para no avisar toda la noche de alguien que faltó.
+// ── AVISO CADA 5 MINUTOS: quién ya pasó su hora y aún no marca ──
+// ENTRADA: desde su hora de entrada hasta que marque (se deja a su hora de salida, o a las 10 p. m.).
+// SALIDA: si marcó entrada, desde su hora de salida hasta que marque la salida (hasta el fin del día).
+// Se repite en cada vuelta del Cron (cada 5 min). Incluye al administrador.
 const aMin = h => { const m = String(h || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 async function avisoTardanzas(env, ahora) {
   if (!env.FB_TIENDA || !env.TG_TOKEN || !env.TG_CHAT) return { ok: false, error: 'Falta configurar FB_TIENDA o Telegram' };
@@ -61,20 +62,26 @@ async function avisoTardanzas(env, ahora) {
   const [usuarios, cfg, hor, marcas] = await Promise.all([leer('usuarios'), leer('meta/asisCfg'), leer('asisHor/' + dia), leer('asistencia/' + dia)]);
   const recs = Object.values(marcas).filter(r => r && r.u);
   const limpio = t => String(t || '').replace(/[<>&]/g, '').slice(0, 40);
-  const tarde = [];
+  const tarde = [], sinSalida = [];
   Object.entries(usuarios).forEach(([id, u]) => {
     const c = cfg[id] || {};
-    if (!(c.on !== undefined ? !!c.on : (u.r !== 'admin'))) return;           // no marca asistencia
+    if (!(c.on !== undefined ? !!c.on : true)) return;                         // desmarcado en "Personal y horario"
     const h = hor[id] || null;
     if (h && h.d) return;                                                       // descanso / feriado
-    const hE = (h && h.e) || c.h || '09:00', e = aMin(hE), sal = aMin(h && h.s) || 22 * 60;
-    if (e == null || min <= e || min >= sal) return;                           // aún no es su hora, o ya terminó su turno
-    if (recs.some(r => r.u === id && r.tipo === 'ENTRADA')) return;            // ya marcó
-    tarde.push('• <b>' + limpio(u.n) + '</b> — entra ' + limpio(hE) + ' (lleva ' + (min - e) + ' min)');
+    const hE = (h && h.e) || c.h || '09:00', e = aMin(hE), hS = (h && h.s) || '', s = aMin(hS);
+    const mis = recs.filter(r => r.u === id);
+    const E = mis.find(r => r.tipo === 'ENTRADA'), S = mis.find(r => r.tipo === 'SALIDA');
+    if (!E && !S && e != null && min > e && min < (s || 22 * 60))
+      tarde.push('• <b>' + limpio(u.n) + '</b> — entra ' + limpio(hE) + ' (lleva ' + (min - e) + ' min)');
+    if (E && !S && s != null && min > s)
+      sinSalida.push('• <b>' + limpio(u.n) + '</b> — sale ' + limpio(hS) + ' (lleva ' + (min - s) + ' min) · entró ' + limpio(E.hora));
   });
-  if (!tarde.length) return { ok: true, tarde: 0 };
+  if (!tarde.length && !sinSalida.length) return { ok: true, tarde: 0, sinSalida: 0 };
   const hh = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
-  const texto = '⏰ <b>AÚN NO MARCAN ENTRADA</b> · ' + hh + '\n' + tarde.join('\n') + '\n\n<i>Te aviso cada 5 minutos hasta que marquen.</i>';
+  let texto = '⏰ <b>ASISTENCIA PENDIENTE</b> · ' + hh + '\n';
+  if (tarde.length) texto += '\n🟢 <b>Aún no marcan ENTRADA</b>:\n' + tarde.join('\n') + '\n';
+  if (sinSalida.length) texto += '\n🔴 <b>Aún no marcan SALIDA</b>:\n' + sinSalida.join('\n') + '\n';
+  texto += '\n<i>Te aviso cada 5 minutos hasta que marquen.</i>';
   let enviado = false;
   for (const chat of String(env.TG_CHAT).split(',').map(x => x.trim()).filter(Boolean)) {
     const r = await fetch('https://api.telegram.org/bot' + env.TG_TOKEN + '/sendMessage', {
@@ -83,7 +90,7 @@ async function avisoTardanzas(env, ahora) {
     });
     if (r.ok) enviado = true;
   }
-  return { ok: enviado, tarde: tarde.length };
+  return { ok: enviado, tarde: tarde.length, sinSalida: sinSalida.length };
 }
 
 export default {
