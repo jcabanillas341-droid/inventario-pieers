@@ -388,6 +388,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         return r;
     });
     ok(!av.escucha, 'el administrador ya no recibe avisos dentro de la app');
+    const av2 = await pag.evaluate(async () => {
+        const oT = showToast; let t = 0; showToast = () => { t++; };
+        pvAvRecibir({ z1: { id: 'z1', u: 'u9', n: 'Rosa', tipo: 'ENTRADA', hora: '09:01' } });
+        const n = await pvAvNotificar('x', 'y'); showToast = oT;
+        return { t, n, timers: /setInterval\(\(\) => pvAvIniciar\(\)/.test(document.documentElement.innerHTML) };
+    });
+    ok(av2.t === 0 && av2.n === false && av2.timers, 'aunque llegue una marcación, la app no muestra ni notifica nada (el temporizador ya no la reactiva)');
     ok(!av.boton, 'ya no está el botón "Avisos de asistencia"');
 
     console.log('20. Aviso por Telegram cuando llega una asistencia');
