@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.14 — 13/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.15 — 13/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.14 — 13/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.15 — 13/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -18026,26 +18026,28 @@ if (typeof _convertirGuiaTallasDin === 'function') {
 // número de documento, fecha…) y se muestra debajo de cada archivo. "👁️ Ver detalle" abre la guía:
 // todos los datos de la cabecera y la lista de prendas con su código de 13 dígitos.
 function pvGuiaInfo(wb) {
-    const info = { t: [], p: [], d: '' };
+    const info = { v: 2, t: [], p: [], d: '', o: '', de: '', f: '' };
+    let sede = '';
     try {
         const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }).slice(0, 40);
-        const LBL = /^(TIENDA|TIENDA ORIGEN|TIENDA DESTINO|ORIGEN|DESTINO|MOTIVO|DOCUMENTO|GU[IÍ]A|(N[°ºO]?|NRO|NUM|NÚM)\.? ?(DE )?(GU[IÍ]A|DOC(UMENTO)?)|NRO\.?|N[UÚ]MERO|FECHA( [A-ZÁÉÍÓÚ.]+)*|ALMAC[EÉ]N( [A-ZÁÉÍÓÚ]+)*|CLIENTE|PROVEEDOR|TRANSPORTISTA|OBSERVACI[OÓ]N(ES)?|PEDIDO|FACTURA|REFERENCIA|PUNTO DE (PARTIDA|LLEGADA)|DESDE|HASTA|DEL|AL|SERIE|TIPO( [A-ZÁÉÍÓÚ]+)*|CONCEPTO|RESPONSABLE|SOLICITANTE|DESPACHO|ENV[IÍ]O)$/i;
+        const LBL = /^(TIENDA|TIENDA ORIGEN|TIENDA DESTINO|ORIGEN|DESTINO|MOTIVO|DOCUMENTO|GU[IÍ]A|(N[°ºO]?|NRO|NUM|NÚM)\.? ?(DE )?(GU[IÍ]A|DOC(UMENTO)?)|NRO\.?|N[UÚ]MERO|FECHA( [A-ZÁÉÍÓÚ.]+)*|ALMAC[EÉ]N( [A-ZÁÉÍÓÚ]+)*|CLIENTE|PROVEEDOR|TRANSPORTISTA|OBSERVACI[OÓ]N(ES)?|PEDIDO|FACTURA|REFERENCIA|PUNTO DE (PARTIDA|LLEGADA)|DESDE|HASTA|DEL|AL|SERIE|TIPO( [A-ZÁÉÍÓÚ]+)*|CONCEPTO|RESPONSABLE|SOLICITANTE|DESPACHO|ENV[IÍ]O|DIRECCI[OÓ]N|LOCAL|CONDICI[OÓ]N|ALMACENERO|VENDEDOR)$/i;
         const NO_VALOR = /^(TOT|IMPORTE|CANT|C[OÓ]DIGO|MODELO|COLOR|TALLA|DESCRIPCI|PREC|INGRESO|EGRESO|DOC\.? ?REF|FECH\.? ?REF|TOTAL|PRODUCTO|UNID|ITEM|SUBTOTAL)/i;
-        const SALTAR = /^(FECH\.? ?PRINT|HORA\.? ?PRINT|P[AÁ]GINA|RUC|USUARIO)/i;
+        const SALTAR = /^(FECH\.? ?PRINT|HORA\.? ?PRINT|P[AÁ]GINA|R\.?U\.?C|USUARIO|DOC\.? ?REF|ALMACENERO|VENDEDOR)/i;
         const TIT = /(SALIDA|INGRESO|TRASPASO|TRANSFERENCIA|DEVOLUCI|MOVIMIENTO|REMISI[OÓ]N|DESPACHO|REPOSICI|PEDIDO|ENV[IÍ]O)/i;
-        const DOC = /^[A-Z]{1,4}\d{0,4} ?[\/-] ?\d{2,6}( ?- ?\d{3,})?$/i;
+        const DOC = /^[A-Z]{1,4}[ \/]?\d{0,4} ?[\/-] ?\d{2,12}( ?- ?\d{3,})?$/i;
         const vistos = new Set();
         const add = (l, v) => {
             l = String(l).replace(/[:.\s]+$/, '').trim(); v = String(v).trim().replace(/\s+(12:00:00 ?a\.? ?m\.?|00:00(:00)?)$/i, '');
-            if (!l || !v || SALTAR.test(l) || NO_VALOR.test(v) || vistos.has(l + '|' + v) || info.p.length >= 14) return;
+            if (!l || !v || SALTAR.test(l) || NO_VALOR.test(v) || /^[-\s\/]+$/.test(v) || vistos.has(l + '|' + v) || info.p.length >= 14) return;
             vistos.add(l + '|' + v); info.p.push([l, v]);
             if (!info.d && /GU[IÍ]A|DOC|NRO|N[UÚ]M/i.test(l) && /\d{3,}/.test(v)) info.d = v.toUpperCase();
         };
         const esLbl = c => LBL.test(String(c).replace(/\s*:\s*$/, '').trim());
         for (const row of filas) {
-            const cel = row.map(v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim());
+            const cel = row.map(v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim()).map(v => v === ':' ? '' : v);
             for (let j = 0; j < cel.length; j++) {
                 const c = cel[j]; if (!c) continue;
+                if (SALTAR.test(c) && /^[A-Za-z. ]+:?$/.test(c)) { let k = j + 1; while (k < cel.length && !cel[k]) k++; j = k; continue; }   // Fech.Print: 12/12/2026 → no es la fecha de la guía
                 const m = c.match(/^([A-Za-zÁÉÍÓÚÑáéíóúñ°º. ]{2,30}?) ?: ?(.+)$/);
                 if (m && LBL.test(m[1].trim())) { add(m[1], m[2]); continue; }
                 if (esLbl(c)) {
@@ -18054,23 +18056,40 @@ function pvGuiaInfo(wb) {
                     continue;
                 }
                 if (!info.d && DOC.test(c)) { info.d = c.toUpperCase(); continue; }
+                if (!sede && /^\d{4}-\d{3} +\S/.test(c)) { sede = c; continue; }               // ej. 0200-009 CHIMBOTE-III
+                if (!info.f && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(c)) { info.f = c; continue; }
                 if (c.length >= 6 && c.length <= 60 && c.includes(' ') && TIT.test(c) && !/^\d/.test(c) && info.t.length < 3 && !info.t.includes(c)) info.t.push(c);
             }
         }
+        // De dónde viene y a dónde va
+        const g = re => (info.p.find(p => re.test(p[0])) || [])[1] || '';
+        const limpia = v => String(v || '').replace(/^\d{3,4}-(\d{3} *-? *)?/, '').trim();
+        const tipoT = info.t.find(t => /SALIDA|INGRESO/i.test(t)) || '';
+        const esDist = info.t.some(t => /DISTRIBUCI/i.test(t));
+        const ori = g(/ORIGEN|PARTIDA|DESDE/i), des = g(/DESTINO|LLEGADA|HASTA/i), local = g(/^LOCAL/i), dir = g(/^DIRECCI/i);
+        if (ori || des) { info.o = ori; info.de = des; }
+        else if (esDist) { info.o = 'ALMACÉN DISTRIBUCIÓN'; info.de = limpia(local || sede); }
+        else if (sede) {
+            if (/INGRESO/i.test(tipoT)) { info.o = dir; info.de = limpia(sede); }
+            else { info.o = limpia(sede); info.de = local ? limpia(local) : dir; }
+        }
+        if (!info.f) info.f = g(/^FECHA/i) || g(/^DEL$/i);
     } catch(e) {}
     return info;
 }
 function pvGuiaResumen(i) {
     if (!i) return '';
-    const g = re => (i.p.find(p => re.test(p[0])) || [])[1];
+    const g = re => ((i.p || []).find(p => re.test(p[0])) || [])[1];
     const partes = [];
-    // tipo de movimiento: el dato TIPO/MOTIVO/CONCEPTO, o el título más específico (SALIDA X TRASPASO antes que MOVIMIENTOS DE TIENDAS)
-    const tipo = g(/^(TIPO|MOTIVO|CONCEPTO)/i) || (i.t || []).find(t => /SALIDA|INGRESO|TRASPASO|TRANSFERENCIA|DEVOLUCI|REMISI/i.test(t)) || (i.t || [])[0];
+    // tipo: SALIDA X TRASPASO / INGRESO… antes que MOVIMIENTOS…; distribución del almacén; o el dato TIPO/MOTIVO
+    const t = i.t || [];
+    const tipo = t.find(x => /SALIDA|INGRESO|TRASPASO|TRANSFERENCIA|DEVOLUCI|REMISI/i.test(x))
+        || (t.some(x => /DISTRIBUCI/i.test(x)) ? 'DISTRIBUCIÓN' : '') || g(/^(TIPO|CONCEPTO)/i) || g(/^MOTIVO/i) || t[0];
     if (tipo) partes.push(tipo);
-    const o = g(/ORIGEN|PARTIDA|DESDE/i), d = g(/DESTINO|LLEGADA|HASTA/i), t = g(/^TIENDA$/i);
-    if (o || d) partes.push((o || '?') + ' → ' + (d || '?')); else if (t) partes.push('Tienda ' + t);
+    if (i.o || i.de) partes.push('De ' + (i.o || '?') + ' → ' + (i.de || '?'));
+    else { const tda = g(/^TIENDA$/i); if (tda) partes.push('Tienda ' + tda); }
     if (i.d) partes.push('Doc ' + i.d);
-    const f = g(/^FECHA/i) || g(/^DEL$/i); if (f) partes.push(f);
+    const f = i.f || g(/^FECHA/i) || g(/^DEL$/i); if (f) partes.push(f);
     return partes.join(' · ');
 }
 // Lee la guía como la carga la app: prendas convertidas + cabecera
@@ -18101,9 +18120,9 @@ pvGuiaContar = async function(ab) {
 };
 // Un conteo viejo (sin cabecera) se vuelve a leer una sola vez
 _pvGuiaCntDe = function(cid, fid, f) {
-    if (f && f.u != null && f.i !== undefined) return { u: f.u, k: f.k, i: f.i };
+    if (f && f.u != null && f.i && f.i.v === 2) return { u: f.u, k: f.k, i: f.i };
     const c = _pvGuiaCnt[_pvGuiaClave(cid, fid, f)];
-    return (c && c.i !== undefined) ? c : null;
+    return (c && c.i && c.i.v === 2) ? c : null;
 };
 _pvGuiaTexto = function(c) {
     if (!c) return '⏳ leyendo guía…';
@@ -18131,7 +18150,7 @@ pvGuiaContarPendientes = async function() {
                 const f = c.files[fid]; if (_pvGuiaCntDe(cid, fid, f)) continue;
                 const ab = await _pvGuiaBytes(cid, fid, f); if (!ab) continue;
                 let cnt = null; try { cnt = await pvGuiaContar(ab); } catch(e) {}
-                if (!cnt) cnt = { u: 0, k: 0, i: { t: [], p: [], d: '' } };
+                if (!cnt) cnt = { u: 0, k: 0, i: { v: 2, t: [], p: [], d: '' } };
                 _pvGuiaCnt[_pvGuiaClave(cid, fid, f)] = cnt;
                 try { localStorage.setItem('pieers_guia_cnt', JSON.stringify(_pvGuiaCnt)); } catch(e) {}
                 try { if (pPuede('publicar')) { f.u = cnt.u; f.k = cnt.k; f.i = cnt.i; syReq('PATCH', 'carpetas/' + cid + '/files/' + fid, { u: cnt.u, k: cnt.k, i: cnt.i }).catch(() => {}); } } catch(e) {}
@@ -18158,7 +18177,8 @@ async function pvGuiaDetalle(cid, fid) {
     const body = pvPantalla('pv-guia-det', '📄 ' + f.n, '#1565C0');
     const resumen = pvGuiaResumen(info);
     const datosCab = (info.t || []).map(t => '<div style="font:800 15px Inter,sans-serif;color:#0D47A1;margin-bottom:4px;">' + e(t) + '</div>').join('')
-        + (info.d ? '<div style="font:700 13px Inter,sans-serif;margin-bottom:6px;">📄 Documento: <b>' + e(info.d) + '</b></div>' : '')
+        + (info.o || info.de ? '<div style="font:800 14px Inter,sans-serif;margin:4px 0 6px;">🚚 De <b style="color:#C62828;">' + e(info.o || '?') + '</b> → <b style="color:#1B5E20;">' + e(info.de || '?') + '</b></div>' : '')
+        + (info.d ? '<div style="font:700 13px Inter,sans-serif;margin-bottom:6px;">📄 Documento: <b>' + e(info.d) + '</b>' + (info.f ? ' · ' + e(info.f) : '') + '</div>' : '')
         + (info.p.length ? '<table style="width:100%;border-collapse:collapse;font:13px Inter,sans-serif;box-shadow:none;background:transparent;">' + info.p.map(([l, v]) =>
             '<tr><td style="padding:5px 8px 5px 0;color:#666;font-weight:700;vertical-align:top;white-space:nowrap;text-align:left;border:0;">' + e(l) + '</td><td style="padding:5px 0;font-weight:600;text-align:left;border:0;">' + e(v) + '</td></tr>').join('') + '</table>' : '')
         || '<div style="color:#888;font-size:13px;">El documento no trae datos de cabecera.</div>';

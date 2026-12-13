@@ -512,7 +512,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         return { u: c.u, k: c.k, html, det };
     });
     ok(gd.u === 3 && gd.k === 2, 'cuenta las prendas de la guía');
-    ok(/SALIDA X TRASPASO · CAJAMARCA → TRUJILLO MALL · Doc T065-0004583 · 12\/12\/2026/.test(gd.html) && /Ver detalle/.test(gd.html), 'debajo del archivo dice qué guía es y de dónde viene ' + gd.html.trim());
+    ok(/SALIDA X TRASPASO · De CAJAMARCA → TRUJILLO MALL · Doc T065-0004583 · 12\/12\/2026/.test(gd.html) && /Ver detalle/.test(gd.html), 'debajo del archivo dice qué guía es y de dónde viene ' + gd.html.trim());
     ok(/TRUJILLO MALL/.test(gd.det) && /PPR009T30E603/.test(gd.det) && /PRENDAS/.test(gd.det), 'el detalle muestra la cabecera y las prendas con su código');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
