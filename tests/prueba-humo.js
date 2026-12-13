@@ -377,32 +377,18 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(son.reproducido, 'la alarma reproduce el sonido grabado');
     ok(son.duracion === 1.7, 'el sonido de alarma es un audio válido de 1,7 s (' + son.duracion + ')');
 
-    console.log('19. Avisos de asistencia para el administrador');
+    console.log('19. Avisos de asistencia: solo por Telegram (la app no notifica)');
     const av = await pag.evaluate(async () => {
-        const r = { avisos: [] }, oEsc = syEscuchar, oNot = pvAvNotificar, oCfg = syCfg, oSes = sySes;
-        let cb = null;
-        syEscuchar = (nombre, path, f) => { if (nombre === 'pv-asis') { cb = f; r.ruta = path; syStreams[nombre] = { es: { close() {}, readyState: 1 }, path, onCambio: f }; } };
-        pvAvNotificar = async (t, c) => { r.avisos.push(t + ' | ' + c); return true; };
-        localStorage.removeItem('pieers_asis_vistos'); _pvAvDia = '';
+        const r = {}, oEsc = syEscuchar, oCfg = syCfg, oSes = sySes; let escucha = false;
+        syEscuchar = (nombre) => { if (nombre === 'pv-asis') escucha = true; };
         syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
-        // Vendedor: no recibe avisos
-        sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; pvAvIniciar(); r.vendedorEscucha = !!cb;
-        // Administrador
-        sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; pvAvIniciar();
-        const hoy = _afiF(Date.now());
-        cb({ as1: { id: 'as1', u: 'u1', n: 'Nilson', tipo: 'ENTRADA', hora: '08:40', ts: 1 }, as2: { id: 'as2', u: 'u2', n: 'Maria', tipo: 'ENTRADA', hora: '08:55', ts: 2 } });
-        r.trasResumen = r.avisos.length;
-        cb({ as1: { id: 'as1', u: 'u1', n: 'Nilson', tipo: 'ENTRADA', hora: '08:40', ts: 1 }, as2: { id: 'as2', u: 'u2', n: 'Maria', tipo: 'ENTRADA', hora: '08:55', ts: 2 },
-             as3: { id: 'as3', u: 'u1', n: 'Nilson', tipo: 'SALIDA', hora: '18:05', ts: 3 } });
-        r.hoyOk = r.ruta === 'asistencia/' + hoy;
-        try { syCerrar('pv-asis'); } catch(e) {}
-        syEscuchar = oEsc; pvAvNotificar = oNot; syCfg = oCfg; sySes = oSes; _pvAvDia = '';
+        sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; pvAvIniciar(); pvAvBoton(); pvInicioAdmin();
+        r.escucha = escucha; r.boton = !!document.getElementById('pv-av-btn') || !!document.getElementById('pv-op-avisos');
+        syEscuchar = oEsc; syCfg = oCfg; sySes = oSes;
         return r;
     });
-    ok(!av.vendedorEscucha, 'un vendedor no recibe avisos de asistencia');
-    ok(av.hoyOk, 'el administrador escucha las asistencias de hoy en tiempo real');
-    ok(av.trasResumen === 1 && /2 marcaciones/.test(av.avisos[0]) && /NILSON · ENTRADA 08:40/.test(av.avisos[0]), 'al abrir: un resumen con las marcaciones que llegaron mientras no estaba');
-    ok(av.avisos.length === 2 && /NILSON · SALIDA 18:05/.test(av.avisos[1]), 'cada marcación nueva llega como aviso propio (🔴 NILSON · SALIDA 18:05)');
+    ok(!av.escucha, 'el administrador ya no recibe avisos dentro de la app');
+    ok(!av.boton, 'ya no está el botón "Avisos de asistencia"');
 
     console.log('20. Aviso por Telegram cuando llega una asistencia');
     const tg = [];
@@ -424,7 +410,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     console.log('21. Opciones del administrador en el inicio');
     const ini = await pag.evaluate(() => {
         const oCfg = syCfg, oSes = sySes, r = {};
-        const ver = () => ['pv-op-avisos', 'pv-op-drive'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
+        const ver = () => ['pv-op-drive'].map(id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; });
         syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
         sySes = { id: 'a1', n: 'Jorge', r: 'admin' }; syAplicarRol(); pvInicioAdmin(); r.admin = ver();
         sySes = { id: 'v1', n: 'Ventas', r: 'vendedor' }; syAplicarRol(); pvInicioAdmin(); r.vendedor = ver(); r.prueba = ['pv-op-tg', 'pv-op-resumen', 'pv-op-fbt', 'pv-tg-btn'].filter(id => document.getElementById(id)).length;

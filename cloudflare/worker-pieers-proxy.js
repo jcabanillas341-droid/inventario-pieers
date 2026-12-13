@@ -1,6 +1,8 @@
-// Copia de referencia del Worker "pieers-proxy" de Cloudflare (v28.10). Sin claves. En Cloudflare → pieers-proxy → Configuración:
+// Copia de referencia del Worker "pieers-proxy" de Cloudflare (v28.16). Sin claves. En Cloudflare → pieers-proxy → Configuración:
 //   Variables y secretos: TG_TOKEN (secreto), TG_CHAT, FB_TIENDA (secreto: dirección de la tienda, ver la app).
-//   Desencadenadores → Cron: la hora del resumen diario de asistencia (en UTC; Lima = UTC-5).
+//   Desencadenadores → Cron (en UTC; Lima = UTC-5):
+//     • la hora del resumen diario de asistencia (ej. 15 2 * * * = 9:15 p. m. de Perú)
+//     • */5 * * * *  → cada 5 minutos avisa quién ya pasó su hora de entrada y aún no marca
 // ── RESUMEN DIARIO DE ASISTENCIA ──
 // Lee de la nube: usuarios, meta/asisCfg (quién marca), asisHor/<fecha> (turno o DESCANSO/FERIADO)
 // y asistencia/<fecha>. Avisa SOLO a quien le tocaba trabajar y le falta la ENTRADA o la SALIDA.
@@ -46,9 +48,50 @@ async function resumenAsistencia(env, fecha) {
   return { ok: enviado, fecha: dia, sinEntrada: sinEntrada.length, sinSalida: sinSalida.length, descanso: descanso.length };
 }
 
+// ── AVISO CADA 5 MINUTOS: quién ya pasó su hora de entrada y aún no marca ENTRADA ──
+// Se repite en cada vuelta (cada 5 min) hasta que la persona marque. Se deja de avisar a su hora de
+// salida (o a las 10 p. m. si no tiene) para no avisar toda la noche de alguien que faltó.
+const aMin = h => { const m = String(h || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+async function avisoTardanzas(env, ahora) {
+  if (!env.FB_TIENDA || !env.TG_TOKEN || !env.TG_CHAT) return { ok: false, error: 'Falta configurar FB_TIENDA o Telegram' };
+  const base = String(env.FB_TIENDA).replace(/\/+$/, '');
+  const lima = new Date((ahora || new Date()).getTime() - 5 * 3600 * 1000);
+  const dia = lima.toISOString().slice(0, 10), min = lima.getUTCHours() * 60 + lima.getUTCMinutes();
+  const leer = async p => { const r = await fetch(base + '/' + p + '.json'); if (!r.ok) throw new Error('Nube ' + r.status); return (await r.json()) || {}; };
+  const [usuarios, cfg, hor, marcas] = await Promise.all([leer('usuarios'), leer('meta/asisCfg'), leer('asisHor/' + dia), leer('asistencia/' + dia)]);
+  const recs = Object.values(marcas).filter(r => r && r.u);
+  const limpio = t => String(t || '').replace(/[<>&]/g, '').slice(0, 40);
+  const tarde = [];
+  Object.entries(usuarios).forEach(([id, u]) => {
+    const c = cfg[id] || {};
+    if (!(c.on !== undefined ? !!c.on : (u.r !== 'admin'))) return;           // no marca asistencia
+    const h = hor[id] || null;
+    if (h && h.d) return;                                                       // descanso / feriado
+    const hE = (h && h.e) || c.h || '09:00', e = aMin(hE), sal = aMin(h && h.s) || 22 * 60;
+    if (e == null || min <= e || min >= sal) return;                           // aún no es su hora, o ya terminó su turno
+    if (recs.some(r => r.u === id && r.tipo === 'ENTRADA')) return;            // ya marcó
+    tarde.push('• <b>' + limpio(u.n) + '</b> — entra ' + limpio(hE) + ' (lleva ' + (min - e) + ' min)');
+  });
+  if (!tarde.length) return { ok: true, tarde: 0 };
+  const hh = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  const texto = '⏰ <b>AÚN NO MARCAN ENTRADA</b> · ' + hh + '\n' + tarde.join('\n') + '\n\n<i>Te aviso cada 5 minutos hasta que marquen.</i>';
+  let enviado = false;
+  for (const chat of String(env.TG_CHAT).split(',').map(x => x.trim()).filter(Boolean)) {
+    const r = await fetch('https://api.telegram.org/bot' + env.TG_TOKEN + '/sendMessage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text: texto, parse_mode: 'HTML' })
+    });
+    if (r.ok) enviado = true;
+  }
+  return { ok: enviado, tarde: tarde.length };
+}
+
 export default {
-  // Tarea programada de Cloudflare (Cron): manda el resumen del día
-  async scheduled(event, env, ctx) { ctx.waitUntil(resumenAsistencia(env)); },
+  // Tareas programadas de Cloudflare (Cron): cada 5 min → tardanzas; la otra hora → resumen del día
+  async scheduled(event, env, ctx) {
+    const cada5 = /^\*\/5 /.test(String(event && event.cron || ''));
+    ctx.waitUntil(cada5 ? avisoTardanzas(env, event && event.scheduledTime ? new Date(event.scheduledTime) : new Date()) : resumenAsistencia(env));
+  },
 
   async fetch(request, env) {
     const CORS = {
