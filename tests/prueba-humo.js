@@ -501,6 +501,14 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(/SALIDA X TRASPASO · De CAJAMARCA → TRUJILLO MALL · Doc T065-0004583 · 12\/12\/2026/.test(gd.html) && /Ver detalle/.test(gd.html), 'debajo del archivo dice qué guía es y de dónde viene ' + gd.html.trim());
     ok(/TRUJILLO MALL/.test(gd.det) && /PPR009T30E603/.test(gd.det) && /PRENDAS/.test(gd.det), 'el detalle muestra la cabecera y las prendas con su código');
 
+    console.log('25. Cargar maestro abre directo los archivos del equipo');
+    const cm = await pag.evaluate(() => {
+        const o = pCargarLocal; let t = null; pCargarLocal = x => { t = x; };
+        abrirSubCarga('comp'); pCargarLocal = o;
+        return { t, vis: document.getElementById('modal-subcarga').style.display };
+    });
+    ok(cm.t === 'guia-comp' && cm.vis !== 'flex', 'no pregunta Drive o equipo: abre el selector de archivos del celular/computadora');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
