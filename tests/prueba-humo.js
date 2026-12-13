@@ -349,7 +349,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Guia');
         const ab = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
         const c = await pvGuiaContar(ab);
-        const html = pvGuiaCntHtml('dG', 'f1', { n: 'g.xlsx', u: c && c.u, k: c && c.k });
+        const html = pvGuiaCntHtml('dG', 'f1', { n: 'g.xlsx', u: c && c.u, k: c && c.k, i: c && c.i });
         return { c, html };
     });
     if (guia.sinXlsx) console.log('  ⚠️ sin librería de Excel en esta máquina: se omite');
@@ -493,6 +493,27 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(JSON.stringify(txt.despues) === JSON.stringify(['PPR009T30E604:1', 'PPR009T30E605:2', 'PPR009T3BGN04:3', 'ZPR0DYJ0SU104:4']) && txt.pend === 0, 'después de ver el TXT, el Excel solo ya sale con los códigos correctos (P y Z) ' + JSON.stringify(txt.despues));
     ok(JSON.stringify(txt.cuenta) === JSON.stringify(['PSX0BCZ0NE103:2', 'PSX0BCZ0NE104:1']), 'un código por línea también vale (se suman)');
     ok(txt.noEs === 0, 'un texto que no es guía no se carga');
+
+    console.log('24. Qué guía es, de dónde viene y su detalle');
+    const gd = await pag.evaluate(async () => {
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+            ['MOVIMIENTOS DE TIENDAS'], ['TIPO MOVIMIENTO:', 'SALIDA X TRASPASO', '', 'FECHA:', '12/12/2026'],
+            ['TIENDA ORIGEN:', 'CAJAMARCA', '', 'TIENDA DESTINO:', 'TRUJILLO MALL'], ['NRO. GUIA:', 'T065-0004583'], [],
+            ['PR009T3', 'PIEERS PANT ELISA DAM', '28', '30', '32'], ['', '0E6', 'CHARCOAL', 1, 2, 0]]), 'S');
+        const ab = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const oC = syCarpetas, oT = _syOffTiene, oG = _syOffGet;
+        syCarpetas = { c1: { n: 'GUIAS', files: { f1: { n: '004583.xlsx', s: 1, ts: 1 } } } };
+        _syOffTiene = () => true; _syOffGet = async () => ab;
+        const c = await pvGuiaContar(ab.slice(0));
+        const html = pvGuiaCntHtml('c1', 'f1', Object.assign({}, syCarpetas.c1.files.f1, c)).replace(/<[^>]+>/g, ' ');
+        await pvGuiaDetalle('c1', 'f1');
+        const det = document.getElementById('pv-guia-det').innerText;
+        pvCerrar('pv-guia-det'); syCarpetas = oC; _syOffTiene = oT; _syOffGet = oG;
+        return { u: c.u, k: c.k, html, det };
+    });
+    ok(gd.u === 3 && gd.k === 2, 'cuenta las prendas de la guía');
+    ok(/SALIDA X TRASPASO · CAJAMARCA → TRUJILLO MALL · Doc T065-0004583 · 12\/12\/2026/.test(gd.html) && /Ver detalle/.test(gd.html), 'debajo del archivo dice qué guía es y de dónde viene ' + gd.html.trim());
+    ok(/TRUJILLO MALL/.test(gd.det) && /PPR009T30E603/.test(gd.det) && /PRENDAS/.test(gd.det), 'el detalle muestra la cabecera y las prendas con su código');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
