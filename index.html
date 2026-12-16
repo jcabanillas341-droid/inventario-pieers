@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.23 — 16/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.24 — 16/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2098,7 +2098,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.23 — 16/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.24 — 16/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -18320,6 +18320,122 @@ function pvMenuGrupo(g) {
             <span style="display:block;font-size:11px;color:#333;margin-top:3px;line-height:1.4;">${desc}</span></span><span style="font-size:20px;color:#999;">›</span></button>`).join('');
     document.getElementById('modal-subcarga').style.display = 'flex';
 }
+
+// ════════════════ 29. MEMORÁNDUMS: PRECIOS SIEMPRE RECALCULADOS (v28.24) ════════════════
+// Antes, cada memorándum se "sumaba" encima de lo anterior y al borrar uno sus precios quedaban en 0
+// (no se volvían a buscar en los demás) y su nombre seguía apareciendo. Ahora:
+//   · cada memorándum se lee SOLO y se guarda su foto completa (precios + promos) en el celular;
+//   · los precios que ves se arman de nuevo con los memorándums que tienes cargados ahora mismo
+//     (gana el más económico, igual que siempre); al borrar uno, desaparece y se recalcula todo.
+let csSnaps = {};
+function _csSnapIdb(op, libro, v) {
+    return pIdb().then(db => new Promise(res => {
+        try { const tx = db.transaction('files', 'readwrite'), st = tx.objectStore('files');
+            if (op === 'put') st.put(v, 'cssnap::' + libro); else st.delete('cssnap::' + libro);
+            tx.oncomplete = () => res(true); tx.onerror = () => res(false); } catch(e) { res(false); }
+    })).catch(() => false);
+}
+function _csSnapCargarTodos() {
+    return pIdb().then(db => new Promise(res => {
+        try { const q = db.transaction('files', 'readonly').objectStore('files').openCursor();
+            q.onsuccess = () => { const c = q.result; if (!c) return res(true); const k = String(c.key); if (k.indexOf('cssnap::') === 0 && !csSnaps[k.slice(8)]) csSnaps[k.slice(8)] = c.value; c.continue(); };
+            q.onerror = () => res(false); } catch(e) { res(false); }
+    })).catch(() => false);
+}
+function _csSnapDe(db) {
+    const o = {};
+    Object.entries(db || {}).forEach(([c, e]) => { if (!e) return;
+        o[c] = { e: e.etiqueta || 0, me: e.menor || 0, ma: e.mayor || 0, of: e.oferta || 0, mt: !!e.menorEsTienda, at: !!e.mayorEsTienda, ot: !!e.ofertaEsTienda, eo: !!e.esOferta,
+                 p: (e.promos || []).map(x => [x.nombre, +x.precio || 0, x.tipo || '']) }; });
+    return o;
+}
+// Para memorándums cargados antes de esta versión (sin foto): sus precios propios (csLibrosRaw)
+// + las promos que ya tenía; si tampoco hay eso, lo que ese memorándum aportaba al total.
+function _csSnapLegado(libro, db) {
+    const raw = csLibrosRaw && csLibrosRaw[libro], o = {};
+    Object.entries(db || {}).forEach(([c, e]) => {
+        if (!e || !(e.libros || []).includes(libro)) return;
+        const p = (e.promos || []).filter(x => x.libro === libro).map(x => [x.nombre, +x.precio || 0, x.tipo || '']);
+        if (raw && raw[c]) { const r = raw[c]; o[c] = { e: r.etiqueta || 0, me: r.menor || 0, ma: r.mayor || 0, of: r.oferta || 0, eo: !!(e.esOferta && e.ofertaLibro === libro), p: p.length ? p : (r.cn ? [[r.cn, r.mayor || 0, 'combo']] : []) }; }
+        else o[c] = { e: e.etiqueta || 0, me: e.menorLibro === libro ? e.menor : 0, ma: e.mayorLibro === libro ? e.mayor : 0, of: e.ofertaLibro === libro ? e.oferta : 0, mt: !!e.menorEsTienda, at: !!e.mayorEsTienda, ot: !!e.ofertaEsTienda, eo: !!(e.esOferta && e.ofertaLibro === libro), p };
+    });
+    if (raw) Object.entries(raw).forEach(([c, r]) => { if (!o[c]) o[c] = { e: r.etiqueta || 0, me: r.menor || 0, ma: r.mayor || 0, of: r.oferta || 0, p: r.cn ? [[r.cn, r.mayor || 0, 'combo']] : [] }; });
+    return o;
+}
+function csReconstruirPrecios() {
+    const viejo = csPreciosDB || {}, db = {};
+    const libros = (csLibrosCargados || []).map(l => l.nombre);
+    libros.forEach(n => {
+        const snap = csSnaps[n] || _csSnapLegado(n, viejo);
+        Object.entries(snap).forEach(([c, s]) => {
+            const e = db[c] || (db[c] = { etiqueta:0, menor:0, mayor:0, oferta:0, promos:[], cambio:false, menorEsTienda:false, mayorEsTienda:false, ofertaEsTienda:false,
+                                          menorLibro:null, mayorLibro:null, ofertaLibro:null, libros:[], cambioInfo:null, esOferta:false });
+            const a = e._ult;
+            if (a && ['e', 'me', 'ma', 'of'].some(k => (a[k] || 0) > 0 && (s[k] || 0) > 0 && Math.abs(a[k] - s[k]) > 0.01)) {
+                e.cambio = true; e.cambioInfo = { libro: n, antes: { menor: a.me || 0, mayor: a.ma || 0, oferta: a.of || 0, etiqueta: a.e || 0 } };
+            }
+            e._ult = s;
+            if (!e.libros.includes(n)) e.libros.push(n);
+            if ((s.e || 0) > e.etiqueta) e.etiqueta = s.e;
+            const put = (k, lk, tk, v, t) => { if (v > 0 && (!e[k] || v < e[k] - 0.0001)) { e[k] = v; e[lk] = n; e[tk] = !!t; } };
+            put('menor', 'menorLibro', 'menorEsTienda', s.me, s.mt);
+            put('mayor', 'mayorLibro', 'mayorEsTienda', s.ma, s.at);
+            put('oferta', 'ofertaLibro', 'ofertaEsTienda', s.of, s.ot);
+            e.esOferta = !!s.eo;   // manda el memorándum más reciente que trae el código
+            (s.p || []).forEach(([nom, pr, t]) => { const k = nom + '|' + (+pr).toFixed(2);
+                if (!e.promos.some(x => x.nombre + '|' + (+x.precio).toFixed(2) === k)) e.promos.push({ nombre: nom, precio: +pr, tipo: t, libro: n }); });
+        });
+    });
+    Object.values(db).forEach(e => { delete e._ult; if (e.esOferta) { e.menor = 0; e.mayor = 0; e.menorLibro = null; e.mayorLibro = null; } });
+    csPreciosDB = db;
+    return Object.keys(db).length;
+}
+{
+    const _parseOrig = csParsePreciosXLSX;
+    csParsePreciosXLSX = function(wb, nombreLibro) {
+        const libroId = nombreLibro || 'Memorandum';
+        const dbAntes = csPreciosDB, listaAntes = csLibrosCargados;
+        csPreciosDB = {}; csLibrosCargados = listaAntes.filter(l => l.nombre !== libroId);   // se lee SOLO este memorándum
+        let r;
+        try { r = _parseOrig.call(this, wb, nombreLibro); }
+        catch(e) { csPreciosDB = dbAntes; csLibrosCargados = listaAntes; throw e; }
+        const solo = csPreciosDB, info = csLibrosCargados.find(l => l.nombre === libroId);
+        csSnaps[libroId] = _csSnapDe(solo); _csSnapIdb('put', libroId, csSnaps[libroId]);
+        const i = listaAntes.findIndex(l => l.nombre === libroId);
+        if (i >= 0) listaAntes[i] = info; else listaAntes.push(info);
+        csLibrosCargados = listaAntes; csPreciosDB = dbAntes;
+        const antes = {}; Object.entries(dbAntes).forEach(([c, e]) => { antes[c] = (e.oferta || e.menor || e.mayor || 0); });
+        const total = csReconstruirPrecios();
+        let actualizados = 0;
+        Object.keys(solo).forEach(c => { const e = csPreciosDB[c], v = e ? (e.oferta || e.menor || e.mayor || 0) : 0; if (antes[c] > 0 && v > 0 && Math.abs(antes[c] - v) > 0.01) actualizados++; });
+        if (info) { info.articulos = total; info.actualizados = actualizados; info.nuevos = Object.keys(solo).filter(c => !(c in antes)).length; }
+        return { total, nuevos: info ? info.nuevos : r.nuevos, actualizados };
+    };
+}
+csEjecutarEliminarLibro = function(nombre) {
+    csLibrosCargados = csLibrosCargados.filter(l => l.nombre !== nombre);
+    delete csLibrosRaw[nombre]; csRawGuardar(); try { _csTdaPodar(); } catch(e) {}
+    delete csSnaps[nombre]; _csSnapIdb('del', nombre);
+    const n = csReconstruirPrecios();
+    csSavePreciosLocal();
+    showToast('🗑️ "' + nombre + '" eliminado · precios recalculados con ' + csLibrosCargados.length + ' memorándum(s) (' + n + ' artículos)', '#555', 3500);
+    csActualizarBadgeLibros();
+    csVerLibros();
+};
+{
+    const _limp = csLimpiarPrecios;
+    csLimpiarPrecios = function() { Object.keys(csSnaps).forEach(n => _csSnapIdb('del', n)); csSnaps = {}; return _limp.apply(this, arguments); };
+}
+// Al abrir la app: se ordena lo que ya estaba guardado (quita memorándums borrados y repone precios en 0)
+_csSnapCargarTodos().then(() => {
+    let intentos = 0;
+    const t = setInterval(() => {
+        if (++intentos > 20) return clearInterval(t);
+        if (!csLibrosCargados || !csLibrosCargados.length || !Object.keys(csPreciosDB || {}).length) return;
+        clearInterval(t);
+        try { csReconstruirPrecios(); csSavePreciosLocal(); csActualizarBadgeLibros(); } catch(e) {}
+    }, 1500);
+});
 
 // ════════════════ 26. TABLA DE TALLAS MÁS COMPACTA (v28.20) ════════════════
 // El nombre del color ocupaba media pantalla y había que deslizar para ver las tallas.
