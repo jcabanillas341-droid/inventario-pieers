@@ -585,6 +585,20 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         ok(me.sinSep === '79.9 59.95 Memorandum Diciembre' && me.otro === '—', 'al borrar Septiembre, los precios se recalculan con Diciembre y Septiembre ya no aparece ' + JSON.stringify(me));
     }
 
+    console.log('29. Artículo en oferta: la oferta más barata es su precio unitario');
+    const of = await pag.evaluate(() => {
+        const oP = csPreciosDB, oM = csPreciosMayorDB;
+        csPreciosDB = { PR0AU20: { etiqueta: 179.9, menor: 0, mayor: 0, oferta: 39.9, esOferta: true, ofertaLibro: 'Memorandum Diciembre', libros: ['Memorandum Diciembre'], promos: [{ nombre: 'BAJAR OFERTA', precio: 39.9, tipo: 'oferta', libro: 'Memorandum Diciembre' }] } };
+        csPreciosMayorDB = { PR0AU20: { etiqueta: 179.9, mayor: 85, oferta: 44.9, tipo: 'OF' } };
+        try { csRenderPrecios('PR0AU20'); } catch(e) {}
+        const el = document.getElementById('cs-ref-precios'), r = {};
+        if (el) el.querySelectorAll('.rp-grid > div').forEach(d => { r[d.querySelector('.rp-lbl').textContent] = d.querySelector('.rp-box').textContent; });
+        r.primera = el ? ((el.querySelectorAll('.rp-tab tr')[1] || {}).textContent || '') : '';
+        csPreciosDB = oP; csPreciosMayorDB = oM;
+        return r;
+    });
+    ok(of['Precio Unitario'] === '39.90' && of['Precio x Oferta'] === '39.90' && of['Precio x Mayor'] === '39.90' && /39\.90/.test(of.primera), 'Unitario, Oferta y Mayor muestran 39.90 (el más barato), no 0.00 ni 85.00 ' + JSON.stringify(of));
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
