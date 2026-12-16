@@ -542,6 +542,21 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     });
     ok(mm.n === 6 && mm.ops === 6, 'con 6 memorándums cargados, la lista Antes/Ahora muestra los 6 (antes solo 3) ' + JSON.stringify(mm));
 
+    console.log('27. Menú ordenado');
+    const mo = await pag.evaluate(() => {
+        const ids = [...document.querySelectorAll('#menuContent > *')].map(e => e.id).filter(Boolean);
+        const pos = id => ids.indexOf(id);
+        const r = { orden: pos('btn-stock-buscar') < pos('btn-carga-cs') && pos('btn-carga-cs') < pos('btn-modos-cs') && pos('btn-cs-cambios') < pos('btn-stock-export') && pos('btn-stock-export') < pos('btn-stock-borrar') };
+        r.nombres = ['btn-carga-comp', 'btn-carga-alm', 'btn-carga-cs'].every(id => /CARGAR ARCHIVO/.test(document.getElementById(id).textContent));
+        const app = [...document.querySelectorAll('#menuContent button')].filter(b => !b.id || /^pv-m-/.test(b.id)).map(b => b.textContent.trim());
+        r.app = app.length;
+        pvMenuGrupo('respaldos'); r.resp = document.querySelectorAll('#subcarga-opciones .pv-grupo-op').length;
+        pvMenuGrupo('seguridad'); r.seg = document.querySelectorAll('#subcarga-opciones .pv-grupo-op').length; cerrarSubCarga();
+        return r;
+    });
+    ok(mo.orden && mo.nombres, 'Consultar: Buscar y Cargar arriba, Exportar y Borrar al final; los 3 módulos dicen "📂 CARGAR ARCHIVO"');
+    ok(mo.resp === 3 && mo.seg === 2 && mo.app <= 4, 'App: "💾 Respaldos" (3 opciones) y "🔐 Seguridad" (2 opciones) en vez de 5 botones ' + JSON.stringify(mo));
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
