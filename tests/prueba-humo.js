@@ -597,7 +597,24 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         csPreciosDB = oP; csPreciosMayorDB = oM;
         return r;
     });
-    ok(of['Precio Unitario'] === '39.90' && of['Precio x Oferta'] === '39.90' && of['Precio x Mayor'] === '39.90' && /39\.90/.test(of.primera), 'Unitario, Oferta y Mayor muestran 39.90 (el más barato), no 0.00 ni 85.00 ' + JSON.stringify(of));
+    ok(of['Precio Unitario'] === '39.90' && of['Precio x Oferta'] === '39.90' && of['Precio x Mayor'] === '85.00' && /39\.90/.test(of.primera), 'Unitario y Oferta = 39.90 (la oferta más barata); Precio x Mayor queda igual (85.00) ' + JSON.stringify(of));
+    const c3 = await pag.evaluate(async () => {
+        for (let i = 0; i < 60 && !window.XLSX; i++) await new Promise(r => setTimeout(r, 250));
+        if (!window.XLSX) return { sinXlsx: true };
+        const oDB = csPreciosDB, oL = csLibrosCargados, oR = csLibrosRaw, oS = csSnaps, oM = csPreciosMayorDB, oSave = csSavePreciosLocal, oRG = csRawGuardar;
+        csSavePreciosLocal = () => {}; csRawGuardar = () => {}; csPreciosDB = {}; csLibrosCargados = []; csLibrosRaw = {}; csSnaps = {}; csPreciosMayorDB = {};
+        const H = ['Zona', 'Local', 'DESCRIPCION PROMO', 'Linea', 'Genero', 'Marca', 'articidold]', '[articname]', '[prec_etiq]', '[estadoid]', 'DESC PRP', 'PRECIO PROP', 'Precio. Combo', 'Precio Combo 2', 'Stock'];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ['PROVINCIA', 'CAJAMARCA', 'PROMO COMBO 10% ADIC SI LLEVAS 2, SI LLEVAS 3 15% ADIC', 'CAMISA', 'CABALLERO', 'PIEERS', 'PR0CVP0', 'PIEERS CAMISA JOPP SLIM M/L CAB', 149.9, 'LI', 0.3, 104.93, 94.437, 89.1905, 3]]), 'Combotda');
+        csParsePreciosXLSX(wb, 'Memorandum Diciembre');
+        try { csRenderPrecios('PR0CVP0'); } catch(e) {}
+        const el = document.getElementById('cs-ref-precios'), r = {};
+        if (el) el.querySelectorAll('.rp-grid > div').forEach(d => { r[d.querySelector('.rp-lbl').textContent] = d.querySelector('.rp-box').textContent; });
+        r.tabla = el ? el.querySelector('.rp-tab').innerText : '';
+        csSavePreciosLocal = oSave; csRawGuardar = oRG; csPreciosDB = oDB; csLibrosCargados = oL; csLibrosRaw = oR; csSnaps = oS; csPreciosMayorDB = oM;
+        return r;
+    });
+    if (!c3.sinXlsx) ok(c3['Precio Unitario'] === '104.93' && c3['Combo lleva 2 (c/u)'] === '94.44' && c3['Combo lleva 3 (c/u)'] === '89.19' && /LLEVA 3/.test(c3.tabla), 'combo: lleva 1 = 104.93, lleva 2 = 94.44 c/u, lleva 3 = 89.19 c/u ' + JSON.stringify(c3));
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
