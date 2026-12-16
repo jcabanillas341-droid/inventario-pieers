@@ -516,6 +516,19 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     });
     ok(cm.t === 'guia-comp' && cm.vis !== 'flex', 'no pregunta Drive o equipo: abre el selector de archivos del celular/computadora');
 
+    console.log('26. Cambios de precio: se ven todos los memorándums');
+    const mm = await pag.evaluate(() => {
+        const oR = csLibrosRaw, oL = csLibrosCargados;
+        csLibrosRaw = {}; csLibrosCargados = [];
+        for (let i = 1; i <= 6; i++) { const n = 'Memorandum ' + i; csLibrosRaw[n] = { PAB1234567890: { etiqueta: 100 + i, menor: 90, mayor: 0, oferta: 0 } }; csLibrosCargados.push({ nombre: n }); }
+        csRawGuardar(); const n = Object.keys(csLibrosRaw).length;
+        csVerCambiosPrecio(); const ops = document.getElementById('cs-cmb-antes').options.length;
+        document.getElementById('modal-cs-cambios').style.display = 'none';
+        csLibrosRaw = oR; csLibrosCargados = oL; csRawGuardar();
+        return { n, ops };
+    });
+    ok(mm.n === 6 && mm.ops === 6, 'con 6 memorándums cargados, la lista Antes/Ahora muestra los 6 (antes solo 3) ' + JSON.stringify(mm));
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
