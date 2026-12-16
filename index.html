@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.19 — 13/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.20 — 16/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.19 — 13/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.20 — 16/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -18215,4 +18215,30 @@ pvAvNotificar = async function() { return false; };
 pvAvTimbre = function() {};
 pvAvBoton = function() { ['pv-av-btn', 'pv-op-avisos'].forEach(id => { const b = document.getElementById(id); if (b) b.remove(); }); };
 setTimeout(pvAvIniciar, 0);
+
+// ════════════════ 26. TABLA DE TALLAS MÁS COMPACTA (v28.20) ════════════════
+// El nombre del color ocupaba media pantalla y había que deslizar para ver las tallas.
+// Ahora el nombre es más chico, se parte en 2 líneas si es largo, y las tallas entran sin deslizar.
+(function() {
+    const st = document.createElement('style'); st.id = 'v2820-tallas';
+    st.textContent = `
+    #cs-table-outer table td.cs-td-color, #cr-table-outer table td.cs-td-color,
+    #cs-table-outer table th.cs-th-color, #cs-table-outer table th.cs-th-tp-label,
+    #cr-table-outer table th.cs-th-color, #cr-table-outer table th.cs-th-tp-label {
+        white-space: normal !important; word-break: break-word !important;
+        min-width: 74px !important; max-width: 30vw !important; width: 30vw !important;
+        font-size: 11.5px !important; line-height: 1.15 !important; padding: 4px 5px !important; }
+    #cs-table-outer table th.cs-th-tp-label, #cr-table-outer table th.cs-th-tp-label { font-size: 9.5px !important; }
+    #cs-table-outer tr.cs-tr-grand td.cs-td-color, #cr-table-outer tr.cs-tr-grand td.cs-td-color { background: #111 !important; color: #fff !important; text-align: right !important; }
+    #cs-table-outer table th.cs-th-size, #cs-table-outer table td.cs-td-pos, #cs-table-outer table td.cs-td-zero,
+    #cs-table-outer table td.cs-td-sum, #cs-table-outer table th.cs-th-tp,
+    #cr-table-outer table th.cs-th-size, #cr-table-outer table td.cs-td-pos, #cr-table-outer table td.cs-td-zero,
+    #cr-table-outer table td.cs-td-sum, #cr-table-outer table th.cs-th-tp {
+        min-width: 27px !important; padding: 5px 2px !important; font-size: 14px !important; }
+    #cs-table-outer table th.cs-th-tp, #cr-table-outer table th.cs-th-tp { font-size: 9.5px !important; padding: 2px 1px !important; }
+    #cs-table-outer table td.cs-td-total, #cs-table-outer table th.cs-th-total,
+    #cr-table-outer table td.cs-td-total, #cr-table-outer table th.cs-th-total { padding: 5px 3px !important; font-size: 14px !important; }
+    `;
+    document.head.appendChild(st);
+})();
 </script>
