@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.25 — 16/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.26 — 16/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2098,7 +2098,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.25 — 16/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.26 — 16/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -5664,7 +5664,8 @@ function _pHdrMap(rows) {
             pact:   f('promo act', /^promo act/),
             dprp:   f('desc prp', /^desc\.? ?prp/),
             pprop:  f('precio prop', /^precio\.? ?prop/),
-            pcombo: f(/^precio\.? ?combo$/, /^prec\.? ?combo/)
+            pcombo: f(/^precio\.? ?combo$/, /^prec\.? ?combo$/),
+            pcombo2: f(/^precio\.? ?combo ?2$/, /^prec\.? ?combo ?2$/)   // v28.26: precio c/u si lleva 3
         };
         if (H.etiq < 0 && H.pprop < 0) return null;   // no parece hoja de precios
         return H;
@@ -6025,6 +6026,11 @@ function csParsePreciosXLSX(wb, nombreLibro) {
             if (_H && _H.promo >= 0) { const _nm = String(r[_H.promo] == null ? '' : r[_H.promo]).trim(); if (_nm && !/^\d+(\.\d+)?$/.test(_nm)) nombre = _nm; }
             const _hp = _H ? _pPreciosFila(r, _H, tipo, nombre) : null;   // v27.09
             if (_H && !_hp) return;
+            // v28.26: "Precio Combo 2" = precio c/u si lleva 3 (se guarda aparte, gana Cajamarca y luego el más barato)
+            if (_hp && tipo === 'combo' && !esEstadoOF && _H.pcombo2 >= 0 && window._csC3Actual) {
+                const v3 = _pNum(r[_H.pcombo2]), t3 = !!(esTienda && !esRespaldoNacional), a3 = window._csC3Actual[cod];
+                if (v3 > 0 && (!_hp.ma || v3 < _hp.ma) && (!a3 || (t3 && !a3.t) || (t3 === a3.t && v3 < a3.v))) window._csC3Actual[cod] = { v: v3, t: t3, n: nombre };
+            }
 
             // ── Recoger precios ──────────────────────────────────────────
             // 1. Tomar todos los números DESPUÉS del código (desde codIdx+2)
@@ -12133,11 +12139,13 @@ function pModulosRol() {
         // está en oferta ese es su Precio Unitario (lleva 1). El Precio x Mayor nunca queda más caro que el unitario.
         const ofMin = [(p && p.oferta) || 0, ofMay].filter(v => v > 0).reduce((a, b) => a ? Math.min(a, b) : b, 0);
         const unit = (p && p.esOferta) ? ofMin : (((p && p.menor) || 0) || ofMin);
-        const mayVis = xMay > 0 ? (unit > 0 ? Math.min(xMay, unit) : xMay) : 0;
+        // v28.26: el Precio x Mayor sale TAL CUAL del archivo de precios por mayor (no se mezcla con ofertas)
+        const c3 = (p && !p.esOferta && p.combo3 > 0) ? p.combo3 : 0;
         const cajas = [['Precio x Etiqueta', '#FFFF99', etq]];
         cajas.push(['Precio Unitario', '#FF8000', unit]);
-        if (p && p.mayor > 0 && !p.esOferta) cajas.push(['Precio x Combo', '#99CCFF', p.mayor]);
-        cajas.push(['Precio x Mayor', '#00FFFF', mayVis]);
+        if (p && p.mayor > 0 && !p.esOferta) cajas.push([c3 ? 'Combo lleva 2 (c/u)' : 'Precio x Combo', '#99CCFF', p.mayor]);
+        if (c3) cajas.push(['Combo lleva 3 (c/u)', '#C9E4FF', c3]);
+        cajas.push(['Precio x Mayor', '#00FFFF', xMay]);
         cajas.push(['Precio x Oferta', '#00FF00', ofMin]);
         let h = '<div class="rp-grid">' + cajas.map(([l, c, v]) => '<div><div class="rp-lbl">' + l + '</div><div class="rp-box" style="background:' + c + ';">' + f2(v) + '</div></div>').join('') + '</div>';
         // Promociones y memorándum
@@ -12161,7 +12169,8 @@ function pModulosRol() {
             const extra = filas.filter(f => /^PROMO COLOR|^OFERTA$/.test(f[0]) && f[2] !== (p.ofertaLibro || ''));
             filas.length = 0;
             if (p.menor > 0 && !p.esOferta) filas.push(['§PRECIO UNITARIO (lleva 1)', p.menor, p.menorLibro || '']);
-            if (p.mayor > 0 && !p.esOferta) { const n = nomDe(['combo', 'ejecutivo'], p.mayor, p.mayorLibro); filas.push([(n ? abrev(n) : 'COMBO') + ' (c/u)', p.mayor, p.mayorLibro || '', true]); }
+            if (p.mayor > 0 && !p.esOferta) { const n = nomDe(['combo', 'ejecutivo'], p.mayor, p.mayorLibro); filas.push([(p.combo3 > 0 ? 'LLEVA 2 · ' : '') + (n ? abrev(n) : 'COMBO') + ' (c/u)', p.mayor, p.mayorLibro || '', true]);
+                if (p.combo3 > 0) filas.push(['LLEVA 3 · ' + (n ? abrev(n) : 'COMBO') + ' (c/u)', p.combo3, p.combo3Libro || p.mayorLibro || '', true]); }
             if (p.oferta > 0) { const n = nomDe(['oferta'], p.oferta, p.ofertaLibro); filas.push([n ? abrev(n) : 'OFERTA', p.oferta, p.ofertaLibro || '', true]); }
             extra.forEach(f => filas.push(f));
         }
@@ -18350,7 +18359,7 @@ function _csSnapCargarTodos() {
 function _csSnapDe(db) {
     const o = {};
     Object.entries(db || {}).forEach(([c, e]) => { if (!e) return;
-        o[c] = { e: e.etiqueta || 0, me: e.menor || 0, ma: e.mayor || 0, of: e.oferta || 0, mt: !!e.menorEsTienda, at: !!e.mayorEsTienda, ot: !!e.ofertaEsTienda, eo: !!e.esOferta,
+        o[c] = { e: e.etiqueta || 0, me: e.menor || 0, ma: e.mayor || 0, m3: e.combo3 || 0, of: e.oferta || 0, mt: !!e.menorEsTienda, at: !!e.mayorEsTienda, ot: !!e.ofertaEsTienda, eo: !!e.esOferta,
                  p: (e.promos || []).map(x => [x.nombre, +x.precio || 0, x.tipo || '']) }; });
     return o;
 }
@@ -18386,12 +18395,13 @@ function csReconstruirPrecios() {
             put('menor', 'menorLibro', 'menorEsTienda', s.me, s.mt);
             put('mayor', 'mayorLibro', 'mayorEsTienda', s.ma, s.at);
             put('oferta', 'ofertaLibro', 'ofertaEsTienda', s.of, s.ot);
+            if (s.m3 > 0 && (!e.combo3 || s.m3 < e.combo3 - 0.0001)) { e.combo3 = s.m3; e.combo3Libro = n; }
             e.esOferta = !!s.eo;   // manda el memorándum más reciente que trae el código
             (s.p || []).forEach(([nom, pr, t]) => { const k = nom + '|' + (+pr).toFixed(2);
                 if (!e.promos.some(x => x.nombre + '|' + (+x.precio).toFixed(2) === k)) e.promos.push({ nombre: nom, precio: +pr, tipo: t, libro: n }); });
         });
     });
-    Object.values(db).forEach(e => { delete e._ult; if (e.esOferta) { e.menor = 0; e.mayor = 0; e.menorLibro = null; e.mayorLibro = null; } });
+    Object.values(db).forEach(e => { delete e._ult; if (e.esOferta) { e.menor = 0; e.mayor = 0; e.menorLibro = null; e.mayorLibro = null; e.combo3 = 0; } if (e.combo3 && e.mayor && e.combo3 >= e.mayor) e.combo3 = 0; });
     csPreciosDB = db;
     return Object.keys(db).length;
 }
@@ -18401,10 +18411,11 @@ function csReconstruirPrecios() {
         const libroId = nombreLibro || 'Memorandum';
         const dbAntes = csPreciosDB, listaAntes = csLibrosCargados;
         csPreciosDB = {}; csLibrosCargados = listaAntes.filter(l => l.nombre !== libroId);   // se lee SOLO este memorándum
-        let r;
+        let r; window._csC3Actual = {};
         try { r = _parseOrig.call(this, wb, nombreLibro); }
         catch(e) { csPreciosDB = dbAntes; csLibrosCargados = listaAntes; throw e; }
         const solo = csPreciosDB, info = csLibrosCargados.find(l => l.nombre === libroId);
+        Object.entries(window._csC3Actual || {}).forEach(([c, x]) => { if (solo[c] && !solo[c].esOferta) solo[c].combo3 = x.v; }); window._csC3Actual = null;
         csSnaps[libroId] = _csSnapDe(solo); _csSnapIdb('put', libroId, csSnaps[libroId]);
         const i = listaAntes.findIndex(l => l.nombre === libroId);
         if (i >= 0) listaAntes[i] = info; else listaAntes.push(info);
