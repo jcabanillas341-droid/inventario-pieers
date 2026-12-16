@@ -508,13 +508,26 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(/SALIDA X TRASPASO · De CAJAMARCA → TRUJILLO MALL · Doc T065-0004583 · 12\/12\/2026/.test(gd.html) && /Ver detalle/.test(gd.html), 'debajo del archivo dice qué guía es y de dónde viene ' + gd.html.trim());
     ok(/TRUJILLO MALL/.test(gd.det) && /PPR009T30E603/.test(gd.det) && /PRENDAS/.test(gd.det), 'el detalle muestra la cabecera y las prendas con su código');
 
-    console.log('25. Cargar maestro abre directo los archivos del equipo');
-    const cm = await pag.evaluate(() => {
-        const o = pCargarLocal; let t = null; pCargarLocal = x => { t = x; };
-        abrirSubCarga('comp'); pCargarLocal = o;
-        return { t, vis: document.getElementById('modal-subcarga').style.display };
+    console.log('25. Cargar: desde mis bases compartidas o desde este equipo (sin Drive)');
+    const cm = await pag.evaluate(async () => {
+        const r = {}, oA = syActivo, oR = syReq, oP = pPuede, oT = _syCargarDeCarpetaTipo, oC = syCarpetas;
+        ['comp', 'alm', 'cs'].forEach(m => { abrirSubCarga(m); const t = document.getElementById('subcarga-opciones').innerText;
+            r[m] = { nube: document.querySelectorAll('#subcarga-opciones .pv-carga-nube').length, local: document.querySelectorAll('#subcarga-opciones .pv-carga-local').length, drive: /Drive/i.test(t) }; });
+        syActivo = () => true; pPuede = () => true;
+        syReq = async (m, p) => p === 'carpetas' ? { c1: { n: 'MEMORÁNDUM', files: { f1: { n: 'Memorandum Diciembre.xlsx', ts: 1 } } }, c2: { n: 'STOCK', files: { f2: { n: 'stock.csv', ts: 1 } } } } : null;
+        let cargo = null; _syCargarDeCarpetaTipo = (cid, fid, t) => { cargo = [cid, fid, t]; };
+        await pvCargarDeCarpetas('precios');
+        const body = document.getElementById('sy-body').innerHTML;
+        r.aviso = /Memorándum de precios/.test((document.getElementById('pv-carp-para') || {}).innerText || '');
+        r.abierta = _syCarpAbiertas.has('c1') && !_syCarpAbiertas.has('c2');
+        syCargarDeCarpeta('c1', 'f1'); r.cargo = cargo; r.limpio = _syTipoPedido === '';
+        syCerrarModal(); cerrarSubCarga();
+        syActivo = oA; syReq = oR; pPuede = oP; _syCargarDeCarpetaTipo = oT; syCarpetas = oC;
+        return r;
     });
-    ok(cm.t === 'guia-comp' && cm.vis !== 'flex', 'no pregunta Drive o equipo: abre el selector de archivos del celular/computadora');
+    ok(['comp', 'alm', 'cs'].every(m => cm[m].nube === cm[m].local && cm[m].nube >= 1 && !cm[m].drive), 'en Inventario, Almacén y Consultar: "📁 Mis bases compartidas" + "📱 Desde este equipo", sin Drive ' + JSON.stringify([cm.comp, cm.alm, cm.cs]));
+    ok(cm.aviso && cm.abierta, 'abre tus carpetas con la de MEMORÁNDUM ya abierta y dice para qué eliges el archivo ');
+    ok(cm.cargo && cm.cargo.join() === 'c1,f1,precios' && cm.limpio, 'al tocar CARGAR se carga directo como memorándum (sin volver a preguntar)');
 
     console.log('26. Cambios de precio: se ven todos los memorándums');
     const mm = await pag.evaluate(() => {

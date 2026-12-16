@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.21 — 16/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.22 — 16/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2101,7 +2101,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.21 — 16/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.22 — 16/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -2867,8 +2867,6 @@ document.getElementById('fileInput').addEventListener('change', function(e) {
 function cerrarSubCarga() { document.getElementById('modal-subcarga').style.display = 'none'; }
 
 function abrirSubCarga(modulo) {
-    // v28.18: "Cargar maestro" abre directo los archivos de este celular / computadora (sin pasar por Drive)
-    if (modulo === 'comp') { try { cerrarSubCarga(); } catch(e) {} pCargarLocal('guia-comp'); return; }
     const configs = {
         comp: {
             titulo: '📂 CARGAR MAESTRO',
@@ -18216,6 +18214,91 @@ pvAvNotificar = async function() { return false; };
 pvAvTimbre = function() {};
 pvAvBoton = function() { ['pv-av-btn', 'pv-op-avisos'].forEach(id => { const b = document.getElementById(id); if (b) b.remove(); }); };
 setTimeout(pvAvIniciar, 0);
+
+// ════════════════ 27. CARGAR: DESDE MIS BASES COMPARTIDAS O DESDE ESTE EQUIPO (v28.22) ════════════════
+// En todos los módulos, "Cargar maestro / inventario / base" ofrece dos caminos (ya no Google Drive):
+//   📁 Mis bases compartidas → abre tus carpetas con la carpeta que corresponde ya abierta; al tocar
+//      CARGAR en un archivo se carga directo como lo que elegiste (sin volver a preguntar).
+//   📱 Desde este equipo → los archivos del celular o la computadora.
+let _syTipoPedido = '';
+const PV_CARGAS = {
+    comp: { titulo: '📂 CARGAR MAESTRO', ops: [
+        ['guia-comp', '📋', 'Maestro de inventario', 'Guía de traslado, Detalle de Stock WAMA (Excel/CSV) o TXT de códigos — se convierte solo', '#2E7D32'] ] },
+    alm: { titulo: '📂 CARGAR INVENTARIO', ops: [
+        ['almacen', '📊', 'Inventario de almacén', 'Excel/CSV con CODIGO, DESCRIPCION, STOCK o Detalle de Stock WAMA', '#1565C0'],
+        ['guia-alm', '📄', 'Guía de movimientos', 'Guía de traslado o Detalle de Stock WAMA — se convierte solo', '#2E7D32'] ] },
+    cs: { titulo: '📂 CARGAR BASE', ops: [
+        ['guia-cs', '📦', 'Base de stock', 'Detalle de Stock WAMA, guía o CSV — se convierte solo', '#2E7D32'],
+        ['precios', '💰', 'Memorándum de precios', 'Memorándum de precios WAMA', '#BF360C'],
+        ['preciosMayor', '🏷️', 'Precios por mayor', 'Excel de precios por mayor', '#283593'] ] }
+};
+const _PV_CARP_DE_TIPO = { 'guia-comp': ['GUIAS', 'STOCK', 'INVENTARIO'], almacen: ['INVENTARIO', 'STOCK'], 'guia-alm': ['GUIAS'], 'guia-cs': ['STOCK'], precios: ['MEMORANDUM'], preciosMayor: ['MEMORANDUM'] };
+function _pvTipoNombre(t) { for (const m of Object.values(PV_CARGAS)) for (const o of m.ops) if (o[0] === t) return o[1] + ' ' + o[2]; return t; }
+abrirSubCarga = function(modulo) {
+    const cfg = PV_CARGAS[modulo]; if (!cfg) return;
+    document.getElementById('subcarga-titulo').textContent = cfg.titulo;
+    document.getElementById('subcarga-desc').textContent = cfg.ops.length > 1 ? '¿Qué quieres cargar y de dónde?' : '¿De dónde lo cargas?';
+    document.getElementById('subcarga-opciones').innerHTML = cfg.ops.map(([t, ico, tit, desc, col]) => `
+        <div class="sub-op" style="padding:14px;border-radius:12px;background:#F8F8F8;border-left:4px solid ${col};">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:26px;min-width:34px;text-align:center;">${ico}</span>
+                <div style="flex:1;"><div style="font-family:'Barlow',sans-serif;font-size:15px;font-weight:800;color:#111;letter-spacing:0.5px;">${tit}</div>
+                <div style="font-size:11px;color:#111;margin-top:3px;line-height:1.4;">${desc}</div></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+                <button class="pv-carga-nube" onclick="pvCargarDeCarpetas('${t}')" style="padding:11px 6px;border:none;border-radius:10px;background:${col};color:#fff;font-family:'Barlow',sans-serif;font-size:13px;font-weight:800;cursor:pointer;">📁 Mis bases compartidas</button>
+                <button class="pv-carga-local" onclick="pCargarLocal('${t}')" style="padding:11px 6px;border:2px solid ${col};border-radius:10px;background:#fff;color:${col};font-family:'Barlow',sans-serif;font-size:13px;font-weight:800;cursor:pointer;">📱 Desde este equipo</button>
+            </div>
+        </div>`).join('');
+    document.getElementById('modal-subcarga').style.display = 'flex';
+};
+function _pvAbrirCarpetasDe(tipo) {
+    const quiere = _PV_CARP_DE_TIPO[tipo] || [];
+    Object.entries(syCarpetas || {}).forEach(([cid, c]) => {
+        const k = _syNormN(c.n).replace(/^GUIA$/, 'GUIAS').replace(/^MEMO.*/, 'MEMORANDUM');
+        if (quiere.includes(k) && Object.keys(c.files || {}).length) _syCarpAbiertas.add(cid);
+    });
+}
+async function pvCargarDeCarpetas(tipo) {
+    try { cerrarSubCarga(); } catch(e) {}
+    if (typeof syActivo === 'function' && !syActivo()) {
+        mostrarConfirm('📁 Bases compartidas', 'Para cargar desde tus bases compartidas primero activa la nube: Inicio → ☁️ Nube y usuarios.\n\nMientras tanto usa "📱 Desde este equipo".', null);
+        return;
+    }
+    if (!pPuede('cargar')) return syDenegar();
+    _syCarpAbiertas.clear();
+    _syTipoPedido = tipo;
+    await syVistaCarpetas(true);
+    if (!_syTipoPedido) return;
+    _pvAbrirCarpetasDe(tipo);
+    await syVistaCarpetas(false);
+}
+// El aviso de arriba dice para qué se está eligiendo el archivo
+{
+    const _vc = syVistaCarpetas;
+    syVistaCarpetas = async function() {
+        const r = await _vc.apply(this, arguments);
+        try {
+            const b = document.getElementById('sy-body'), m = document.getElementById('sy-modal');
+            if (_syTipoPedido && b && m && m.dataset.vista === 'carpetas' && !document.getElementById('pv-carp-para')) {
+                const d = document.createElement('div'); d.id = 'pv-carp-para';
+                d.style.cssText = 'background:#E8F5E9;border:2px solid #2E7D32;border-radius:12px;padding:9px 11px;margin-bottom:8px;font:800 13px Inter,sans-serif;color:#1B5E20;';
+                d.innerHTML = '📥 Toca <b>CARGAR</b> en el archivo que quieres usar como <b>' + syEsc(_pvTipoNombre(_syTipoPedido)) + '</b>.';
+                b.insertBefore(d, b.firstChild);
+            }
+        } catch(e) {}
+        return r;
+    };
+    const _cc = syCargarDeCarpeta;
+    syCargarDeCarpeta = function(cid, fid) {
+        if (_syTipoPedido) { const t = _syTipoPedido; _syTipoPedido = ''; if (!pPuede('cargar')) return syDenegar(); return _syCargarDeCarpetaTipo(cid, fid, t); }
+        return _cc.apply(this, arguments);
+    };
+    const _ac = syAbrirCarpetas;
+    syAbrirCarpetas = function() { _syTipoPedido = ''; return _ac.apply(this, arguments); };
+    const _cm = syCerrarModal;
+    syCerrarModal = function() { const m = document.getElementById('sy-modal'); if (m && m.dataset.vista === 'carpetas' && m.style.display !== 'none') _syTipoPedido = ''; return _cm.apply(this, arguments); };
+}
 
 // ════════════════ 26. TABLA DE TALLAS MÁS COMPACTA (v28.20) ════════════════
 // El nombre del color ocupaba media pantalla y había que deslizar para ver las tallas.
