@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.22 — 16/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.23 — 16/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -1742,7 +1742,7 @@
         </div>
         <div id="menuContent" class="menu-dropdown">
             <div id="menu-sec-comp" class="menu-section hidden">📋 Inventario / Guías / Tienda</div>
-            <button id="btn-carga-comp"    class="hidden" onclick="abrirSubCarga('comp');toggleMenu()">📂 CARGAR MAESTRO</button>
+            <button id="btn-carga-comp"    class="hidden" onclick="abrirSubCarga('comp');toggleMenu()">📂 CARGAR ARCHIVO</button>
             <button id="btn-comp-alm"      class="hidden" onclick="abrirAlmDesdeComp();toggleMenu()">📋 Comparativo + Stock Almacén</button>
             <button id="btn-comp-importar" class="hidden" onclick="toggleMenu();importarConteoArchivo()">📥 Subir conteo desde archivo (TXT/Excel)</button>
             <button id="btn-comp-guardar"  class="hidden" onclick="guardarLote();toggleMenu()">💾 Guardar Lote</button>
@@ -1751,7 +1751,7 @@
             <button id="btn-comp-recuperar" class="hidden" onclick="toggleMenu();pvRecuperarAbrir()">🛟 Recuperar conteo</button>
             <button id="btn-comp-reiniciar" class="hidden" onclick="resetearModulo();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Reiniciar comparativo</button>
             <div id="menu-sec-alm" class="menu-section hidden">🏪 Almacén</div>
-            <button id="btn-carga-alm"     class="hidden" onclick="abrirSubCarga('alm');toggleMenu()">📂 CARGAR INVENTARIO</button>
+            <button id="btn-carga-alm"     class="hidden" onclick="abrirSubCarga('alm');toggleMenu()">📂 CARGAR ARCHIVO</button>
             <button id="btn-alm-buscar"    class="hidden" onclick="abrirModalBusqueda();toggleMenu()">🔍 Buscar producto</button>
             <button id="btn-alm-retiro"    class="hidden" onclick="abrirMovTipo('retiro');toggleMenu()">− Registrar Retiro</button>
             <button id="btn-alm-deshacer"  class="hidden" onclick="almDeshacer();toggleMenu()">↩️ Deshacer movimiento</button>
@@ -1762,6 +1762,8 @@
             <button id="btn-alm-bajo"      class="hidden" onclick="toggleMenu();pvStockBajoAbrir()">⚠️ Stock bajo y agotados</button>
             <button id="btn-alm-reiniciar" class="hidden" onclick="resetearModulo();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Reiniciar almacén</button>
             <div id="menu-sec-stock" class="menu-section hidden">📦 Consultar Precio y Stock</div>
+            <button id="btn-stock-buscar"  class="hidden" onclick="csBuscar();toggleMenu()">🔍 Buscar Artículo</button>
+            <button id="btn-carga-cs"      class="hidden" onclick="abrirSubCarga('cs');toggleMenu()">📂 CARGAR ARCHIVO</button>
             <!-- Botones de modo: STOCK+PRECIOS, SOLO STOCK, SOLO PRECIOS -->
             <div id="btn-modos-cs" class="hidden" style="display:none;gap:6px;padding:6px 14px 2px;">
                 <button onclick="csSetModo('ambos');toggleMenu()" id="cs-menu-modo-ambos"
@@ -1777,18 +1779,13 @@
                     💰<br>SOLO PRECIOS
                 </button>
             </div>
-            <button id="btn-carga-cs"      class="hidden" onclick="abrirSubCarga('cs');toggleMenu()">📂 CARGAR BASE</button>
-            <button id="btn-stock-buscar"  class="hidden" onclick="csBuscar();toggleMenu()">🔍 Buscar Artículo</button>
-            <button id="btn-stock-export" class="hidden" onclick="csExportarExcel();toggleMenu()">📊 Exportar stock a Excel</button>
             <button id="btn-cs-libros"     class="hidden" onclick="csVerLibros();toggleMenu()">📚 Libros de precios cargados</button>
             <button id="btn-cs-cambios"    class="hidden" onclick="csVerCambiosPrecio();toggleMenu()">🔔 Cambios de precio (antes / ahora)</button>
+            <button id="btn-stock-export" class="hidden" onclick="csExportarExcel();toggleMenu()">📊 Exportar stock a Excel</button>
             <button id="btn-stock-borrar"  class="hidden" onclick="csBorrarDB();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Borrar base guardada</button>
             <div class="menu-section">⚙️ App</div>
-            <button onclick="toggleMenu();pvDriveAbrir()">☁️ Respaldo en Google Drive</button>
-            <button id="pv-m-resp" onclick="toggleMenu();pvRespaldoExportar()">💾 Respaldo completo (guardar copia)</button>
-            <button id="pv-m-rest" onclick="toggleMenu();pvRespaldoImportar()">📥 Restaurar desde un respaldo</button>
-            <button onclick="toggleMenu();pvCambiarMiPin()">🔑 Cambiar mi PIN (nube)</button>
-            <button onclick="abrirConfigPIN();toggleMenu()">🔐 Configurar PIN de seguridad</button>
+            <button id="pv-m-respaldos" onclick="toggleMenu();pvMenuGrupo('respaldos')">💾 Respaldos</button>
+            <button id="pv-m-seguridad" onclick="toggleMenu();pvMenuGrupo('seguridad')">🔐 Seguridad (PIN)</button>
             <button onclick="resetearApp();toggleMenu();" class="menu-btn-danger">⚠️ Borrar todo y reiniciar</button>
         </div>
     </div>
@@ -2101,7 +2098,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.22 — 16/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.23 — 16/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -9011,12 +9008,12 @@ if ('serviceWorker' in navigator) {
     }
     function revisar() {
         try {
-            const dc = asegurar('t-comp-unif', 'p-vacio-comp', vacioHTML('📋', 'Sin maestro cargado', 'Carga tu guía o el Detalle de Stock para empezar el conteo.', '📂 CARGAR MAESTRO', "abrirSubCarga('comp')"));
+            const dc = asegurar('t-comp-unif', 'p-vacio-comp', vacioHTML('📋', 'Sin maestro cargado', 'Carga tu guía o el Detalle de Stock para empezar el conteo.', '📂 CARGAR ARCHIVO', "abrirSubCarga('comp')"));
             if (dc) {
                 const vacio = (typeof maestroMap === 'undefined' || maestroMap.size === 0) && (typeof historial === 'undefined' || historial.length === 0) && !document.getElementById('t-comp-unif').children.length;
                 dc.style.display = vacio ? 'flex' : 'none';
             }
-            const da = asegurar('t-alm', 'p-vacio-alm', vacioHTML('🏪', 'Almacén vacío', 'Carga tu inventario para buscar prendas y registrar retiros.', '📂 CARGAR INVENTARIO', "abrirSubCarga('alm')"));
+            const da = asegurar('t-alm', 'p-vacio-alm', vacioHTML('🏪', 'Almacén vacío', 'Carga tu inventario para buscar prendas y registrar retiros.', '📂 CARGAR ARCHIVO', "abrirSubCarga('alm')"));
             if (da) da.style.display = ((typeof almMap === 'undefined' || almMap.size === 0) && !document.getElementById('t-alm').children.length) ? 'flex' : 'none';
             const out = document.getElementById('cs-table-outer');
             if (out) {
@@ -9025,7 +9022,7 @@ if ('serviceWorker' in navigator) {
                 if (nd && sinBase && !nd.querySelector('.p-vacio-btn')) {
                     const b = document.createElement('div');
                     b.className = 'p-vacio p-vacio-btn'; b.style.padding = '12px 0 0';
-                    b.innerHTML = '<button type="button" onclick="abrirSubCarga(\'cs\')">📂 CARGAR BASE</button>';
+                    b.innerHTML = '<button type="button" onclick="abrirSubCarga(\'cs\')">📂 CARGAR ARCHIVO</button>';
                     nd.appendChild(b);
                 }
                 if (nd && !sinBase) { const b = nd.querySelector('.p-vacio-btn'); if (b) b.remove(); }
@@ -11272,7 +11269,7 @@ async function syVistaCarpetas(recargar) {
         + '<button class="sy-btn sy-mini" onclick="syBorrarSeleccionados()">🗑️ Borrar</button></div>';
     if (!lista.length) h += '<div class="sy-p" style="text-align:center;padding:16px;">📭 Aún no hay carpetas.' + (puede ? '' : ' Pide a tu supervisor que suba las bases.') + '</div>';
     lista.forEach(([cid, c]) => {
-        const files = Object.entries(c.files || {}).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n), 'es', { numeric: true }));
+        const files = Object.entries(c.files || {}).sort((a, b) => ((b[1].ts || 0) - (a[1].ts || 0)) || String(a[1].n).localeCompare(String(b[1].n), 'es', { numeric: true }));   // v28.23: lo más nuevo primero
         const visibles = q ? files.filter(([, f]) => String(f.n).toUpperCase().includes(q) || String(f.p || '').toUpperCase().includes(q) || String(c.n).toUpperCase().includes(q)) : files;
         if (q && !visibles.length) return;
         const fi = _syCarpetaFijaIdx(c.n), fija = fi >= 0;
@@ -18222,12 +18219,12 @@ setTimeout(pvAvIniciar, 0);
 //   📱 Desde este equipo → los archivos del celular o la computadora.
 let _syTipoPedido = '';
 const PV_CARGAS = {
-    comp: { titulo: '📂 CARGAR MAESTRO', ops: [
+    comp: { titulo: '📂 CARGAR ARCHIVO · INVENTARIO', ops: [
         ['guia-comp', '📋', 'Maestro de inventario', 'Guía de traslado, Detalle de Stock WAMA (Excel/CSV) o TXT de códigos — se convierte solo', '#2E7D32'] ] },
-    alm: { titulo: '📂 CARGAR INVENTARIO', ops: [
+    alm: { titulo: '📂 CARGAR ARCHIVO · ALMACÉN', ops: [
         ['almacen', '📊', 'Inventario de almacén', 'Excel/CSV con CODIGO, DESCRIPCION, STOCK o Detalle de Stock WAMA', '#1565C0'],
         ['guia-alm', '📄', 'Guía de movimientos', 'Guía de traslado o Detalle de Stock WAMA — se convierte solo', '#2E7D32'] ] },
-    cs: { titulo: '📂 CARGAR BASE', ops: [
+    cs: { titulo: '📂 CARGAR ARCHIVO · PRECIO Y STOCK', ops: [
         ['guia-cs', '📦', 'Base de stock', 'Detalle de Stock WAMA, guía o CSV — se convierte solo', '#2E7D32'],
         ['precios', '💰', 'Memorándum de precios', 'Memorándum de precios WAMA', '#BF360C'],
         ['preciosMayor', '🏷️', 'Precios por mayor', 'Excel de precios por mayor', '#283593'] ] }
@@ -18298,6 +18295,30 @@ async function pvCargarDeCarpetas(tipo) {
     syAbrirCarpetas = function() { _syTipoPedido = ''; return _ac.apply(this, arguments); };
     const _cm = syCerrarModal;
     syCerrarModal = function() { const m = document.getElementById('sy-modal'); if (m && m.dataset.vista === 'carpetas' && m.style.display !== 'none') _syTipoPedido = ''; return _cm.apply(this, arguments); };
+}
+
+// ════════════════ 28. MENÚ ORDENADO (v28.23) ════════════════
+// Respaldos (Drive, guardar copia, restaurar) y Seguridad (PIN) en un solo botón cada uno.
+function pvMenuGrupo(g) {
+    const html = document.documentElement, soloAdm = html.classList.contains('sy-on') && !html.classList.contains('rol-admin');
+    const G = {
+        respaldos: { t: '💾 RESPALDOS', d: 'Guarda o recupera tus datos', ops: [
+            ['☁️', 'Respaldo en Google Drive', 'Estado, respaldar ahora y restaurar', 'pvDriveAbrir()', '#1565C0', true],
+            ['💾', 'Guardar copia completa', 'Descarga un archivo con todo (conteos, bases, ajustes)', 'pvRespaldoExportar()', '#2E7D32', !soloAdm],
+            ['📥', 'Restaurar desde un respaldo', 'Carga un archivo de copia guardado antes', 'pvRespaldoImportar()', '#E65100', !soloAdm] ] },
+        seguridad: { t: '🔐 SEGURIDAD', d: 'Claves de acceso', ops: [
+            ['🔑', 'Cambiar mi PIN (nube)', 'La clave con la que entras con tu usuario', 'pvCambiarMiPin()', '#1565C0', true],
+            ['🔐', 'PIN de seguridad del celular', 'Clave para acciones delicadas en este celular', 'abrirConfigPIN()', '#424242', true] ] }
+    }[g];
+    if (!G) return;
+    document.getElementById('subcarga-titulo').textContent = G.t;
+    document.getElementById('subcarga-desc').textContent = G.d;
+    document.getElementById('subcarga-opciones').innerHTML = G.ops.filter(o => o[5]).map(([ico, tit, desc, fn, col]) =>
+        `<button class="sub-op pv-grupo-op" onclick="cerrarSubCarga();${fn}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border:none;border-radius:12px;background:#F8F8F8;border-left:4px solid ${col};cursor:pointer;">
+            <span style="font-size:26px;min-width:34px;text-align:center;">${ico}</span>
+            <span style="flex:1;"><span style="display:block;font-family:'Barlow',sans-serif;font-size:15px;font-weight:800;color:#111;">${tit}</span>
+            <span style="display:block;font-size:11px;color:#333;margin-top:3px;line-height:1.4;">${desc}</span></span><span style="font-size:20px;color:#999;">›</span></button>`).join('');
+    document.getElementById('modal-subcarga').style.display = 'flex';
 }
 
 // ════════════════ 26. TABLA DE TALLAS MÁS COMPACTA (v28.20) ════════════════
