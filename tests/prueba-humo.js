@@ -557,6 +557,34 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(mo.orden && mo.nombres, 'Consultar: Buscar y Cargar arriba, Exportar y Borrar al final; los 3 módulos dicen "📂 CARGAR ARCHIVO"');
     ok(mo.resp === 3 && mo.seg === 2 && mo.app <= 4, 'App: "💾 Respaldos" (3 opciones) y "🔐 Seguridad" (2 opciones) en vez de 5 botones ' + JSON.stringify(mo));
 
+    console.log('28. Memorándums: precios recalculados al subir y al borrar');
+    const me = await pag.evaluate(async () => {
+        try { window.pXlsxCargar && window.pXlsxCargar(); } catch(e) {}
+        for (let i = 0; i < 60 && !window.XLSX; i++) await new Promise(r => setTimeout(r, 250));
+        if (!window.XLSX) return { sinXlsx: true };
+        const oDB = csPreciosDB, oL = csLibrosCargados, oR = csLibrosRaw, oS = csSnaps, oSave = csSavePreciosLocal, oVer = csVerLibros, oRG = csRawGuardar;
+        csSavePreciosLocal = () => {}; csVerLibros = () => {}; csRawGuardar = () => {};
+        csPreciosDB = {}; csLibrosCargados = []; csLibrosRaw = {}; csSnaps = {};
+        const H = ['DESCRIPCION PROMO', 'lineaname', 'generoname', 'marcaname', 'articidold', 'articname', 'prec_etiq', 'Promo Act', 'DESC PRP', 'PRECIO PROP', 'Precio. Combo'];
+        const libro = (filas, hoja) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H].concat(filas)), hoja); return wb; };
+        // Septiembre: columnas en un orden; Diciembre: misma info en otra hoja y con otra columna al inicio
+        csParsePreciosXLSX(libro([['PROMO COMBO POLO BOX 2X109.9', 'POLO', 'CAB', 'PIEERS', 'PR0BGN0', 'POLO BOX', 99.9, 69.9, 69.9, 69.9, 54.95], ['PROMO X', 'POLO', 'CAB', 'PIEERS', 'PR0ZZZ1', 'OTRO', 50, 39.9, 39.9, 39.9, '']], 'Combo'), 'Memorandum Septiembre');
+        const wbD = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wbD, XLSX.utils.aoa_to_sheet([['Zona'].concat(H), ['PROVINCIA', 'PROMO COMBO POLO BOX 2X119.9', 'POLO', 'CAB', 'PIEERS', 'PR0BGN0', 'POLO BOX', 99.9, 79.9, 79.9, 79.9, 59.95]]), 'Nueva hoja');
+        csParsePreciosXLSX(wbD, 'Memorandum Diciembre');
+        const v = c => { const e = csPreciosDB[c]; return e ? [e.menor, e.mayor, e.libros.join('+')].join(' ') : '—'; };
+        const r = { dos: v('PR0BGN0') };
+        csEjecutarEliminarLibro('Memorandum Septiembre');
+        r.sinSep = v('PR0BGN0'); r.otro = v('PR0ZZZ1');
+        csSavePreciosLocal = oSave; csVerLibros = oVer; csRawGuardar = oRG; csPreciosDB = oDB; csLibrosCargados = oL; csLibrosRaw = oR; csSnaps = oS;
+        return r;
+    });
+    if (me.sinXlsx) console.log('  ⚠️ sin librería de Excel: se omite');
+    else {
+        ok(me.dos === '69.9 54.95 Memorandum Septiembre+Memorandum Diciembre', 'con 2 memorándums gana el más económico (aunque cambien hojas y columnas) ' + me.dos);
+        ok(me.sinSep === '79.9 59.95 Memorandum Diciembre' && me.otro === '—', 'al borrar Septiembre, los precios se recalculan con Diciembre y Septiembre ya no aparece ' + JSON.stringify(me));
+    }
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
