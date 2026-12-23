@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.26 — 16/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.27 — 23/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -1781,6 +1781,7 @@
             </div>
             <button id="btn-cs-libros"     class="hidden" onclick="csVerLibros();toggleMenu()">📚 Libros de precios cargados</button>
             <button id="btn-cs-cambios"    class="hidden" onclick="csVerCambiosPrecio();toggleMenu()">🔔 Cambios de precio (antes / ahora)</button>
+            <button id="btn-cs-lista" class="hidden" onclick="toggleMenu();pvListaAbrir()">📋 Lista para bajar precios</button>
             <button id="btn-stock-export" class="hidden" onclick="csExportarExcel();toggleMenu()">📊 Exportar stock a Excel</button>
             <button id="btn-stock-borrar"  class="hidden" onclick="csBorrarDB();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Borrar base guardada</button>
             <div class="menu-section">⚙️ App</div>
@@ -2098,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.26 — 16/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.27 — 23/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -18452,6 +18453,127 @@ _csSnapCargarTodos().then(() => {
         try { csReconstruirPrecios(); csSavePreciosLocal(); csActualizarBadgeLibros(); } catch(e) {}
     }, 1500);
 });
+
+// ════════════════ 30. LISTA PARA BAJAR PRECIOS (v28.27) ════════════════
+// Buscar artículos (código 7 o descripción), marcarlos y enviar la lista
+// (código, descripción, stock) al jefe de análisis por Excel o WhatsApp.
+const PV_LISTA_KEY = 'pieers_lista_bajar';
+let pvListaSel = (() => { try { return JSON.parse(localStorage.getItem(PV_LISTA_KEY)) || []; } catch(e) { return []; } })();
+function pvListaGuardar() { try { localStorage.setItem(PV_LISTA_KEY, JSON.stringify(pvListaSel)); } catch(e) {} }
+function pvListaStock(cod) {
+    const d = (typeof csStockDB !== 'undefined' && csStockDB) ? csStockDB[cod] : null;
+    if (!d) return null;
+    return (d.colors || []).reduce((a, c) => a + (+c.total || 0), 0);
+}
+function pvListaDesc(cod) {
+    const d = (typeof csStockDB !== 'undefined' && csStockDB) ? csStockDB[cod] : null;
+    if (d && d.desc) return d.desc;
+    const m = (typeof csPreciosMayorDB !== 'undefined' && csPreciosMayorDB) ? csPreciosMayorDB[cod] : null;
+    return (m && m.nombre) || '';
+}
+function pvListaBuscar(q) {
+    q = String(q || '').trim().toUpperCase();
+    const db = (typeof csStockDB !== 'undefined' && csStockDB) ? csStockDB : {};
+    if (!q) return [];
+    // Varios códigos pegados (separados por espacio, coma o salto de línea)
+    const cods = q.split(/[\s,;]+/).filter(Boolean);
+    if (cods.length > 1 && cods.every(c => /^[A-Z0-9]{7}$/.test(c) || /^[A-Z0-9]{13}$/.test(c)))
+        return [...new Set(cods.map(c => c.length === 13 ? c.substring(1, 8) : c))].filter(c => db[c]);
+    if (/^[A-Z0-9]{13}$/.test(q)) q = q.substring(1, 8);
+    const pal = q.split(/\s+/).filter(Boolean);
+    const out = [];
+    for (const cod of Object.keys(db)) {
+        const desc = String(db[cod].desc || '').toUpperCase();
+        if (cod.startsWith(q) || pal.every(p => desc.includes(p) || cod.includes(p))) out.push(cod);
+        if (out.length >= 80) break;
+    }
+    return out;
+}
+function pvListaAbrir() {
+    if (typeof csInit === 'function') { try { csInit(); } catch(e) {} }
+    const b = pvPantalla('pv-lista-bajar', '📋 LISTA PARA BAJAR PRECIOS', '#E53935');
+    const hay = (typeof csStockDB !== 'undefined' && csStockDB) ? Object.keys(csStockDB).length : 0;
+    b.innerHTML = (hay ? '' : '<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px;">⚠️ Primero carga la base de stock (📂 CARGAR ARCHIVO).</div>')
+        + '<input id="pv-lista-q" type="search" placeholder="🔎 Código (7 dígitos) o descripción…  (puedes pegar varios códigos)" autocomplete="off"'
+        + ' style="width:100%;box-sizing:border-box;padding:12px;border:2px solid #E53935;border-radius:12px;font-size:15px;">'
+        + '<div id="pv-lista-res" style="margin-top:8px;"></div>'
+        + '<div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px;"><div style="flex:1;font-weight:900;font-size:15px;">✅ SELECCIONADOS <span id="pv-lista-n"></span></div>'
+        + '<button onclick="pvListaVaciar()" style="background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 10px;font-weight:700;">🗑️ Vaciar</button></div>'
+        + '<div id="pv-lista-sel"></div>'
+        + '<div style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:#F2F2F4;">'
+        + '<button id="pv-lista-xls" onclick="pvListaExcel()" style="flex:1;background:#1B5E20;color:#fff;border:0;border-radius:12px;padding:13px;font-weight:900;">📊 ENVIAR EXCEL</button>'
+        + '<button id="pv-lista-wa" onclick="pvListaTexto()" style="flex:1;background:#25D366;color:#fff;border:0;border-radius:12px;padding:13px;font-weight:900;">💬 ENVIAR TEXTO</button></div>';
+    const inp = b.querySelector('#pv-lista-q');
+    let t = null;
+    inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(pvListaPintarRes, 180); });
+    pvListaPintarRes(); pvListaPintarSel();
+    setTimeout(() => inp.focus(), 150);
+}
+function _pvListaFila(cod, sel) {
+    const st = pvListaStock(cod);
+    return '<div style="display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:5px;border:1px solid ' + (sel ? '#E53935' : '#e5e5e5') + ';">'
+        + '<div style="flex:1;min-width:0;"><div style="font-weight:900;font-family:monospace;font-size:14px;">' + pvEsc(cod) + '</div>'
+        + '<div style="font-size:12px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + pvEsc(pvListaDesc(cod)) + '</div></div>'
+        + '<div style="text-align:right;font-size:11px;color:#777;">STOCK<div style="font-size:16px;font-weight:900;color:#111;">' + (st == null ? '—' : st) + '</div></div>'
+        + (sel ? '<button onclick="pvListaQuitar(\'' + cod + '\')" style="background:#FFEBEE;color:#C62828;border:0;border-radius:8px;padding:8px 10px;font-weight:900;">✕</button>'
+               : (pvListaSel.includes(cod) ? '<button onclick="pvListaQuitar(\'' + cod + '\')" style="background:#E8F5E9;color:#1B5E20;border:0;border-radius:8px;padding:8px 10px;font-weight:900;">✓</button>'
+                                           : '<button onclick="pvListaAgregar(\'' + cod + '\')" style="background:#E53935;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:900;">＋</button>'))
+        + '</div>';
+}
+function pvListaPintarRes() {
+    const r = document.getElementById('pv-lista-res'); if (!r) return;
+    const q = (document.getElementById('pv-lista-q') || {}).value || '';
+    const res = pvListaBuscar(q);
+    if (!q.trim()) { r.innerHTML = '<div style="color:#888;font-size:13px;padding:4px;">Escribe un código o parte de la descripción.</div>'; return; }
+    if (!res.length) { r.innerHTML = '<div style="color:#888;font-size:13px;padding:4px;">Sin resultados.</div>'; return; }
+    const faltan = res.filter(c => !pvListaSel.includes(c)).length;
+    r.innerHTML = (faltan > 1 ? '<button onclick="pvListaAgregarTodos()" style="width:100%;margin-bottom:6px;background:#111;color:#fff;border:0;border-radius:10px;padding:9px;font-weight:800;">＋ Agregar los ' + faltan + ' resultados</button>' : '')
+        + res.map(c => _pvListaFila(c, false)).join('');
+}
+function pvListaPintarSel() {
+    const s = document.getElementById('pv-lista-sel'); if (!s) return;
+    const n = document.getElementById('pv-lista-n'); if (n) n.textContent = '(' + pvListaSel.length + ')';
+    s.innerHTML = pvListaSel.length ? pvListaSel.map(c => _pvListaFila(c, true)).join('')
+        : '<div style="color:#888;font-size:13px;padding:4px;">Aún no seleccionas artículos. Toca ＋ en los resultados.</div>';
+}
+function pvListaAgregar(cod) { if (!pvListaSel.includes(cod)) { pvListaSel.push(cod); pvListaGuardar(); } pvListaPintarRes(); pvListaPintarSel(); }
+function pvListaAgregarTodos() { pvListaBuscar((document.getElementById('pv-lista-q') || {}).value).forEach(c => { if (!pvListaSel.includes(c)) pvListaSel.push(c); }); pvListaGuardar(); pvListaPintarRes(); pvListaPintarSel(); }
+function pvListaQuitar(cod) { pvListaSel = pvListaSel.filter(c => c !== cod); pvListaGuardar(); pvListaPintarRes(); pvListaPintarSel(); }
+function pvListaVaciar() { if (pvListaSel.length && !confirm('¿Vaciar la lista de ' + pvListaSel.length + ' artículos?')) return; pvListaSel = []; pvListaGuardar(); pvListaPintarRes(); pvListaPintarSel(); }
+function pvListaFilas() { return pvListaSel.map(c => [c, pvListaDesc(c), pvListaStock(c) || 0]); }
+function pvListaExcel() {
+    if (!pvListaSel.length) { showToast('⚠️ La lista está vacía', '#E65100'); return; }
+    const filas = pvListaFilas();
+    const fecha = new Date().toLocaleDateString('es-PE');
+    const h = xlHojaStock('LISTA', 'Lista para bajar precios', 'Fecha: ' + fecha + '  ·  ' + filas.length + ' artículos', filas, ['CODIGO 7','DESCRIPCION','STOCK'], false);
+    xlExportar({ hojas:[h] }, 'PIEERS_Lista_Bajar_Precios_' + fecha.replace(/\//g, '-') + '.xlsx',
+        '📋 LISTA PARA BAJAR PRECIOS\n• Fecha: ' + fecha + '\n• Artículos: ' + filas.length + '\n• Stock total: ' + filas.reduce((a, f) => a + f[2], 0));
+}
+function pvListaTextoArmar() {
+    const filas = pvListaFilas();
+    return '📋 *LISTA PARA BAJAR PRECIOS*\n' + new Date().toLocaleDateString('es-PE') + ' · ' + filas.length + ' artículos\n\n'
+        + filas.map((f, i) => (i + 1) + '. ' + f[0] + ' — ' + f[1] + ' — Stock: ' + f[2]).join('\n')
+        + '\n\nStock total: ' + filas.reduce((a, f) => a + f[2], 0);
+}
+async function pvListaTexto() {
+    if (!pvListaSel.length) { showToast('⚠️ La lista está vacía', '#E65100'); return; }
+    const txt = pvListaTextoArmar();
+    try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch(e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(txt); } catch(e) {}
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+// Mostrar/ocultar el botón del menú junto con los demás de Consultar Precio y Stock
+(function() {
+    const sync = () => {
+        const ex = document.getElementById('btn-stock-export'), bt = document.getElementById('btn-cs-lista');
+        if (!ex || !bt) return;
+        const oculto = ex.classList.contains('hidden') || ex.style.display === 'none';
+        bt.classList.toggle('hidden', oculto); bt.style.display = oculto ? 'none' : '';
+    };
+    const ex = document.getElementById('btn-stock-export');
+    if (ex) new MutationObserver(sync).observe(ex, { attributes: true, attributeFilter: ['class', 'style'] });
+    sync();
+})();
 
 // ════════════════ 26. TABLA DE TALLAS MÁS COMPACTA (v28.20) ════════════════
 // El nombre del color ocupaba media pantalla y había que deslizar para ver las tallas.
