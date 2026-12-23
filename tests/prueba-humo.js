@@ -616,6 +616,26 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     });
     if (!c3.sinXlsx) ok(c3['Precio Unitario'] === '104.93' && c3['Combo lleva 2 (c/u)'] === '94.44' && c3['Combo lleva 3 (c/u)'] === '89.19' && /LLEVA 3/.test(c3.tabla), 'combo: lleva 1 = 104.93, lleva 2 = 94.44 c/u, lleva 3 = 89.19 c/u ' + JSON.stringify(c3));
 
+    console.log('30. Lista para bajar precios: buscar, seleccionar y enviar');
+    const li = await pag.evaluate(() => {
+        const oS = csStockDB; const oSel = pvListaSel;
+        csStockDB = { PR0AU20: { desc: 'POLERA MILENIAL DAMA', colors: [{ total: 7 }, { total: 5 }] }, PR0CVP0: { desc: 'CAMISA JOPP SLIM', colors: [{ total: 3 }] }, PR0BGN0: { desc: 'POLERA BASICA CAB', colors: [{ total: 0 }] } };
+        pvListaSel = [];
+        pvListaAbrir();
+        const q = document.getElementById('pv-lista-q'); q.value = 'polera'; pvListaPintarRes();
+        const nRes = document.querySelectorAll('#pv-lista-res > div').length;
+        pvListaAgregar('PR0AU20');
+        q.value = 'PR0CVP0 PR0BGN0'; pvListaPintarRes();
+        const nPeg = document.querySelectorAll('#pv-lista-res > div').length;
+        pvListaAgregarTodos();
+        pvListaQuitar('PR0BGN0');
+        const r = { nRes, nPeg, sel: pvListaSel.slice(), guard: localStorage.getItem('pieers_lista_bajar'), filas: pvListaFilas(), txt: pvListaTextoArmar(), n: document.getElementById('pv-lista-n').textContent, menu: !!document.getElementById('btn-cs-lista') };
+        pvCerrar('pv-lista-bajar'); csStockDB = oS; pvListaSel = oSel; pvListaGuardar();
+        return r;
+    });
+    ok(li.menu && li.nRes === 2 && li.nPeg === 2 && JSON.stringify(li.sel) === '["PR0AU20","PR0CVP0"]' && li.guard === JSON.stringify(li.sel) && li.n === '(2)', 'busca por descripción, acepta varios códigos pegados, agrega/quita y guarda la lista ' + JSON.stringify(li));
+    ok(JSON.stringify(li.filas) === '[["PR0AU20","POLERA MILENIAL DAMA",12],["PR0CVP0","CAMISA JOPP SLIM",3]]' && /PR0AU20 — POLERA MILENIAL DAMA — Stock: 12/.test(li.txt) && /Stock total: 15/.test(li.txt), 'la lista a enviar lleva código 7, descripción y stock');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
