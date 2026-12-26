@@ -655,6 +655,34 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(di.total, 'la fila de total de la tabla de tallas se lee (blanco sobre negro)');
     ok(di.caja === 'rgb(255, 255, 153)|rgb(255, 128, 0)|rgb(0, 255, 255)|rgb(0, 255, 0)', 'los cuadros de precio conservan los colores de la caja ' + di.caja);
 
+    console.log('32. Inicio por grupos, menú corto y edad del stock');
+    const od = await pag.evaluate(() => {
+        const vis = e => !!e && getComputedStyle(e).display !== 'none', r = {}, oV = pVendPuede;
+        const grupos = () => [...document.querySelectorAll('#pantalla-modo .pv-gr')].filter(h => h.style.display !== 'none').map(h => h.textContent).join('|');
+        pModulosRol(); r.todos = grupos();
+        pVendPuede = m => m === 'stock' || m === 'asis'; pModulosRol(); r.pocos = grupos();
+        r.ocultos = [...document.querySelectorAll('#pantalla-modo .btn-modo')].filter(b => b.style.display !== 'none').map(b => b.querySelector('.tit').textContent).join('|');
+        pVendPuede = oV; pModulosRol();
+        seleccionarModo('stock'); const m = document.getElementById('menuContent'); m.style.display = 'none'; toggleMenu();
+        r.corto = vis(document.getElementById('btn-stock-buscar')) && !vis(document.getElementById('btn-stock-borrar')) && !vis(document.getElementById('pv-m-respaldos'));
+        document.getElementById('pv-m-mas').click();
+        r.largo = vis(document.getElementById('btn-stock-borrar')) && vis(document.getElementById('pv-m-respaldos')) && vis(document.getElementById('btn-stock-export')) && m.style.display === 'block';
+        toggleMenu();
+        const a = new Date(2026, 11, 26, 9, 0).getTime();
+        csStockTs = Date.now() - 3 * 86400000; const oB = csStockDB; csStockDB = { PR0AU20: { desc: 'X', colors: [{ total: 2 }] } }; csSetBadge(1);
+        const bg = document.getElementById('cs-db-badge'); r.viejo = getComputedStyle(bg).backgroundColor + ' ' + bg.textContent; csStockDB = oB; volverSelector();
+        const ac = document.getElementById('pv-act-stock'); r.atajo = vis(ac) && ac.classList.contains('pv-viejo') && /hace 3 días/.test(ac.textContent);
+        ac.click(); r.carga = modoActual === 'stock' && document.getElementById('modal-subcarga').style.display === 'flex'; cerrarSubCarga(); csStockTs = 0;
+        r.edad = [pvEdadStock(new Date(2026, 11, 26, 8, 15).getTime(), a).txt, pvEdadStock(new Date(2026, 11, 25, 20, 5).getTime(), a).txt, pvEdadStock(new Date(2026, 11, 23, 23, 0).getTime(), a).txt].join('|');
+        return r;
+    });
+    ok(od.todos === 'Precios, stock y conteo|Atender clientes|Equipo y datos', 'inicio agrupado por tarea ' + od.todos);
+    ok(od.pocos === 'Precios, stock y conteo|Equipo y datos' && od.ocultos === 'CONSULTAR PRECIO Y STOCK|ASISTENCIA', 'se respeta lo que el administrador oculta (y el grupo vacío no sale) ' + JSON.stringify(od));
+    ok(od.atajo && od.carga, 'atajo Actualizar stock: muestra la edad y abre la carga ' + JSON.stringify(od));
+    ok(od.viejo === 'rgb(255, 224, 178) 2 prendas · ⚠️ stock de hace 3 días', 'aviso de stock viejo en naranja legible ' + od.viejo);
+    ok(od.corto && od.largo, 'menú corto; "Más opciones" muestra el resto');
+    ok(od.edad === 'hoy 08:15|ayer 20:05|hace 3 días', 'edad del stock en palabras ' + od.edad);
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
