@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.30 — 26/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.31 — 26/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.30 — 26/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.31 — 26/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -11614,7 +11614,7 @@ let _syCarpAvisado = null;
         if (_syCarpAvisado === null) { _syCarpAvisado = v; return; }   // primera lectura: no avisar lo viejo
         if (v > _syCarpAvisado) {
             _syCarpAvisado = v;
-            if (syMeta.carpetasPorN && sySes && syMeta.carpetasPorN !== sySes.n) { if (pPuede('cargar')) showToast('📁 ' + syMeta.carpetasPorN + ' subió bases a "' + (syMeta.carpetasN || '') + '". Ábrelas en el inicio → 📁 Bases compartidas.', '#1565C0', 5000); }
+            if (syMeta.carpetasPorN && sySes && syMeta.carpetasPorN !== sySes.n) { if (pPuede('cargar')) showToast('📁 ' + syMeta.carpetasPorN + ' subió bases a "' + (syMeta.carpetasN || '') + '". Ábrelas con 📂 en Inventario o en Consultar.', '#1565C0', 5000); }
             const m = document.getElementById('sy-modal'); if (m && m.style.display === 'flex' && m.dataset.vista === 'carpetas') syVistaCarpetas(true);
         }
     };
@@ -18923,6 +18923,141 @@ async function pvListaTexto() {
         nombre('p-op-envbases', pPuede('publicar') ? 'Enviar a todos' : 'Recibir lo último');
         document.querySelectorAll('#pantalla-modo .pv-junto').forEach(f => { f.style.display = [...f.children].some(b => b.style.display !== 'none') ? '' : 'none'; });
         pvGruposInicio();
+        return r;
+    };
+    pNubeHomePintar();
+})();
+
+// ════════════════ 34. CARGAR DE FRENTE DESDE CADA MÓDULO (v28.31) ════════════════
+// Inventario → abre de frente GUÍAS e INVENTARIO. Consultar → abre de frente STOCK y MEMORÁNDUM.
+// Al tocar CARGAR se carga solo, según la carpeta y el nombre. Solo si no queda claro qué es
+// (memorándum o precios por mayor) se pregunta. Sin nube se usa la ventana de siempre.
+let _pvCarpMod = '';
+const PV_CARP_MOD = {
+    comp: { modo: 'comp', re: /GUIA|INVENTARIO/, tit: '📂 GUÍAS E INVENTARIOS', ops: [['guia-comp', 'Lista o guía']] },
+    cs: { modo: 'stock', re: /STOCK|MEMO|PRECIO/, tit: '📂 STOCK Y MEMORÁNDUMS', ops: [['guia-cs', 'Stock'], ['precios', 'Memorándum'], ['preciosMayor', 'Por mayor']] }
+};
+function pvTipoDeArchivo(mod, carpeta, archivo) {
+    if (mod === 'comp') return 'guia-comp';
+    const N = _syNormN(archivo), memo = /MEMO/.test(N), may = /MAYOR/.test(N);
+    if (memo && !may) return 'precios';
+    if (may && !memo) return 'preciosMayor';
+    return !memo && !may && /STOCK/.test(_syNormN(carpeta)) ? 'guia-cs' : '';
+}
+function pvCargarModulo(mod) {   // atajos del inicio: entra al módulo y abre sus carpetas
+    const m = PV_CARP_MOD[mod].modo;
+    seleccionarModo(m); if (modoActual === m) abrirSubCarga(mod);
+}
+(function() {
+    const st = document.createElement('style'); st.id = 'v2831-cargar';
+    st.textContent = `
+    #sy-body .pv-equipo { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; font:700 13px Inter,sans-serif; color:var(--d-tinta); }
+    #sy-body .pv-equipo > span { flex:1 0 100%; }
+    #sy-body .pv-equipo button { flex:1 1 0; min-height:44px; padding:6px; border:1.5px solid #1B5E20; border-radius:10px; background:var(--d-carta); color:#1B5E20; font:800 13px Inter,sans-serif; cursor:pointer; }
+    body.modo-oscuro #sy-body .pv-equipo button { border-color:#66BB6A; }
+    html body #pantalla-modo .pv-junto.pv-uno { gap:0; }
+    html body #pantalla-modo .pv-junto.pv-dos .p-nube-op { padding:7px 10px !important; gap:8px !important; }
+    html body #pantalla-modo .pv-junto.pv-dos .p-nube-op:first-child { border-radius:0 0 0 var(--d-r) !important; }
+    html body #pantalla-modo .pv-junto.pv-dos .p-nube-op:last-child { border-radius:0 0 var(--d-r) 0 !important; border-left:0 !important; }
+    html body .header-app #pv-h-cargar { display:none; }
+    html body .header-app #pv-h-cargar.on { display:inline-flex; align-items:center; justify-content:center; min-width:42px; font-size:17px !important; }
+    @media (max-width:520px) { html body .header-app.pv-con-carga .header-logo { display:none !important; } html body .header-app.pv-con-carga .badge-modo { border-left:0 !important; margin-left:0 !important; padding-left:0 !important; font-size:18px !important; } }
+    `;
+    document.head.appendChild(st);
+
+    // ── "Cargar" en el módulo → sus carpetas, de frente ──
+    const _as = abrirSubCarga;
+    abrirSubCarga = function(mod) {
+        if (!PV_CARP_MOD[mod] || typeof syActivo !== 'function' || !syActivo()) return _as.apply(this, arguments);
+        if (!pPuede('cargar')) return syDenegar();
+        _syTipoPedido = ''; _pvCarpMod = mod; _syCarpAbiertas.clear();
+        _pvCarpAbrir = true;
+        return syVistaCarpetas(true);
+    };
+    let _pvCarpAbrir = false;
+    const _vc = syVistaCarpetas;
+    syVistaCarpetas = async function() {
+        const cfg0 = PV_CARP_MOD[_pvCarpMod];
+        let r = await _vc.apply(this, arguments);
+        const cfg = PV_CARP_MOD[_pvCarpMod], m = document.getElementById('sy-modal'), b = document.getElementById('sy-body');
+        if (!cfg || cfg !== cfg0 || !m || m.style.display === 'none' || m.dataset.vista !== 'carpetas') return r;
+        if (_pvCarpAbrir) {   // primera vez: las carpetas del módulo ya abiertas
+            _pvCarpAbrir = false;
+            Object.entries(syCarpetas || {}).forEach(([cid, c]) => { if (cfg.re.test(_syNormN(c.n)) && Object.keys(c.files || {}).length) _syCarpAbiertas.add(cid); });
+            r = await _vc.call(this, false);
+        }
+        document.getElementById('sy-tit').textContent = cfg.tit;
+        let ocultas = 0;
+        b.querySelectorAll('details.sy-card').forEach(d => {
+            const cid = ((d.getAttribute('ontoggle') || '').match(/add\('([^']+)'\)/) || [])[1], c = (syCarpetas || {})[cid];
+            if (c && !cfg.re.test(_syNormN(c.n))) { d.style.display = 'none'; ocultas++; }
+        });
+        // lo que es de administrar carpetas (crear, subir en general) queda en "Todas las carpetas"
+        const nueva = b.querySelector('[onclick="syNuevaCarpeta()"]');
+        if (nueva) { const g = nueva.parentNode; if (g.nextElementSibling && g.nextElementSibling.classList.contains('sy-p')) g.nextElementSibling.style.display = 'none'; g.style.display = 'none'; }
+        b.querySelectorAll('[onclick^="_sySelCarpeta"]').forEach(x => { x.parentNode.style.display = 'none'; });
+        const gua = b.querySelector('[onclick="syGuardarTodoCelular()"]'); if (gua) b.appendChild(gua);   // al final: primero los archivos
+        if (!b.querySelector('.pv-equipo') && document.getElementById('sy-cq')) {
+            const e = document.createElement('div'); e.className = 'pv-equipo';
+            e.innerHTML = '<span>📱 ¿El archivo está en este equipo?</span>' + cfg.ops.map(([t, n]) => '<button type="button" onclick="pvCargarEquipo(\'' + t + '\')">' + n + '</button>').join('');
+            b.insertBefore(e, document.getElementById('sy-cq'));
+            if (ocultas) { const o = document.createElement('button'); o.type = 'button'; o.id = 'pv-carp-todas'; o.className = 'sy-btn sy-sec'; o.textContent = 'Ver todas las carpetas'; o.onclick = () => { _pvCarpMod = ''; syVistaCarpetas(false); }; b.appendChild(o); }
+        }
+        return r;
+    };
+    window.pvCargarEquipo = function(t) {
+        // se cierra al elegir el archivo; si cancela, las carpetas siguen a la vista
+        _pvEquipo = true; return pCargarLocal(t);
+    };
+    let _pvEquipo = false;
+    const _dp = driveProcesar;
+    driveProcesar = function() { if (_pvEquipo) { _pvEquipo = false; try { syCerrarModal(); } catch(e) {} } return _dp.apply(this, arguments); };
+    const _cc = syCargarDeCarpeta;
+    syCargarDeCarpeta = function(cid, fid) {
+        const f = (((syCarpetas || {})[cid] || {}).files || {})[fid];
+        if (_pvCarpMod && f && !_syTipoPedido) {
+            if (!pPuede('cargar')) return syDenegar();
+            const t = pvTipoDeArchivo(_pvCarpMod, syCarpetas[cid].n, (f.p || '') + ' ' + f.n);
+            if (t) return _syCargarDeCarpetaTipo(cid, fid, t);
+        }
+        return _cc.apply(this, arguments);
+    };
+    const _ac = syAbrirCarpetas;
+    syAbrirCarpetas = function() { _pvCarpMod = ''; return _ac.apply(this, arguments); };
+    const _pc = pvCargarDeCarpetas;
+    pvCargarDeCarpetas = function() { _pvCarpMod = ''; return _pc.apply(this, arguments); };
+    const _cm = syCerrarModal;
+    syCerrarModal = function() { _pvCarpMod = ''; _pvEquipo = false; return _cm.apply(this, arguments); };
+
+    // ── Inicio: cada carga con su módulo ──
+    const act = document.getElementById('pv-act-stock');
+    if (act) { act.querySelector('b').textContent = 'Cargar stock y memos'; pvActualizarStock = () => pvCargarModulo('cs'); }
+    const oc = document.getElementById('p-op-conteo'), panel = document.getElementById('p-nube-panel'), ob = document.getElementById('p-op-bases');
+    if (oc && oc.parentNode.classList.contains('pv-junto')) {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'pv-act-guias'; b.className = 'p-nube-op'; b.onclick = () => pvCargarModulo('comp');
+        b.innerHTML = '<span><svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3zM12 17v-6M9.500 13.500L12 11l2.500 2.500"/></svg></span><span>Cargar guías e inventarios</span>';
+        oc.parentNode.insertBefore(b, oc);
+    }
+    if (ob && panel) {
+        panel.insertBefore(ob, panel.firstChild);
+        const s = ob.querySelector(':scope > span:last-child'); s.firstChild.nodeValue = 'Todas las carpetas'; s.querySelector('small').textContent = 'Subir, ordenar y borrar archivos';
+    }
+    // ── Dentro del módulo: 📂 arriba, sin abrir el menú ──
+    const mb = document.querySelector('.header-app .btn-menu');
+    const h = document.createElement('button'); h.type = 'button'; h.id = 'pv-h-cargar'; h.className = 'btn-cambio'; h.title = 'Cargar archivo'; h.setAttribute('aria-label', 'Cargar archivo'); h.textContent = '📂';
+    h.onclick = () => abrirSubCarga(modoActual === 'comp' ? 'comp' : 'cs');
+    mb.parentNode.insertBefore(h, mb.parentNode.firstChild);
+    const puede = () => !(typeof syActivo === 'function' && syActivo()) || pPuede('cargar');
+    const pintar = () => { const on = (modoActual === 'comp' || modoActual === 'stock') && puede(); h.classList.toggle('on', on); h.closest('.header-app').classList.toggle('pv-con-carga', on); };
+    const _sm = seleccionarModo;
+    seleccionarModo = function() { const r = _sm.apply(this, arguments); pintar(); return r; };
+    const _pn = pNubeHomePintar;
+    pNubeHomePintar = function() {
+        const g = document.getElementById('pv-act-guias');
+        if (g) g.style.display = pVendPuede('comp') && puede() ? '' : 'none';
+        const r = _pn.apply(this, arguments);
+        if (g) g.parentNode.classList.toggle('pv-dos', g.style.display !== 'none' && oc.style.display !== 'none');
+        pintar();
         return r;
     };
     pNubeHomePintar();
