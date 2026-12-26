@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.27 — 23/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.28 — 26/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.27 — 23/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.28 — 26/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -18599,5 +18599,193 @@ async function pvListaTexto() {
     #cr-table-outer table td.cs-td-total, #cr-table-outer table th.cs-th-total { padding: 5px 3px !important; font-size: 14px !important; }
     `;
     document.head.appendChild(st);
+})();
+
+// ════════════════ 31. DISEÑO RENOVADO (v28.28) ════════════════
+// Solo apariencia: no cambia datos, textos ni funciones. Pensado para usar de DÍA en la tienda:
+// superficies planas, contraste alto, un solo rojo (marca y acción) y un mismo juego de íconos.
+// Se respeta lo que ya se pidió: colores de los cuadros de precio iguales a la caja, letras en
+// negrita y tabla de tallas compacta.
+(function() {
+    const st = document.createElement('style'); st.id = 'v2828-diseno';
+    st.textContent = `
+    :root { --d-tinta:#141414; --d-tinta2:#55585F; --d-rojo:#C62828; --d-linea:#DCDEE3; --d-fondo:#F1F2F4; --d-carta:#FFFFFF; --d-r:12px; }
+    body.modo-oscuro { --d-tinta:#F3F4F6; --d-tinta2:#B4B8C0; --d-linea:#3B3F48; --d-fondo:#17181B; --d-carta:#24262B; }
+    .pv-ic { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle; }
+    html body button:focus-visible, html body a:focus-visible, html body [tabindex]:focus-visible { outline:3px solid #1565C0 !important; outline-offset:2px !important; }
+
+    /* ── Inicio: franja negra de marca y lista de módulos ── */
+    html body #pantalla-modo { background:var(--d-fondo) !important; justify-content:flex-start !important; padding:0 16px 20px !important; }
+    html body #pantalla-modo::before, html body #pantalla-modo::after { display:none !important; }
+    html body #pantalla-modo > div:not(:last-of-type):empty { display:none; }
+    html body #pantalla-modo > div:nth-child(1) { display:none !important; }
+    html body #pantalla-modo #p-logo-inicio { order:0; align-self:stretch; margin:0 -16px 6px !important; padding:calc(26px + env(safe-area-inset-top)) 16px 22px !important; border-radius:0 !important; background:#000 !important; border-bottom:4px solid #E53935; box-shadow:none !important; animation:none !important; text-align:center; }
+    html body #pantalla-modo #p-logo-inicio img { width:188px !important; max-width:56vw !important; display:inline-block !important; }
+    html body #pantalla-modo > div:last-of-type { padding:0 !important; gap:8px !important; }
+    html body #pantalla-modo .d-oculto { display:none !important; }
+    html body #pantalla-modo #sel-version { order:9; margin-top:0 !important; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; color:var(--d-tinta2) !important; font-size:11.5px !important; letter-spacing:0 !important; text-transform:none !important; font-weight:600 !important; }
+    html body #pantalla-modo .logo-v { order:8; color:var(--d-tinta2) !important; font-size:12px !important; font-weight:600 !important; margin-top:8px !important; }
+    html body #pantalla-modo .btn-modo { order:1; max-width:440px !important; min-height:64px !important; padding:10px 14px !important; gap:14px !important; background:var(--d-carta) !important; border:1px solid var(--d-linea) !important; border-radius:var(--d-r) !important; box-shadow:0 1px 2px rgba(0,0,0,.05) !important; color:var(--d-tinta) !important; transform:none; }
+    html body #pantalla-modo .btn-modo::after, html body #pantalla-modo .btn-modo::before { display:none !important; }
+    html body #pantalla-modo .btn-modo:active { background:#FDECEA !important; border-color:#E53935 !important; }
+    html body.modo-oscuro #pantalla-modo .btn-modo:active { background:#3A2022 !important; }
+    html body #pantalla-modo .btn-modo > div:first-child { width:42px !important; height:42px !important; min-width:42px !important; border-radius:10px !important; background:#141414 !important; color:#fff !important; box-shadow:none !important; }
+    html body.modo-oscuro #pantalla-modo .btn-modo > div:first-child { background:#0B0B0C !important; }
+    html body #pantalla-modo .btn-modo > div:first-child .pv-ic { width:23px; height:23px; }
+    html body #pantalla-modo .btn-modo .txt { flex:1 !important; min-width:0; }
+    html body #pantalla-modo .btn-modo .tit { font-size:21px !important; color:var(--d-tinta) !important; letter-spacing:.7px !important; line-height:1.1 !important; }
+    html body #pantalla-modo .btn-modo > span:last-child { color:var(--d-rojo) !important; font-size:26px !important; line-height:1; margin-left:auto; }
+    html body.modo-oscuro #pantalla-modo .btn-modo > span:last-child { color:#FF8A80 !important; }
+    html body #pantalla-modo #p-nube-home { order:2; max-width:440px !important; margin:6px auto 0 !important; }
+    html body #pantalla-modo #btn-instalar-app { order:3; max-width:440px !important; }
+    html body #p-nube-btn { min-height:64px; background:#141414 !important; border-radius:var(--d-r) !important; box-shadow:none !important; padding:10px 14px !important; gap:14px !important; }
+    html body.modo-oscuro #p-nube-btn { background:#0B0B0C !important; border:1px solid var(--d-linea) !important; }
+    html body #p-nube-btn > span:first-child { width:42px; display:flex; justify-content:center; }
+    html body #p-nube-btn > span:first-child .pv-ic { width:25px; height:25px; }
+    html body #p-nube-btn .t { font:400 21px 'Bebas Neue',Barlow,sans-serif !important; letter-spacing:.7px !important; line-height:1.1 !important; }
+    html body #p-nube-btn .d { font-size:12.5px !important; opacity:1 !important; color:#D5D7DC; }
+    html body #p-nube-home.abierto #p-nube-btn { border-radius:12px 12px 0 0 !important; }
+    html body #p-nube-panel { margin-top:0 !important; padding-top:4px !important; background:var(--d-carta) !important; border:1px solid var(--d-linea); box-shadow:none !important; border-radius:0 0 var(--d-r) var(--d-r) !important; }
+    html body .p-nube-op { background:var(--d-carta) !important; border:0 !important; border-bottom:1px solid var(--d-linea) !important; border-radius:0 !important; margin:0 !important; min-height:56px; color:var(--d-tinta) !important; }
+    html body .p-nube-op small { font-size:12px !important; color:var(--d-tinta2) !important; }
+
+    /* ── Ingreso ── */
+    html body #sy-login { background:var(--d-fondo) !important; }
+    html body .sy-lbox { border:1px solid var(--d-linea); border-radius:16px !important; box-shadow:0 2px 10px rgba(0,0,0,.06) !important; }
+    html body .sy-lsub { letter-spacing:.2px !important; text-transform:none !important; font-size:14px !important; line-height:1.35; }
+    html body.modo-oscuro .sy-lsub { color:var(--d-tinta2); }
+    html body .sy-btn { min-height:46px; }
+    html body .sy-lfoot, html body .sy-lu span { color:var(--d-tinta2) !important; }
+
+    /* ── Cabecera ── */
+    html body .header-app { box-shadow:none !important; background:#0B0B0C !important; }
+    html body .header-app .badge-modo { background:none !important; box-shadow:none !important; padding:0 0 0 9px !important; margin-left:9px !important; border-left:2px solid #E53935; border-radius:0 !important; font:400 17px 'Bebas Neue',Barlow,sans-serif !important; letter-spacing:.8px !important; color:#fff !important; line-height:1.1 !important; }
+    html body .header-app .btn-menu, html body .header-app .btn-cambio, html body .header-app .btn-modo-luz { min-height:42px !important; border-radius:10px !important; box-shadow:none !important; }
+    html body .header-app .btn-modo-luz { min-width:42px; }
+    html body .header-app .btn-menu { background:#D32F2F !important; }
+
+    /* ── Menú ☰ ── */
+    html body .menu-dropdown.menu-dropdown { background:var(--d-carta) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; border:1px solid var(--d-linea) !important; border-top:3px solid #E53935 !important; border-radius:0 0 14px 14px !important; box-shadow:0 14px 34px rgba(0,0,0,.24) !important; }
+    html body:not(.modo-oscuro) .menu-dropdown { --rojo-light:#C62828; }
+    html body .menu-dropdown > button { background:none !important; color:var(--d-tinta); font-size:14.5px !important; min-height:48px; border-bottom:1px solid var(--d-linea) !important; }
+    html body .menu-dropdown > button:active { background:#FDECEA !important; }
+    html body.modo-oscuro .menu-dropdown > button:active { background:#3A2022 !important; }
+    html body .menu-dropdown > button .pv-ic { margin-right:2px; color:var(--d-tinta2); }
+    html body .menu-dropdown > button[style*="rojo-light"] .pv-ic, html body .menu-dropdown > .menu-btn-danger .pv-ic { color:currentColor; }
+    html body:not(.modo-oscuro) .menu-dropdown > .menu-btn-danger { color:#C62828 !important; }
+    html body .menu-dropdown .menu-section { background:var(--d-fondo) !important; color:var(--d-tinta) !important; font-size:16px !important; letter-spacing:.8px !important; }
+    html body .menu-dropdown .menu-section .pv-ic { width:17px; height:17px; margin-right:8px; color:var(--d-rojo); }
+    html body.modo-oscuro .menu-dropdown .menu-section .pv-ic { color:#FF8A80; }
+
+    /* ── Tablas y paneles ── */
+    html body .panel, html body .progress-box, html body .alm-card { box-shadow:none !important; border:1px solid var(--d-linea) !important; }
+    html body .panel td { font-variant-numeric:tabular-nums; }
+    html body #scanner { box-shadow:none !important; border-width:2px !important; }
+    html body #scanner:focus { box-shadow:0 0 0 3px rgba(229,57,53,.22) !important; }
+    html body:not(.modo-oscuro) input::placeholder { color:#666A72 !important; opacity:1; }
+
+    /* ── Pie del conteo: números y etiquetas alineados ── */
+    html body #comp-progress-box { padding:10px 12px !important; }
+    html body #comp-progress-box > div:first-child button { min-height:46px; border-radius:10px !important; font-size:14px !important; }
+    html body #comp-progress-box .stats-grid { align-items:stretch; margin:8px 0 8px !important; }
+    html body #comp-progress-box .stats-grid > div { display:flex; flex-wrap:wrap; justify-content:center; align-content:flex-start; align-items:baseline; gap:0 5px; text-align:center !important; border-color:var(--d-linea) !important; padding:0 4px; }
+    html body #comp-progress-box .stat-val { flex:0 0 100%; font-size:27px !important; line-height:1.05 !important; color:var(--d-tinta) !important; background:none !important; -webkit-text-fill-color:var(--d-tinta) !important; }
+    html body #comp-progress-box .stat-lab, html body #comp-progress-box .stat-sku { display:inline !important; width:auto !important; margin:0 !important; font-size:11.5px !important; letter-spacing:0 !important; text-transform:none !important; color:var(--d-tinta2) !important; font-weight:600 !important; }
+    html body #comp-progress-box .bar-bg { height:7px !important; border-radius:4px; }
+    html body #comp-progress-box #bar-fill { background:#2E7D32 !important; box-shadow:none !important; animation:none !important; border-radius:4px; }
+
+    /* ── Almacén ── */
+    html body .alm-action-bar button { box-shadow:none !important; border-radius:var(--d-r) !important; min-height:52px; background-image:none !important; }
+    html body .alm-action-bar .alm-btn-retiro { background-color:#C62828 !important; }
+    html body .alm-action-bar .alm-btn-retiro[onclick*="ingreso"] { background-color:#1B5E20 !important; }
+    html body .alm-action-bar .alm-btn-buscar { background-color:#141414 !important; }
+    html body #alm-filtro-rapido { min-height:44px; font-size:14.5px !important; border-radius:10px !important; background:var(--d-carta) !important; border:1.5px solid var(--d-linea) !important; }
+    html.pv-adm body #pv-alm-tabs button { min-height:44px; border-width:1.5px; }
+    html.pv-adm body #pv-alm-tabs button.on { box-shadow:none; }
+    @media (max-width:699px) { html.pv-adm body #alm-paneles .panel-h { display:none !important; } }
+
+    /* ── Consultar precio y stock (los colores de los cuadros NO cambian: son los de la caja) ── */
+    html body #cs-ref-precios .rp-grid { gap:4px 7px !important; }
+    html body #cs-ref-precios .rp-box { border:1px solid rgba(0,0,0,.35) !important; border-radius:7px; font-family:Inter,Arial,sans-serif !important; font-size:22px !important; font-variant-numeric:tabular-nums; padding:2px 8px !important; color:#000 !important; }
+    html body #cs-ref-precios .rp-lbl { font-family:Inter,Arial,sans-serif !important; font-size:11.5px !important; letter-spacing:-.1px; }
+    html body:not(.modo-oscuro) #cs-ref-precios .rp-lbl { color:var(--d-tinta) !important; }
+    html body #cs-ref-precios .rp-tab { border:1px solid var(--d-linea); }
+    html body #cs-ref-precios .rp-tab th { font-family:Inter,Arial,sans-serif !important; background:#E9EAED !important; border:0 !important; border-bottom:1px solid #C9CCD2 !important; padding:3px 5px !important; }
+    html body #cs-ref-precios .rp-tab td { border:0 !important; border-bottom:1px solid #E4E6EA !important; padding:3px 5px !important; font-variant-numeric:tabular-nums; }
+    html body #cs-panel-stock { border-top-color:var(--d-linea) !important; }
+    html body #cs-table-outer table { width:100% !important; box-shadow:none !important; border-radius:0 !important; }
+    html body #cs-table-outer tbody tr.cs-tr-grand.cs-tr-grand td.cs-td-color.cs-td-color, html body #cr-table-outer tbody tr.cs-tr-grand.cs-tr-grand td.cs-td-color.cs-td-color { background:#141414 !important; color:#fff !important; -webkit-text-fill-color:#fff; }
+    html body .p-lec-btn { box-shadow:none !important; }
+    html body .pv-cam-btn { box-shadow:none !important; background:#141414 !important; }
+
+    html body #cs-menu-modo-ambos, html body #cs-menu-modo-stock, html body #cs-menu-modo-precios { text-align:center !important; justify-content:center !important; }
+    /* Modo oscuro: textos que no se leían */
+    html body.modo-oscuro #cs-ref-precios .rp-grid > div:first-child .rp-box { background:#FFFF99 !important; }
+    html body.modo-oscuro .p-lec-btn { background:#24262B !important; border-color:#5A5F69 !important; }
+    html body.modo-oscuro .p-lec-btn.on { background:#1B5E20 !important; }
+    html body.modo-oscuro #cs-name-search, html body.modo-oscuro #tk-name-search { background:#24262B !important; }
+    html body.modo-oscuro #cs-table-outer table td.cs-td-pos { color:#90CAF9 !important; }
+    html body.modo-oscuro #comp-progress-box .bar-bg { background:#3B3F48 !important; }
+
+    /* ── Ventanas y botones principales ── */
+    html body.modo-oscuro [style*="background: rgb(242, 242, 244)"], html body.modo-oscuro [style*="background:#F2F2F4"] { background:#17181B !important; }
+    html body #pv-lista-wa, html body .sy-btn.sy-wa { background:#0B7A3B !important; }
+    html body .panel th:last-child { padding-right:8px !important; }
+    @media (max-width:379px) { html body .header-app .badge-modo { font-size:14.5px !important; padding-left:7px !important; margin-left:7px !important; } html body .header-app .header-logo img { max-width:78px; height:auto !important; } }
+    html body .btn-vacio, html body button[onclick^="abrirSubCarga"]:not([id^="btn-carga"]) { background:#C62828 !important; box-shadow:none !important; }
+    html body .p-busq-fila { min-width:0; }
+    html body .sub-op { border-radius:var(--d-r) !important; }
+    html body #toast { border-radius:10px !important; }
+    @media (prefers-reduced-motion:reduce) { html body *, html body *::before, html body *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+    `;
+    document.head.appendChild(st);
+
+    // Un solo juego de íconos (trazo) en lugar de los emojis del inicio y del menú
+    const P = {
+        lista:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>',
+        tienda:'<path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>',
+        etiqueta:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1"/>',
+        ticket:'<path d="M5 3h14v18l-2.5-1.7L14 21l-2-1.7L10 21l-2.5-1.7L5 21zM9 8h6M9 12h6"/>',
+        reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        regalo:'<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.500 3 8 3a2 2 0 0 0 0 4zM12 7s1.500-4 4-4a2 2 0 0 1 0 4z"/>',
+        nube:'<path d="M7 19a5 5 0 0 1-.5-10A6 6 0 0 1 18 10a4.500 4.500 0 0 1-.5 9z"/>',
+        carpeta:'<path d="M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+        bajar:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+        guardar:'<path d="M4 4h12l4 4v12H4zM8 4v5h7V4M8 20v-6h8v6"/>',
+        repetir:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',
+        volver:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" transform="translate(0 -3)"/>',
+        ayuda:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.600 5.600l3.500 3.500M14.900 14.900l3.500 3.500M18.400 5.600l-3.500 3.500M9.100 14.900l-3.500 3.500"/>',
+        basura:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
+        lupa:'<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+        menos:'<path d="M5 12h14"/>',
+        barras:'<path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/>',
+        alerta:'<path d="M12 3l10 18H2zM12 10v5M12 18v.01"/>',
+        libro:'<path d="M5 4a2 2 0 0 1 2-2h12v18H7a2 2 0 0 0-2 2zM5 4v18h14"/>',
+        campana:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+        ajustes:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+        candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+        personas:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/>'
+    };
+    const EMO = { '📋':'lista', '🏪':'tienda', '📦':'etiqueta', '🧾':'ticket', '⏰':'reloj', '🎁':'regalo', '☁️':'nube', '📂':'carpeta', '📁':'carpeta', '📥':'bajar',
+        '💾':'guardar', '🔁':'repetir', '🔄':'repetir', '↩️':'volver', '🛟':'ayuda', '🗑️':'basura', '🔍':'lupa', '−':'menos', '📊':'barras', '⚠️':'alerta', '📚':'libro',
+        '🔔':'campana', '⚙️':'ajustes', '🔐':'candado', '🏷️':'etiqueta', '👥':'personas' };
+    const svg = n => '<svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>';
+    // Cambia el emoji del comienzo por su ícono; si el texto se vuelve a escribir, se puede repetir sin problema
+    function icono(el) {
+        const t = el && el.firstChild; if (!t || t.nodeType !== 3) return;
+        const s = t.nodeValue.replace(/^\s+/, ''), k = Object.keys(EMO).find(e => s.startsWith(e)); if (!k) return;
+        t.nodeValue = s.slice(k.length).replace(/^\s+/, '');
+        el.insertAdjacentHTML('afterbegin', svg(EMO[k]));
+    }
+    function menuIconos() { document.querySelectorAll('#menuContent > button, #menuContent > .menu-section').forEach(icono); }
+    function inicio() {
+        document.querySelectorAll('#pantalla-modo .btn-modo > div:first-child, #p-nube-btn > span:first-child, .p-nube-op > span:first-child').forEach(icono);
+        // "Auditoría & inventario" y "Selecciona el modo" no hacen falta: se ve solo
+        document.querySelectorAll('#pantalla-modo .logo-sub, #pantalla-modo .logo-selector').forEach(e => { if (e.parentElement) e.parentElement.classList.add('d-oculto'); });
+        const l = document.getElementById('btn-luzoscura'); if (l) l.setAttribute('aria-label', 'Cambiar entre modo claro y oscuro');
+    }
+    inicio(); menuIconos();
+    const _tm = toggleMenu;
+    toggleMenu = function() { menuIconos(); return _tm.apply(this, arguments); };
 })();
 </script>

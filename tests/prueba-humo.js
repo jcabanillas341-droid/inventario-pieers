@@ -636,6 +636,25 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(li.menu && li.nRes === 2 && li.nPeg === 2 && JSON.stringify(li.sel) === '["PR0AU20","PR0CVP0"]' && li.guard === JSON.stringify(li.sel) && li.n === '(2)', 'busca por descripción, acepta varios códigos pegados, agrega/quita y guarda la lista ' + JSON.stringify(li));
     ok(JSON.stringify(li.filas) === '[["PR0AU20","POLERA MILENIAL DAMA",12],["PR0CVP0","CAMISA JOPP SLIM",3]]' && /PR0AU20 — POLERA MILENIAL DAMA — Stock: 12/.test(li.txt) && /Stock total: 15/.test(li.txt), 'la lista a enviar lleva código 7, descripción y stock');
 
+    console.log('31. Diseño renovado: legible y sin perder nada');
+    const di = await pag.evaluate(() => {
+        const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+        const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+        const oP = csPreciosDB, oM = csPreciosMayorDB, r = {};
+        r.mods = [...document.querySelectorAll('#pantalla-modo .btn-modo')].every(b => b.querySelector('svg.pv-ic') && b.querySelector('.tit').textContent.trim());
+        r.nMods = document.querySelectorAll('#pantalla-modo .btn-modo').length;
+        const t = document.createElement('div'); t.id = 'cs-table-outer'; t.innerHTML = '<table><tbody><tr><td>x</td></tr><tr class="cs-tr-grand"><td class="cs-td-color">2 color(es)</td></tr></tbody></table>'; document.body.appendChild(t);
+        const g = getComputedStyle(t.querySelector('.cs-td-color')); r.total = con(g.color, g.backgroundColor) > 7; t.remove();
+        csPreciosDB = { PR0AU20: { etiqueta: 99, menor: 79, mayor: 0, libros: [], promos: [] } }; csPreciosMayorDB = {};
+        try { csRenderPrecios('PR0AU20'); } catch(e) {}
+        r.caja = [...document.querySelectorAll('#cs-ref-precios .rp-box')].map(b => getComputedStyle(b).backgroundColor).join('|');
+        csPreciosDB = oP; csPreciosMayorDB = oM;
+        return r;
+    });
+    ok(di.mods && di.nMods === 6, 'los 6 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
+    ok(di.total, 'la fila de total de la tabla de tallas se lee (blanco sobre negro)');
+    ok(di.caja === 'rgb(255, 255, 153)|rgb(255, 128, 0)|rgb(0, 255, 255)|rgb(0, 255, 0)', 'los cuadros de precio conservan los colores de la caja ' + di.caja);
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
