@@ -683,6 +683,21 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(od.corto && od.largo, 'menú corto; "Más opciones" muestra el resto');
     ok(od.edad === 'hoy 08:15|ayer 20:05|hace 3 días', 'edad del stock en palabras ' + od.edad);
 
+    console.log('33. Lo compartido, junto a su módulo');
+    const ju = await pag.evaluate(() => {
+        const oV = pVendPuede, oP = pPuede, r = {}, fila = id => document.getElementById(id).parentNode;
+        const vis = () => ['p-op-bases', 'p-op-envbases', 'p-op-conteo', 'p-op-alm'].filter(id => document.getElementById(id).style.display !== 'none' && fila(id).style.display !== 'none').join('|');
+        pModulosRol(); r.todo = vis();
+        r.lugar = fila('p-op-bases').previousElementSibling.id === 'pv-act-stock' && fila('p-op-conteo').previousElementSibling.classList.contains('btn-comp') && fila('p-op-alm').previousElementSibling.classList.contains('btn-alm');
+        r.nube = [...document.querySelectorAll('#p-nube-panel .p-nube-op')].some(b => b.id === 'p-op-nube') && !document.querySelector('#p-nube-panel #p-op-bases');
+        pVendPuede = m => m === 'stock'; pPuede = () => false; pModulosRol(); r.vend = vis(); r.txt = document.getElementById('p-op-envbases').textContent;
+        pVendPuede = m => m === 'asis'; pModulosRol(); r.nada = vis(); r.tit = document.querySelector('#pantalla-modo .pv-gr').style.display !== 'none';
+        pVendPuede = oV; pPuede = oP; pModulosRol();
+        return r;
+    });
+    ok(ju.lugar && ju.nube && ju.todo === 'p-op-bases|p-op-envbases|p-op-conteo|p-op-alm', 'bases bajo Consultar, conteo bajo Inventario y almacén bajo Almacén ' + JSON.stringify(ju));
+    ok(!/conteo|alm/.test(ju.vend) && /Recibir lo último/.test(ju.txt) && ju.nada === 'p-op-bases' && ju.tit, 'al ocultar un módulo se oculta su parte compartida; las carpetas siguen para quien puede cargar, con su título');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');

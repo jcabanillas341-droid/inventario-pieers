@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.29 — 26/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.30 — 26/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.29 — 26/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.30 — 26/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -11614,7 +11614,7 @@ let _syCarpAvisado = null;
         if (_syCarpAvisado === null) { _syCarpAvisado = v; return; }   // primera lectura: no avisar lo viejo
         if (v > _syCarpAvisado) {
             _syCarpAvisado = v;
-            if (syMeta.carpetasPorN && sySes && syMeta.carpetasPorN !== sySes.n) { if (pPuede('cargar')) showToast('📁 ' + syMeta.carpetasPorN + ' subió bases a "' + (syMeta.carpetasN || '') + '". Ábrelas en el inicio → Nube → 📁 Bases compartidas.', '#1565C0', 5000); }
+            if (syMeta.carpetasPorN && sySes && syMeta.carpetasPorN !== sySes.n) { if (pPuede('cargar')) showToast('📁 ' + syMeta.carpetasPorN + ' subió bases a "' + (syMeta.carpetasN || '') + '". Ábrelas en el inicio → 📁 Bases compartidas.', '#1565C0', 5000); }
             const m = document.getElementById('sy-modal'); if (m && m.style.display === 'flex' && m.dataset.vista === 'carpetas') syVistaCarpetas(true);
         }
     };
@@ -18818,7 +18818,7 @@ async function pvListaTexto() {
     document.head.appendChild(st);
 
     // ── Inicio por grupos ──
-    const GR = [['Precios, stock y conteo', ['.btn-stock-mod', '#pv-act-stock', '.btn-comp', '.btn-alm']], ['Atender clientes', ['.btn-ticket-mod', '.btn-afi-mod']], ['Equipo y datos', ['.btn-asis-mod', '#p-nube-home']]];
+    const GR = [['Precios, stock y conteo', ['.btn-stock-mod', '#pv-act-stock', '.pv-junto', '.btn-comp', '.btn-alm']], ['Atender clientes', ['.btn-ticket-mod', '.btn-afi-mod']], ['Equipo y datos', ['.btn-asis-mod', '#p-nube-home']]];
     const pm = document.getElementById('pantalla-modo'), pie = pm && (document.getElementById('btn-instalar-app') || pm.querySelector('.logo-v'));
     // Atajo para lo que se hace todos los días: actualizar el stock (solo quien puede cargar bases)
     if (pie) {
@@ -18885,5 +18885,46 @@ async function pvListaTexto() {
     pvGruposInicio();
     const _vs = volverSelector;
     volverSelector = function() { const r = _vs.apply(this, arguments); pvPintarEdadStock(); return r; };
+})();
+
+// ════════════════ 33. CADA COSA COMPARTIDA JUNTO A SU MÓDULO (v28.30) ════════════════
+// Bases y envío → bajo Consultar · Conteo compartido → bajo Inventario · Almacén compartido → bajo Almacén.
+// Son los MISMOS botones (mismo id y misma función): quién los ve lo sigue decidiendo pNubeHomePintar
+// con los permisos que pone el administrador. En la nube quedan cuenta, usuarios y respaldo.
+(function() {
+    const pm = document.getElementById('pantalla-modo'), act = document.getElementById('pv-act-stock'); if (!pm || !act) return;
+    const st = document.createElement('style'); st.id = 'v2830-lugar';
+    st.textContent = `
+    html body #pantalla-modo .pv-junto { order:1; width:100%; max-width:440px; display:flex; gap:8px; }
+    html body #pantalla-modo .pv-junto .p-nube-op { flex:1 1 0; min-width:0; min-height:48px; padding:8px 12px !important; gap:9px !important; border:1px solid var(--d-linea) !important; border-radius:var(--d-r) !important; font:700 13.5px/1.2 Inter,sans-serif !important; }
+    html body #pantalla-modo .pv-junto.pv-uno { margin-top:-9px; }
+    html body #pantalla-modo .pv-junto.pv-uno .p-nube-op { min-height:46px; padding-left:23px !important; gap:21px !important; border-radius:0 0 var(--d-r) var(--d-r) !important; background:#FAFAFB !important; }
+    html body.modo-oscuro #pantalla-modo .pv-junto.pv-uno .p-nube-op { background:#1D1F23 !important; }
+    html body #pantalla-modo .btn-modo:has(+ .pv-uno:not([style*="none"])) { border-radius:var(--d-r) var(--d-r) 0 0 !important; }
+    html body #pantalla-modo .pv-junto .p-nube-op small { display:none !important; }
+    html body #pantalla-modo .pv-junto .p-nube-op:active { background:#FDECEA !important; }
+    html body.modo-oscuro #pantalla-modo .pv-junto .p-nube-op:active { background:#3A2022 !important; }
+    html body .p-nube-op > span:first-child { flex:0 0 24px; display:flex; justify-content:center; font-size:20px !important; }
+    html body #p-nube-panel #sy-chip { display:none !important; }
+    html body #p-nube-panel > .p-nube-op:last-of-type { border-bottom:0 !important; }
+    `;
+    document.head.appendChild(st);
+    const nombre = (id, t) => { const s = document.querySelector('#' + id + ' > span:last-child'); if (s && s.firstChild) s.firstChild.nodeValue = t; };
+    [[act, ['p-op-bases', 'p-op-envbases']], [pm.querySelector('.btn-comp'), ['p-op-conteo']], [pm.querySelector('.btn-alm'), ['p-op-alm']]].forEach(([ref, ids]) => {
+        if (!ref) return;
+        const f = document.createElement('div'); f.className = 'pv-junto' + (ids.length === 1 ? ' pv-uno' : '');
+        ids.forEach(id => { const b = document.getElementById(id); if (b) f.appendChild(b); });
+        ref.parentNode.insertBefore(f, ref.nextSibling);
+    });
+    const t = document.querySelector('#p-nube-btn .t'); if (t) t.textContent = 'MI CUENTA Y NUBE';
+    const _pn = pNubeHomePintar;
+    pNubeHomePintar = function() {
+        const r = _pn.apply(this, arguments);
+        nombre('p-op-envbases', pPuede('publicar') ? 'Enviar a todos' : 'Recibir lo último');
+        document.querySelectorAll('#pantalla-modo .pv-junto').forEach(f => { f.style.display = [...f.children].some(b => b.style.display !== 'none') ? '' : 'none'; });
+        pvGruposInicio();
+        return r;
+    };
+    pNubeHomePintar();
 })();
 </script>
