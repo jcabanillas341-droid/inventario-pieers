@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.32 — 26/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.33 — 27/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.32 — 26/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.33 — 27/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -10017,7 +10017,8 @@ const SY_ROLES = { admin:'Administrador', supervisor:'Supervisor', vendedor:'Ven
 const SY_ROLES_BASICOS = ['vendedor', 'cajera', 'reponedor', 'vigilante'];
 const SY_PERM  = {
     cargar:['admin','supervisor'], exportar:['admin','supervisor'], borrar:['admin','supervisor'],
-    publicar:['admin','supervisor'], config:['admin']
+    publicar:['admin','supervisor'], config:['admin'],
+    bases:['admin']   // v28.33: cargar stock/memorándums/por mayor y ENVIAR A TODOS → solo el administrador
 };
 const SY_BASES_KEYS = ['pieers_cs_db','pieers_cs_precios','pieers_cs_mayor','pieers_cs_libros_raw'];
 
@@ -10037,6 +10038,8 @@ let syAlmIds = _syJ(SY_K.almids, {});      // movimientos de almacén ya aplicad
 
 function syActivo() { return !!(syCfg && sySes); }
 function pPuede(accion) { if (!syActivo()) return true; return (SY_PERM[accion] || []).includes(sySes.r); }
+const SY_TIPOS_BASE = ['guia-cs', 'precios', 'preciosMayor'];
+function syBaseVetada(tipo) { return SY_TIPOS_BASE.includes(tipo) && !pPuede('bases'); }
 function syDenegar() { showToast('🔒 Tu usuario (' + (SY_ROLES[sySes && sySes.r] || '') + ') no tiene permiso para esto', '#B71C1C', 3000); }
 function syId(p) { return (p || '') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function syEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -10164,7 +10167,7 @@ const _syBloqueoConteo = function() {
         showToast('☁️ Estás en un conteo compartido. Sal del conteo para cargar otra guía.', '#1565C0', 3500); return false;
     }
 };
-[['abrirSubCarga','cargar',_syBloqueoConteo], ['driveAbrirModal','cargar',_syBloqueoConteo], ['csLoadPrecios','cargar'],
+[['abrirSubCarga','cargar',_syBloqueoConteo], ['driveAbrirModal','cargar',_syBloqueoConteo], ['csLoadPrecios','bases'], ['csLoadFile','bases'], ['csLoadPreciosMayor','bases'],
  ['guardarLote','exportar'], ['exportarExcel','exportar'], ['almExportar','exportar'], ['almExportarSnap','exportar'],
  ['csExportarExcel','exportar'], ['csExportarCambiosExcel','exportar'], ['almGuardarSnapshot','exportar'],
  ['resetearModulo','borrar'], ['csBorrarDB','borrar'], ['csConfirmarLimpiarPrecios','borrar'], ['csEliminarLibro','borrar'],
@@ -10896,14 +10899,14 @@ function syAbrirBases() {
     let h = '<div class="sy-card"><div class="sy-h">' + (ver ? '📦 Última versión enviada' : '⚪ Aún no se enviaron bases') + '</div>'
         + (ver ? '<div class="sy-p">Por <b>' + syEsc(syMeta.basesPorN || '') + '</b> · ' + new Date(ver).toLocaleString('es-PE') + (ver === mia ? ' · ✅ este celular la tiene' : ' · 🟠 este celular no la tiene') + '</div>' : '')
         + '<div class="sy-p">Incluye: base de stock (Consultar Precio y Stock), memorándums/libros de precios, precios por mayor y la comparación de cambios de precio.</div>'
-        + '<div class="sy-p" style="color:#1565C0;"><b>Automático:</b> cuando un supervisor o administrador carga una base de <b>stock</b>, un <b>memorándum</b> o los <b>precios por mayor</b>, se envía sola y TODOS los demás celulares la reciben solos (también tus otros equipos de administrador), sin preguntar ni recargar.</div></div>';
+        + '<div class="sy-p" style="color:#1565C0;"><b>Automático:</b> cuando el administrador carga una base de <b>stock</b>, un <b>memorándum</b> o los <b>precios por mayor</b>, se envía sola y TODOS los demás celulares la reciben solos (también tus otros equipos de administrador), sin preguntar ni recargar.</div></div>';
     if (ver && ver !== mia) h += '<button class="sy-btn" onclick="syBasesRecibir()">📥 RECIBIR BASES AHORA</button>';
-    if (pPuede('publicar')) h += '<div class="sy-card"><div class="sy-h">📤 Enviar MIS bases a todos</div><div class="sy-p">Tamaño aprox.: ' + (tam / 1048576).toFixed(1) + ' MB. Los demás celulares reciben un aviso para actualizar.</div>'
+    if (pPuede('bases')) h += '<div class="sy-card"><div class="sy-h">📤 Enviar MIS bases a todos</div><div class="sy-p">Tamaño aprox.: ' + (tam / 1048576).toFixed(1) + ' MB. Los demás celulares reciben un aviso para actualizar.</div>'
         + '<button class="sy-btn"' + (tam ? '' : ' disabled') + ' onclick="syBasesEnviar()">📤 ENVIAR A TODOS</button></div>';
     syModal('bases', h);
 }
 async function syBasesEnviar(silencioso) {
-    if (!pPuede('publicar')) return syDenegar();
+    if (!pPuede('bases')) return syDenegar();
     const boton = silencioso === 'boton'; if (boton) silencioso = false;   // v27.86: botón del inicio → envía directo, sin abrir ventana
     if (!silencioso) showLoading('Enviando stock, memorándum y precio por mayor...');
     try {
@@ -11002,7 +11005,7 @@ syIniciar();
 // Cargar un archivo desde el celular/computadora: usa exactamente el mismo
 // proceso que la carga desde Drive (misma conversión para todos los formatos).
 function pCargarLocal(tipo) {
-    if (!pPuede('cargar')) return syDenegar();
+    if (!pPuede('cargar') || syBaseVetada(tipo)) return syDenegar();
     if (syConteoId && (tipo === 'guia-comp' || tipo === 'maestro' || tipo === 'stock')) { showToast('☁️ Estás en un conteo compartido. Sal del conteo para cargar otra guía.', '#1565C0', 3500); return; }
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -11041,7 +11044,7 @@ function _syPuedeAuto() { return syActivo() && pPuede('publicar') && _syCargaRec
 // ── 1) Bases de Consultar Precio y Stock (stock, memorándum, precios por mayor) ──
 let _syAutoBT = null;
 function syAutoBases() {
-    if (!_syPuedeAuto()) return;
+    if (!_syPuedeAuto() || !pPuede('bases')) return;
     clearTimeout(_syAutoBT);
     _syAutoBT = setTimeout(async () => {
         if (!_syPuedeAuto()) return;
@@ -11549,7 +11552,8 @@ function syCargarDeCarpeta(cid, fid) {
     const enInicio = !_SY_TIPOS_MOD[modoActual];
     const mod = enInicio ? null : modoActual;
     // v27.37: desde el INICIO se elige en qué módulo cargarlo
-    const tipos = enInicio ? [['guia-comp', '📋 INVENTARIO — maestro (guía / stock)'], ['almacen', '🏪 ALMACÉN — inventario'], ['guia-alm', '🏪 ALMACÉN — guía de movimientos'], ['guia-cs', '📦 CONSULTAR — base de stock'], ['precios', '💰 CONSULTAR — memorándum de precios'], ['preciosMayor', '🏷️ CONSULTAR — precios por mayor']] : _SY_TIPOS_MOD[mod];
+    const tipos = (enInicio ? [['guia-comp', '📋 INVENTARIO — maestro (guía / stock)'], ['almacen', '🏪 ALMACÉN — inventario'], ['guia-alm', '🏪 ALMACÉN — guía de movimientos'], ['guia-cs', '📦 CONSULTAR — base de stock'], ['precios', '💰 CONSULTAR — memorándum de precios'], ['preciosMayor', '🏷️ CONSULTAR — precios por mayor']] : _SY_TIPOS_MOD[mod]).filter(([t]) => !syBaseVetada(t));
+    if (!tipos.length) return syDenegar();
     if (tipos.length === 1) return _syCargarDeCarpetaTipo(cid, fid, tipos[0][0]);
     // Sugerir el tipo según el nombre del archivo
     const carpN = _syNormN((syCarpetas[cid] || {}).n);
@@ -11560,7 +11564,7 @@ function syCargarDeCarpeta(cid, fid) {
         + '<button class="sy-btn sy-sec" onclick="syVistaCarpetas(false)">← Volver</button></div>');
 }
 async function _syCargarDeCarpetaTipo(cid, fid, tipo) {
-    if (!pPuede('cargar')) return syDenegar();
+    if (!pPuede('cargar') || syBaseVetada(tipo)) return syDenegar();
     const esComp = tipo === 'guia-comp';
     if (esComp && syConteoId) return showToast('☁️ Estás en un conteo compartido. Sal del conteo para cargar otra base.', '#1565C0', 3500);
     const f = ((syCarpetas[cid] || {}).files || {})[fid]; if (!f) return;
@@ -14724,7 +14728,8 @@ function pNubeHomeIr(q) {
     if (q === 'bases') return syAbrirCarpetas();
     if (q === 'conteo') return syAbrirConteo();
     if (q === 'envbases') {   // v27.86: un toque = enviar ya (administrador/supervisor) o recibir ya (los demás)
-        if (pPuede('publicar')) return syBasesEnviar('boton');
+        if (pPuede('bases')) return syBasesEnviar('boton');
+        if (syMeta.basesVer && !Object.keys(csStockDB || {}).length) { _syBasesRecibiendo = 0; showToast('📥 Recibiendo bases…', '#1565C0'); return syBasesAutoRecibir(); }
         if ((syMeta.basesVer || 0) > (_syJ(SY_K.basesver, 0) || 0)) { showToast('📥 Recibiendo bases…', '#1565C0'); return syBasesAutoRecibir(); }
         return showToast('✅ Ya tienes las últimas bases', '#2E7D32');
     }
@@ -17007,21 +17012,20 @@ function syRepNubeBorrar(id) {
     });
 }
 
-// ════════════════ 11. ESCANEAR CON LA CÁMARA — SOLO ADMINISTRADOR (v27.93) ════════════════
-// Aparece un botón 📷 junto a cada campo de escaneo, visible solo con la clase "pv-adm".
+// ════════════════ 11. ESCANEAR CON LA CÁMARA — TODOS LOS USUARIOS (v27.93; para todos desde v28.33) ════════════════
+// Aparece un botón 📷 junto a cada campo de escaneo de los módulos que cada usuario puede ver.
 // El código leído se entrega a la MISMA función que usa la lectora Bluetooth en cada módulo.
 // Usa el lector nativo del celular (BarcodeDetector, Chrome Android); si no existe, carga ZXing.
 (function() {
     const css = document.createElement('style');
     css.textContent = `
-    .pv-cam-btn { display: none; }
-    html.pv-adm .pv-cam-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; min-height: 42px; border: none; border-radius: 12px; background: #111; color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+    html .pv-cam-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; min-height: 42px; border: none; border-radius: 12px; background: #111; color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     .pv-cam-wrap { flex-shrink: 0; }
-    html.pv-adm .pv-cam-wrap { display: flex !important; gap: 6px; align-items: center; }
-    html.pv-adm .pv-cam-wrap.pv-cam-scanner { width: 96%; margin: 8px auto; }
-    html.pv-adm .pv-cam-wrap.pv-cam-scanner > #scanner { margin: 0 !important; }
-    html.pv-adm .pv-cam-wrap.pv-oculto { display: none !important; }
-    html.pv-adm .pv-cam-wrap > input { flex: 1; min-width: 0; margin-left: 0 !important; margin-right: 0 !important; width: auto !important; }
+    html .pv-cam-wrap { display: flex !important; gap: 6px; align-items: center; }
+    html .pv-cam-wrap.pv-cam-scanner { width: 96%; margin: 8px auto; }
+    html .pv-cam-wrap.pv-cam-scanner > #scanner { margin: 0 !important; }
+    html .pv-cam-wrap.pv-oculto { display: none !important; }
+    html .pv-cam-wrap > input { flex: 1; min-width: 0; margin-left: 0 !important; margin-right: 0 !important; width: auto !important; }
     #pv-cam { display: none; position: fixed; inset: 0; z-index: 99980; background: #000; flex-direction: column; font-family: Inter, sans-serif; }
     #pv-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     #pv-cam .pv-cam-marco { position: absolute; left: 8%; right: 8%; top: 38%; height: 22%; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); }
@@ -17102,7 +17106,6 @@ function _pvCamPantalla() {
     return m;
 }
 async function pvCamAbrir() {
-    if (!document.documentElement.classList.contains('pv-adm')) return showToast('🔒 La cámara es solo para el administrador', '#B71C1C');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showToast('❌ Este navegador no permite usar la cámara', '#c62828', 4000);
     const m = _pvCamPantalla(), video = m.querySelector('video');
     const modo = (() => { try { const r = document.getElementById('pv-reconteo'); if (r && r.style.display === 'flex') return 'RECONTEO'; return { comp: 'INVENTARIO', alm: almModo === 'retiro' ? 'RETIRO' : 'INGRESO', stock: 'CONSULTA', ticket: 'TICKET' }[modoActual] || ''; } catch(e) { return ''; } })();
@@ -17477,7 +17480,7 @@ if (typeof sySubirCarpeta === 'function') {
     const _pvSubirCarpOrig = sySubirCarpeta;
     sySubirCarpeta = function(esCarpeta, cidDest, subDest) {
         if (esCarpeta || !cidDest || subDest || !_pvEsCarpetaStock(cidDest)) return _pvSubirCarpOrig.apply(this, arguments);
-        if (!pPuede('publicar')) return syDenegar();
+        if (!pPuede('bases')) return syDenegar();
         const inp = document.createElement('input');
         inp.type = 'file'; inp.style.display = 'none';
         inp.accept = '.xlsx,.xls,.csv,.txt,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain';
@@ -18869,7 +18872,7 @@ async function pvListaTexto() {
         const e = pvEdadStock(ts);
         el.textContent = e ? e.txt : ''; a.classList.toggle('pv-viejo', !!e && e.dias >= 2);
         const nube = typeof syActivo === 'function' && syActivo();
-        a.style.display = pVendPuede('stock') && (!nube || pPuede('cargar')) ? '' : 'none';
+        a.style.display = pVendPuede('stock') && (!nube || pPuede('bases')) ? '' : 'none';
     };
     if (pie) GR.forEach(([t, sels], i) => {
         const h = document.createElement('div'); h.className = 'pv-gr'; h.dataset.g = i; h.textContent = t; h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '2');
@@ -18956,7 +18959,7 @@ async function pvListaTexto() {
     const _pn = pNubeHomePintar;
     pNubeHomePintar = function() {
         const r = _pn.apply(this, arguments);
-        nombre('p-op-envbases', pPuede('publicar') ? 'Enviar a todos' : 'Recibir lo último');
+        nombre('p-op-envbases', pPuede('bases') ? 'Enviar a todos' : 'Recibir lo último');
         document.querySelectorAll('#pantalla-modo .pv-junto').forEach(f => { f.style.display = [...f.children].some(b => b.style.display !== 'none') ? '' : 'none'; });
         pvGruposInicio();
         return r;
@@ -18995,6 +18998,7 @@ function pvCargarModulo(mod) {   // atajos del inicio: entra al módulo y abre s
     html body #pantalla-modo .pv-junto.pv-dos .p-nube-op { padding:7px 10px !important; gap:8px !important; }
     html body #pantalla-modo .pv-junto.pv-dos .p-nube-op:first-child { border-radius:0 0 0 var(--d-r) !important; }
     html body #pantalla-modo .pv-junto.pv-dos .p-nube-op:last-child { border-radius:0 0 var(--d-r) 0 !important; border-left:0 !important; }
+    html.sy-on:not(.rol-admin) #btn-carga-cs, html.sy-on:not(.rol-admin) #cs-table-outer .p-vacio-btn { display:none !important; }
     html body .header-app #pv-h-cargar { display:none; }
     html body .header-app #pv-h-cargar.on { display:inline-flex; align-items:center; justify-content:center; min-width:42px; font-size:17px !important; }
     @media (max-width:520px) { html body .header-app.pv-con-carga .header-logo { display:none !important; } html body .header-app.pv-con-carga .badge-modo { border-left:0 !important; margin-left:0 !important; padding-left:0 !important; font-size:18px !important; } }
@@ -19004,6 +19008,7 @@ function pvCargarModulo(mod) {   // atajos del inicio: entra al módulo y abre s
     // ── "Cargar" en el módulo → sus carpetas, de frente ──
     const _as = abrirSubCarga;
     abrirSubCarga = function(mod) {
+        if (mod === 'cs' && !pPuede('bases')) return syDenegar();
         if (!PV_CARP_MOD[mod] || typeof syActivo !== 'function' || !syActivo()) return _as.apply(this, arguments);
         if (!pPuede('cargar')) return syDenegar();
         _syTipoPedido = ''; _pvCarpMod = mod; _syCarpAbiertas.clear();
@@ -19047,7 +19052,7 @@ function pvCargarModulo(mod) {   // atajos del inicio: entra al módulo y abre s
     };
     let _pvEquipo = false;
     const _dp = driveProcesar;
-    driveProcesar = function() { if (_pvEquipo) { _pvEquipo = false; try { syCerrarModal(); } catch(e) {} } return _dp.apply(this, arguments); };
+    driveProcesar = function(ab, tipo) { if (syBaseVetada(tipo)) { hideLoading(); return syDenegar(); } if (_pvEquipo) { _pvEquipo = false; try { syCerrarModal(); } catch(e) {} } return _dp.apply(this, arguments); };
     const _cc = syCargarDeCarpeta;
     syCargarDeCarpeta = function(cid, fid) {
         const f = (((syCarpetas || {})[cid] || {}).files || {})[fid];
@@ -19084,7 +19089,7 @@ function pvCargarModulo(mod) {   // atajos del inicio: entra al módulo y abre s
     h.onclick = () => abrirSubCarga(modoActual === 'comp' ? 'comp' : 'cs');
     mb.parentNode.insertBefore(h, mb.parentNode.firstChild);
     const puede = () => !(typeof syActivo === 'function' && syActivo()) || pPuede('cargar');
-    const pintar = () => { const on = (modoActual === 'comp' || modoActual === 'stock') && puede(); h.classList.toggle('on', on); h.closest('.header-app').classList.toggle('pv-con-carga', on); };
+    const pintar = () => { const on = (modoActual === 'comp' && puede()) || (modoActual === 'stock' && pPuede('bases')); h.classList.toggle('on', on); h.closest('.header-app').classList.toggle('pv-con-carga', on); };
     const _sm = seleccionarModo;
     seleccionarModo = function() { const r = _sm.apply(this, arguments); pintar(); return r; };
     const _pn = pNubeHomePintar;
