@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.31 — 26/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.32 — 26/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.31 — 26/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.32 — 26/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -10474,6 +10474,7 @@ function syVistaPanel() {
             + '<select id="sy-nu-r" class="sy-in"><option value="vendedor">Vendedor</option><option value="cajera">Cajera</option><option value="reponedor">Reponedor</option><option value="vigilante">Vigilante</option><option value="supervisor">Supervisor</option><option value="admin">Administrador</option></select>'
             + '<input id="sy-nu-p" class="sy-in" placeholder="Clave 4-12" type="password" maxlength="12" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>'
             + '<button class="sy-btn" onclick="syAgregarUsuario()">➕ AGREGAR USUARIO</button></div>'
+            + '<div class="sy-p">⏰ La asistencia se controla solo a quienes están en tu Excel de horarios. Los usuarios que agregues aquí no salen en asistencia ni en los avisos de Telegram.</div>'
             + '<div class="sy-p" style="font-size:10.5px;"><b>Admin:</b> todo. <b>Supervisor:</b> cargar, exportar, crear/cerrar conteos, enviar bases. <b>Vendedor, Cajera, Reponedor y Vigilante:</b> escanear, contar, retiros/ingresos y consultar precio.</div></div>';
         h += '<button class="sy-btn sy-sec" style="color:#B71C1C;border-color:#B71C1C" onclick="mostrarConfirm(\'Desconectar\',\'¿Desconectar este celular de la nube? Los datos de la nube no se borran.\',syDesconectar)">🔌 Desconectar este celular</button>';
     }
@@ -10493,6 +10494,8 @@ async function syAgregarUsuario() {
     if (!syClaveOk(p)) return showToast('⚠️ Clave de 4 a 12 letras o números (sin espacios)', '#E65100');
     const id = syId('u');
     await _syUsuariosGuardar(id, { n, r, h: await syHash(p, id) });
+    syEncolar('PUT', 'meta/asisCfg/' + id, { h: '09:00', ex: false, on: false });   // v28.32: sin control de asistencia hasta que salga en el Excel
+    if (typeof _asiCfg !== 'undefined' && _asiCfg) _asiCfg[id] = { h: '09:00', ex: false, on: false };
     showToast('✅ Usuario ' + n + ' creado', '#2E7D32'); syVistaPanel();
 }
 function _syAdmins() { return Object.values(syUsuarios).filter(u => u.r === 'admin').length; }
@@ -15376,13 +15379,38 @@ async function asiCargarCfg() {
     if (!asiEsAdmin()) return _asiCfg;
     if ((syCola || []).some(o => o.p === 'meta/asisCfg')) return _asiCfg;   // v27.62: hay cambios aún sin subir
     try { const v = await syReq('GET', 'meta/asisCfg'); if (v) { _asiCfg = v; localStorage.setItem(ASI_CFG, JSON.stringify(v)); } } catch(e) {}
+    try { await asiSincExcel(); } catch(e) {}
     return _asiCfg;
 }
-function asiPersonal() {
-    const cfg = _asiCfg || {}, out = [];
+// v28.32: la asistencia se controla SOLO a quienes están en el Excel de horarios que sube el administrador.
+// meta/asisCfg/{uid}: ex = está en el último Excel · on = se controla. A los demás usuarios se les guarda
+// on:false, así tampoco los nombra el aviso de Telegram (que ya respeta ese dato).
+function asiEnExcel(c) { return !!c && (c.ex !== undefined ? !!c.ex : !!c.xl); }
+let _asiSincro = null;
+function asiSincExcel() { return _asiSincro || (_asiSincro = _asiSincHacer().finally(() => { _asiSincro = null; })); }
+async function _asiSincHacer() {
+    if (!asiEsAdmin()) return 0;
+    const falta = c => !c || c.ex === undefined;
+    if ((syCola || []).some(o => /^meta\/asisCfg/.test(o.p))) return 0;
+    const us = (await syReq('GET', 'usuarios')) || {}, cfg = (await syReq('GET', 'meta/asisCfg')) || {};   // siempre lo de la nube; sin internet no se decide nada
+    const pend = Object.keys(us).filter(id => us[id] && falta(cfg[id]));
+    if (pend.length) {
+        const info = await syReq('GET', 'meta/asisHorInfo'), ids = new Set();
+        if (info && info.desde && info.hasta) (await Promise.all(_asiDias(info.desde, info.hasta).map(d => syReq('GET', 'asisHor/' + d)))).forEach(d => Object.keys(d || {}).forEach(id => ids.add(id)));
+        const camb = {};
+        pend.forEach(id => { const c = cfg[id] || {}, ex = ids.size ? ids.has(id) : !!c.xl; camb[id] = cfg[id] = Object.assign({ h: '09:00' }, c, { ex, on: ex && c.on !== false }); });
+        await syReq('PATCH', 'meta/asisCfg', camb);
+    }
+    _asiCfg = cfg; try { localStorage.setItem(ASI_CFG, JSON.stringify(cfg)); } catch(e) {}
+    return pend.length;
+}
+setTimeout(() => { try { asiSincExcel().catch(() => {}); } catch(e) {} }, 9000);
+// Personas que se controlan. Con una fecha, suma a quien tenía horario ese día aunque ya no esté en el Excel nuevo
+function asiPersonal(dia) {
+    const cfg = _asiCfg || {}, hd = (dia && _asiHor[dia]) || {}, out = [];
     Object.entries(syUsuarios || {}).forEach(([id, u]) => {
         const c = cfg[id] || {};
-        const on = c.on !== undefined ? !!c.on : true;    // por defecto marcan todos, también el administrador
+        const on = asiEnExcel(c) ? c.on !== false : !!hd[id];    // solo los del Excel, también el administrador si está ahí
         if (on) out.push({ id, n: u.n, h: (c.h && _asiHora(c.h)) ? c.h : '09:00' });
     });
     return out.sort((a, b) => String(a.n).localeCompare(String(b.n)));
@@ -15392,8 +15420,9 @@ async function asiConfig() {
     const c = document.getElementById('asi-cont'); if (!c) return;
     await asiCargarCfg();
     const cfg = _asiCfg || {};
-    const filas = Object.entries(syUsuarios || {}).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n))).map(([id, u]) => {
-        const k = cfg[id] || {}, on = k.on !== undefined ? !!k.on : true;
+    const todos = Object.entries(syUsuarios || {}).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n))), fuera = todos.filter(([id]) => !asiEnExcel(cfg[id])).map(([, u]) => u.n);
+    const filas = todos.filter(([id]) => asiEnExcel(cfg[id])).map(([id, u]) => {
+        const k = cfg[id] || {}, on = k.on !== false;
         return '<div class="as-fila" style="display:flex;align-items:center;gap:10px;">'
             + '<input type="checkbox" class="asi-on" data-id="' + id + '"' + (on ? ' checked' : '') + ' style="width:22px;height:22px;accent-color:#2E7D32;flex-shrink:0;">'
             + '<span style="flex:1;"><b>' + syEsc(u.n) + '</b><br><span style="color:#777;font-size:11.5px;">' + (SY_ROLES[u.r] || '') + '</span></span>'
@@ -15401,15 +15430,15 @@ async function asiConfig() {
     }).join('');
     c.innerHTML = '<div class="as-card">'
         + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><button class="as-volver" onclick="asiPanel()">← Volver</button><div class="as-tit">⚙️ PERSONAL Y HORARIO</div></div>'
-        + '<div style="font:600 12px Inter,sans-serif;color:#555;margin-bottom:6px;">Marca quién debe enviar asistencia y su hora de entrada. Tolerancia: ' + ASI_TOL + ' min.</div>'
-        + (filas || '<div style="padding:14px;color:#777;">No hay usuarios en la nube.</div>')
+        + '<div style="font:600 12px Inter,sans-serif;color:#555;margin-bottom:6px;">Aquí solo salen los trabajadores de tu Excel de horarios. Desmarca a quien no quieras controlar. Tolerancia: ' + ASI_TOL + ' min.</div>'
+        + (filas || '<div style="padding:14px;color:#555;">Aún no hay trabajadores: carga tu Excel de horarios.</div>')
+        + (fuera.length ? '<div id="asi-fuera" style="font:600 12.5px Inter,sans-serif;color:#555;margin-top:10px;">Sin control de asistencia (no están en el Excel): <b>' + fuera.map(syEsc).join(', ') + '</b></div>' : '')
         + '<button onclick="asiConfigGuardar()" style="width:100%;margin-top:12px;padding:15px;border:none;border-radius:14px;background:#2E7D32;color:#fff;font:900 17px Barlow,Inter,sans-serif;">💾 GUARDAR</button></div>';
     c.scrollTop = 0;
 }
 function asiConfigGuardar() {
     if (!asiEsAdmin()) return;
-    const cfg = {};
-    const ant = _asiCfg || {};
+    const ant = _asiCfg || {}, cfg = Object.assign({}, ant);
     document.querySelectorAll('#asi-cont .asi-on').forEach(ch => { cfg[ch.dataset.id] = Object.assign({ h: '09:00' }, ant[ch.dataset.id] || {}, { on: ch.checked }); });
     document.querySelectorAll('#asi-cont .asi-h').forEach(i => { const h = _asiHora(i.value); if (cfg[i.dataset.id]) cfg[i.dataset.id].h = h ? h.slice(0, 5) : '09:00'; });
     _asiCfg = cfg;
@@ -15608,11 +15637,16 @@ async function asiImpGuardar() {
     const cfg = _asiCfg || (_asiCfg = {});
     T.forEach(t => {
         const k = cfg[t.uid] || (cfg[t.uid] = { on: true, h: '09:00' });
-        if (t.dni) k.xl = t.dni; k.on = true;
+        if (t.dni) k.xl = t.dni; k.on = true; k.ex = true;
         // hora base = la hora de entrada más frecuente de lunes a sábado en el Excel (Sheyla → 13:00)
         const cnt = {}; Object.entries(t.dias).forEach(([f, v]) => { if (v.e && new Date(f + 'T12:00:00').getDay() !== 0) cnt[v.e] = (cnt[v.e] || 0) + 1; });
         const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top) k.h = top[0];
     });
+    // v28.32: quien no está en este Excel deja de controlarse (salvo que sea un Excel de una quincena anterior)
+    let antes = null; try { antes = JSON.parse(localStorage.getItem('pieers_asi_horinfo') || 'null'); } catch(e) {}
+    try { antes = (await syReq('GET', 'meta/asisHorInfo')) || antes; } catch(e) {}
+    const esUltimo = !antes || !antes.hasta || I.fechas[I.fechas.length - 1] >= antes.hasta;
+    if (esUltimo) Object.keys(syUsuarios || {}).forEach(id => { if (!uids.includes(id)) cfg[id] = Object.assign({ h: '09:00' }, cfg[id] || {}, { ex: false, on: false }); });
     try { localStorage.setItem(ASI_CFG, JSON.stringify(cfg)); } catch(e) {}
     try { await syReq('PUT', 'meta/asisCfg', cfg); } catch(e) { fallo++; syEncolar('PUT', 'meta/asisCfg', cfg); }
     const info = { desde: I.fechas[0], hasta: I.fechas[I.fechas.length - 1], archivo: I.archivo || '', ts: Date.now(), por: (sySes && sySes.n) || '', n: T.length };
@@ -15643,14 +15677,14 @@ async function asiHorarios() {
     await asiCargarCfg();
     const dias = _asiDias(_asiHDesde, _asiHHasta);
     await asiCargarHor(dias);
-    const pers = asiPersonal(), hoy = _afiF(Date.now());
+    const hoy = _afiF(Date.now());
     let h = '<div class="as-card">'
         + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><button class="as-volver" onclick="asiPanel()">← Volver</button><div class="as-tit">📅 HORARIOS Y DESCANSOS</div></div>'
         + '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;"><input id="asih-d" type="date" class="as-in" style="flex:1;min-width:0;padding:8px;font-size:14px;" value="' + _asiHDesde + '"><span style="font-weight:800;">a</span><input id="asih-h" type="date" class="as-in" style="flex:1;min-width:0;padding:8px;font-size:14px;" value="' + _asiHHasta + '"><button class="as-volver" onclick="asiHorRango()">Ver</button></div>'
         + '<button onclick="asiImportar()" style="width:100%;padding:12px;border:none;border-radius:12px;background:#2E7D32;color:#fff;font:800 14px Inter,sans-serif;">📥 Cargar horario desde Excel</button>'
         + '<div style="font:600 11.5px Inter,sans-serif;color:#777;margin-top:6px;">Toca a una persona para cambiar su horario o su descanso de ese día.</div></div>';
     dias.forEach(d => {
-        const hd = _asiHor[d] || {};
+        const hd = _asiHor[d] || {}, pers = asiPersonal(d);
         const lib = pers.filter(p => hd[p.id] && hd[p.id].d).length;
         h += '<div class="as-card" style="padding:10px 14px;' + (d === hoy ? 'border:2px solid #2E7D32;' : '') + '"><div style="display:flex;justify-content:space-between;align-items:center;font:900 14.5px Barlow,Inter,sans-serif;text-transform:uppercase;padding:2px 0 6px;"><span>📅 ' + _asiFechaTxt(d) + (d === hoy ? ' · HOY' : '') + '</span>' + (lib ? '<span style="font:800 11px Inter,sans-serif;color:#0D47A1;">🌴 ' + lib + ' libre(s)</span>' : '') + '</div>'
             + pers.map(p => {
@@ -15693,7 +15727,7 @@ async function _asiHorInfo() {
     const el = document.getElementById('asi-horinfo'); if (!el) return;
     const pon = i => {
         const hoy = _afiF(Date.now()), ff = x => x.slice(8) + '/' + x.slice(5, 7);
-        if (!i || !i.hasta) el.innerHTML = '<div style="background:#FFEBEE;color:#B71C1C;border-radius:10px;padding:9px;">⚠️ Aún no cargas el horario del Excel: la app usa 09:00 para todos y no sabe los descansos.</div>';
+        if (!i || !i.hasta) el.innerHTML = '<div style="background:#FFEBEE;color:#B71C1C;border-radius:10px;padding:9px;">⚠️ Aún no cargas el horario del Excel: sin él no se controla la asistencia de nadie.</div>';
         else if (i.hasta < hoy) el.innerHTML = '<div style="background:#FFF3E0;color:#E65100;border-radius:10px;padding:9px;">⚠️ El horario cargado terminó el ' + ff(i.hasta) + '. Carga el Excel de la nueva quincena.</div>';
         else el.innerHTML = '<div style="background:#E8F5E9;color:#1B5E20;border-radius:10px;padding:9px;">✅ Horario cargado del ' + ff(i.desde) + ' al ' + ff(i.hasta) + ' · ' + (i.n || '') + ' trabajadores</div>';
     };
@@ -15751,8 +15785,9 @@ async function asiCargarRango() {
     asiVistaTabla();
 }
 // Arma una fila por persona y por día (solo días con al menos una marca, y hoy)
+let _asiFuera = 0;   // marcas de personas que no están en el Excel (no se controlan)
 function asiFilas() {
-    const hoy = _afiF(Date.now()), pers = asiPersonal(), filas = [];
+    const hoy = _afiF(Date.now()), filas = []; _asiFuera = 0;
     const ahora = new Date(), minAhora = ahora.getHours() * 60 + ahora.getMinutes();
     // huellas repetidas en todo el rango
     const vistas = {};
@@ -15761,8 +15796,8 @@ function asiFilas() {
         const recs = Object.values(_asiDatos[d] || {}).filter(r => r && r.u);
         const hd = _asiHor[d] || {};
         if (!recs.length && d !== hoy && !Object.keys(hd).length) return;   // día sin marcas ni horario (¿no laborable?)
-        const lista = pers.slice();
-        recs.forEach(r => { if (!lista.some(p => p.id === r.u)) lista.push({ id: r.u, n: r.n, h: '09:00', extra: true }); });
+        const lista = asiPersonal(d);   // v28.32: solo los del Excel
+        recs.forEach(r => { if (!lista.some(p => p.id === r.u)) _asiFuera++; });
         lista.forEach(p => {
             const mis = recs.filter(r => r.u === p.id);
             const hv = hd[p.id] || null, libre = hv && hv.d ? hv.d : '';
@@ -15807,6 +15842,7 @@ function asiVistaTabla() {
         + (F.length ? '<button onclick="asiExcel()" style="width:100%;margin-top:10px;padding:13px;border:none;border-radius:12px;background:#2E7D32;color:#fff;font:800 14px Inter,sans-serif;">📥 Descargar Excel</button>' : '')
         + '</div>';
     if (!F.length) h += '<div class="as-card" style="text-align:center;color:#777;">No hay marcas en estas fechas.</div>';
+    if (_asiFuera) h += '<div class="as-card" style="font:600 12.5px Inter,sans-serif;color:#555;">Hay ' + _asiFuera + ' marca(s) de personas que no están en tu Excel de horarios. No se cuentan aquí.</div>';
     const porDia = {}; F.forEach(f => (porDia[f.fecha] = porDia[f.fecha] || []).push(f));
     Object.keys(porDia).sort().reverse().forEach(d => {
         h += '<div class="as-card" style="padding:10px 14px;"><div style="font:900 15px Barlow,Inter,sans-serif;text-transform:uppercase;padding:2px 0 6px;">📅 ' + _asiFechaTxt(d) + '</div>'
