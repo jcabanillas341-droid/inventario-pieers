@@ -211,7 +211,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(vista.admin === true, 'el administrador ve el diseño nuevo');
     ok(vista.vendedor === false, 'el vendedor sigue viendo la app como siempre');
 
-    console.log('12. Escanear con la cámara (solo administrador)');
+    console.log('12. Escanear con la cámara (todos los usuarios)');
     const cam = await pag.evaluate(async () => {
         const r = {}, cfg = syCfg, ses = sySes;
         // Lector de códigos simulado: "ve" los códigos de esta lista, uno por ciclo
@@ -220,6 +220,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         syCfg = { url: 'https://x.firebaseio.com', clave: 'tiendaprueba12345678' };
         sySes = { id: 'v1', n: 'Vendedor', r: 'vendedor' }; syAplicarRol();
         await pvCamAbrir(); r.vendedorAbre = document.getElementById('pv-cam') ? document.getElementById('pv-cam').style.display === 'flex' : false;
+        pvCamCerrar(); window._camCola = ['7750000000020', '7750000000020', '7750000000021'];
         sySes = { id: 'a1', n: 'Admin', r: 'admin' }; syAplicarRol();
         seleccionarModo('comp'); const antes = historial.length;
         await pvCamAbrir();
@@ -241,7 +242,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         syCfg = cfg; sySes = ses; syAplicarRol();
         return r;
     });
-    ok(cam.vendedorAbre === false, 'un vendedor no puede abrir la cámara');
+    ok(cam.vendedorAbre === true, 'un vendedor también puede abrir la cámara');
     ok(cam.leidas === 2 && cam.ultimo === '7750000000021', 'la cámara suma al conteo (2 prendas; la misma prenda frente a la cámara no se cuenta 2 veces)');
     ok(cam.camApagada, 'al cerrar, la cámara se apaga');
     ok(cam.consultado === 'PPR0DLX0BL109' && cam.consultaCierra, 'en Consulta: lee, consulta el código y la cámara se cierra sola para ver stock y precio');
@@ -755,6 +756,29 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(ax.filas === 'Jefe,Nilson' && ax.fuera === 1 && ax.sinred, 'la tabla solo trae a los del Excel; sin internet no se cambia nada');
     ok(ax.nuevo, 'un usuario creado a mano no entra en asistencia');
     ok(ax.imp === 'Jefe,Kiosko' && ax.off && /Nilson/.test(ax.dia), 'el Excel nuevo manda: entra quien aparece y sale quien ya no está (sus días anteriores se conservan)');
+
+    console.log('36. Cargar stock y Enviar a todos: solo el administrador');
+    const sa = await pag.evaluate(async () => {
+        const oA = syActivo, oS = sySes, oR = syReq, oD = syDenegar, oC = syCarpetas, oV = pVendPuede, oQ = _syCarga, html = document.documentElement, cl = html.className, r = {};
+        const vis = id => { const b = document.getElementById(id); return !!b && b.style.display !== 'none'; };
+        syActivo = () => true; pVendPuede = () => true; let neg = 0, puts = 0; syDenegar = () => { neg++; };
+        syCarpetas = { s: { n: 'STOCK', files: { a: { n: 'REPORTE.csv', ts: 1 } } } };
+        syReq = async (m, p) => { if (m !== 'GET' && /^bases/.test(p)) puts++; return m === 'GET' && p === 'carpetas' ? syCarpetas : null; };
+        const como = rol => { sySes = { id: 'z', n: 'Z', r: rol }; html.classList.remove('rol-admin', 'rol-supervisor'); html.classList.add('sy-on', 'rol-' + rol); pModulosRol(); };
+        como('supervisor'); seleccionarModo('stock');
+        r.sup = [vis('pv-act-stock'), document.getElementById('pv-h-cargar').classList.contains('on'), getComputedStyle(document.getElementById('btn-carga-cs')).display !== 'none'].join();
+        r.txt = document.getElementById('p-op-envbases').textContent.slice(0, 17); r.guias = vis('pv-act-guias');
+        abrirSubCarga('cs'); pCargarLocal('precios'); await _syCargarDeCarpetaTipo('s', 'a', 'guia-cs'); syCargarDeCarpeta('s', 'a'); driveProcesar(new ArrayBuffer(8), 'preciosMayor'); await syBasesEnviar('boton'); sySubirCarpeta(false, 's', ''); csLoadFile({ target: { files: [] } });
+        r.neg = neg; r.puts = puts; neg = 0;
+        seleccionarModo('comp'); r.comp = document.getElementById('pv-h-cargar').classList.contains('on');
+        como('admin'); seleccionarModo('stock'); r.adm = [vis('pv-act-stock'), document.getElementById('pv-h-cargar').classList.contains('on')].join(); r.txtA = document.getElementById('p-op-envbases').textContent.slice(0, 14);
+        await abrirSubCarga('cs'); r.abre = document.getElementById('sy-tit').textContent; syCerrarModal(); r.negA = neg;
+        syActivo = oA; sySes = oS; syReq = oR; syDenegar = oD; syCarpetas = oC; pVendPuede = oV; _syCarga = oQ; html.className = cl; pModulosRol(); volverSelector();
+        return r;
+    });
+    ok(sa.sup === 'false,false,false' && sa.txt === 'Recibir lo último' && sa.neg === 8 && sa.puts === 0, 'el supervisor no ve ni puede cargar stock/memos ni enviar a todos ' + JSON.stringify(sa));
+    ok(sa.guias && sa.comp, 'el supervisor sigue cargando guías e inventarios');
+    ok(sa.adm === 'true,true' && sa.txtA === 'Enviar a todos' && /STOCK Y MEMO/.test(sa.abre) && sa.negA === 0, 'el administrador carga y envía como siempre');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
