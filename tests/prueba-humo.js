@@ -725,6 +725,37 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(cf.t === 'sa:guia-cs,ma:precios,mb:preciosMayor,' && cf.t2 === 'ga:guia-comp,ia:guia-comp', 'CARGAR reconoce solo qué es cada archivo; pregunta solo si no queda claro');
     ok(cf.sin, 'quien no puede cargar archivos no ve los botones de cargar');
 
+    console.log('35. Asistencia: solo los del Excel de horarios');
+    const ax = await pag.evaluate(async () => {
+        const r = {}, oA = syActivo, oR = syReq, oE = syEncolar, oS = sySes, oU = syUsuarios, oC = _asiCfg, oH = _asiHor, oP = pPuede, oV = syVistaPanel, oQ = syCola, oD = _asiDatos;
+        const L = ['pieers_asi_horinfo', ASI_CFG, ASI_HOR, SY_K.usr, SY_K.usrver, SY_K.ses].map(k => [k, localStorage.getItem(k)]);
+        const hoy = _afiF(Date.now()), man = _afiF(Date.now() + 864e5);
+        const us = { a: { n: 'Jefe', r: 'admin' }, x1: { n: 'Nilson', r: 'vendedor' }, x2: { n: 'Maria', r: 'cajera' }, k: { n: 'Kiosko', r: 'vendedor' }, v: { n: 'Viejo', r: 'vendedor' } };
+        const nube = { usuarios: us, 'meta/asisCfg': { a: { on: true, xl: '1', h: '08:00' }, x1: { xl: '2', on: true }, x2: { on: false, xl: '3' }, k: { on: true }, v: { xl: '9', on: true } }, 'meta/asisHorInfo': { desde: hoy, hasta: hoy } };
+        nube['asisHor/' + hoy] = { a: { e: '08:00' }, x1: { e: '09:00' }, x2: { d: 'DESCANSO' } };
+        syActivo = () => true; pPuede = () => true; syCola = []; sySes = { id: 'a', n: 'Jefe', r: 'admin' }; syUsuarios = JSON.parse(JSON.stringify(us)); _asiCfg = null; _asiHor = {}; syVistaPanel = () => {};
+        const env = []; syEncolar = (m, p, d) => env.push([m, p, d]);
+        syReq = async (m, p, d) => { if (m === 'GET') return nube[p] ? JSON.parse(JSON.stringify(nube[p])) : null; if (m === 'PATCH') nube[p] = Object.assign(nube[p] || {}, d); if (m === 'PUT') nube[p] = d; return d; };
+        await asiSincExcel(); const c = nube['meta/asisCfg'];
+        r.cfg = Object.keys(c).map(i => i + (c[i].ex ? 'E' : '-') + (c[i].on ? '1' : '0')).join(); r.pers = asiPersonal().map(p => p.n).join();
+        await asiCargarHor([hoy]); _asiDatos = { [hoy]: { m1: { id: 'm1', u: 'k', n: 'Kiosko', tipo: 'ENTRADA', hora: '09:30:00' } } };
+        r.filas = asiFilas().map(f => f.n).join(); r.fuera = _asiFuera;
+        syReq = async () => { throw new Error('sin internet'); }; const an = JSON.stringify(_asiCfg); await asiCargarCfg(); r.sinred = JSON.stringify(_asiCfg) === an;
+        syReq = async (m, p, d) => { if (m === 'GET') return nube[p] ? JSON.parse(JSON.stringify(nube[p])) : null; if (m === 'PUT') nube[p] = d; return d; };
+        // usuario nuevo creado a mano
+        const d = document.createElement('div'); d.innerHTML = '<input id="sy-nu-n" value="Apoyo"><input id="sy-nu-r" value="vendedor"><input id="sy-nu-p" value="1234">'; document.body.prepend(d);
+        await syAgregarUsuario(); d.remove(); const nv = env.find(e => /^meta\/asisCfg\//.test(e[1])); r.nuevo = !!nv && nv[2].on === false && !asiPersonal().some(p => p.n === 'Apoyo');
+        // Excel nuevo: entra Kiosko, ya no está Nilson
+        _asiImp = { fechas: [man], trab: [{ uid: 'a', n: 'Jefe', dni: '1', cargo: '', dias: { [man]: { e: '08:00' } } }, { uid: 'k', n: 'Kiosko', dni: '7', cargo: '', dias: { [man]: { e: '10:00' } } }] };
+        await asiImpGuardar(); r.imp = asiPersonal().map(p => p.n).join(); r.dia = asiPersonal(hoy).map(p => p.n).join(); r.off = nube['meta/asisCfg'].x1.on === false;
+        syActivo = oA; syReq = oR; syEncolar = oE; sySes = oS; syUsuarios = oU; _asiCfg = oC; _asiHor = oH; pPuede = oP; syVistaPanel = oV; syCola = oQ; _asiDatos = oD; L.forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); hideLoading();
+        return r;
+    });
+    ok(ax.cfg === 'aE1,x1E1,x2E0,k-0,v-0' && ax.pers === 'Jefe,Nilson', 'solo se controla a los del Excel; los demás usuarios quedan apagados también para Telegram ' + JSON.stringify(ax));
+    ok(ax.filas === 'Jefe,Nilson' && ax.fuera === 1 && ax.sinred, 'la tabla solo trae a los del Excel; sin internet no se cambia nada');
+    ok(ax.nuevo, 'un usuario creado a mano no entra en asistencia');
+    ok(ax.imp === 'Jefe,Kiosko' && ax.off && /Nilson/.test(ax.dia), 'el Excel nuevo manda: entra quien aparece y sale quien ya no está (sus días anteriores se conservan)');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');

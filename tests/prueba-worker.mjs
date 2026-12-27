@@ -6,8 +6,8 @@ const w = (await import('data:text/javascript,' + encodeURIComponent(codigo))).d
 let fallos = 0; const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fallos++; };
 const tg = [], llamadas = [];
 const nube = {
-  'usuarios': { a1: { n: 'Jorge', r: 'admin' }, u1: { n: 'Nilson', r: 'vendedor' }, u2: { n: 'Maria', r: 'cajera' }, u3: { n: 'Pedro', r: 'vendedor' }, u4: { n: 'Rosa', r: 'vendedor' }, u5: { n: 'Luis', r: 'vendedor' } },
-  'meta/asisCfg': { u5: { on: false } },
+  'usuarios': { a1: { n: 'Jorge', r: 'admin' }, u1: { n: 'Nilson', r: 'vendedor' }, u2: { n: 'Maria', r: 'cajera' }, u3: { n: 'Pedro', r: 'vendedor' }, u4: { n: 'Rosa', r: 'vendedor' }, u5: { n: 'Luis', r: 'vendedor' }, u6: { n: 'Kiosko', r: 'vendedor' }, u7: { n: 'Apoyo', r: 'vendedor' } },
+  'meta/asisCfg': { a1: { on: true, ex: true }, u4: { xl: '44556677' }, u5: { on: false, ex: true }, u7: { on: true, ex: false } },
   'asisHor/2026-12-09': { u1: { e: '09:00', s: '18:00' }, u2: { e: '10:00', s: '19:00' }, u3: { d: 'DESCANSO' } },
   'asistencia/2026-12-09': { x1: { u: 'u1', n: 'Nilson', tipo: 'ENTRADA', hora: '08:40' }, x2: { u: 'u1', n: 'Nilson', tipo: 'SALIDA', hora: '18:05' }, x3: { u: 'u2', n: 'Maria', tipo: 'ENTRADA', hora: '10:02' } }
 };
@@ -22,7 +22,7 @@ const r = await (await w.fetch(new Request('https://w.dev/?resumen_asis=1&k=piee
 const msg = tg[tg.length - 1] || '';
 ok(r.ok && r.sinEntrada === 2 && r.sinSalida === 1 && r.descanso === 1, 'resumen: 2 sin entrada (Rosa y el administrador), 1 sin salida, 1 en descanso');
 ok(/No marcaron ENTRADA<\/b> \(2\):[^]*• Rosa/.test(msg) && /No marcaron SALIDA<\/b> \(1\):\n• Maria \(entró 10:02, sale 19:00\)/.test(msg), 'el mensaje nombra a Rosa (sin entrada) y a María (sin salida)');
-ok(/• Jorge/.test(msg) && !/Pedro|Nilson|Luis/.test(msg), 'incluye al administrador; no aparecen quien descansa, quien completó ni quien no marca');
+ok(/• Jorge/.test(msg) && !/Pedro|Nilson|Luis|Kiosko|Apoyo/.test(msg), 'incluye al administrador; no aparecen quien descansa, quien completó ni los usuarios que no están en el Excel');
 let p = null; await w.scheduled({}, env, { waitUntil: x => { p = x; } }); await p;
 ok(tg.length === 2, 'la tarea programada (Cron) también envía el resumen');
 const t0 = tg.length;
@@ -43,7 +43,7 @@ ok(r5.tarde === 0 && tg.length === n0, 'a las 9:00 en punto todavía no avisa');
 r5 = await corre('*/5 * * * *', utc(9, 5));
 let m5 = tg[tg.length - 1];
 ok(r5.tarde === 2 && /Aún no marcan ENTRADA<\/b>:\n• <b>Jorge<\/b> — entra 09:00 \(lleva 5 min\)\n• <b>Rosa<\/b> — entra 09:00 \(lleva 5 min\)/.test(m5), 'a las 9:05 avisa que Rosa y el administrador no marcaron ENTRADA');
-ok(!/Pedro|Nilson|Luis|Maria/.test(m5), 'no avisa de quien marcó, descansa o está desmarcado');
+ok(!/Pedro|Nilson|Luis|Maria|Kiosko|Apoyo/.test(m5), 'no avisa de quien marcó, descansa, está desmarcado o no está en el Excel');
 await corre('*/5 * * * *', utc(9, 10));
 ok(/lleva 10 min/.test(tg[tg.length - 1]), 'se repite cada 5 minutos mientras no marquen');
 nube['asistencia/2026-12-09'].x9 = { u: 'u4', n: 'Rosa', tipo: 'ENTRADA', hora: '09:12' };

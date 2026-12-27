@@ -1,4 +1,4 @@
-// Copia de referencia del Worker "pieers-proxy" de Cloudflare (v28.17). Sin claves. En Cloudflare → pieers-proxy → Configuración:
+// Copia de referencia del Worker "pieers-proxy" de Cloudflare (v28.32). Sin claves. En Cloudflare → pieers-proxy → Configuración:
 //   Variables y secretos: TG_TOKEN (secreto), TG_CHAT, FB_TIENDA (secreto: dirección de la tienda, ver la app).
 //   Desencadenadores → Cron (en UTC; Lima = UTC-5):
 //     • la hora del resumen diario de asistencia (ej. 15 2 * * * = 9:15 p. m. de Perú)
@@ -6,8 +6,9 @@
 // ── RESUMEN DIARIO DE ASISTENCIA ──
 // Lee de la nube: usuarios, meta/asisCfg (quién marca), asisHor/<fecha> (turno o DESCANSO/FERIADO)
 // y asistencia/<fecha>. Avisa SOLO a quien le tocaba trabajar y le falta la ENTRADA o la SALIDA.
-// Misma regla que la app: marcan todos, también el administrador (salvo que se desmarque en "Personal y horario");
-// sin horario cargado para ese día, se usa su hora base.
+// Misma regla que la app: solo quienes están en el Excel de horarios (ex / xl), también el administrador si está ahí,
+// y que no se hayan desmarcado en "Personal y horario". Sin horario cargado para ese día, se usa su hora base.
+const seControla = (c, h) => c.on !== false && !!(h || (c.ex !== undefined ? c.ex : c.xl));
 function fechaLima(d) { const t = new Date(d.getTime() - 5 * 3600 * 1000); return t.toISOString().slice(0, 10); }
 async function resumenAsistencia(env, fecha) {
   if (!env.FB_TIENDA) return { ok: false, error: 'Falta el secreto FB_TIENDA en Cloudflare' };
@@ -21,9 +22,8 @@ async function resumenAsistencia(env, fecha) {
   const limpio = t => String(t || '').replace(/[<>&]/g, '').slice(0, 40);
   Object.entries(usuarios).forEach(([id, u]) => {
     const c = cfg[id] || {};
-    const marca = c.on !== undefined ? !!c.on : true;
-    if (!marca) return;
     const h = hor[id] || null;
+    if (!seControla(c, h)) return;
     if (h && h.d) { descanso.push(limpio(u.n)); return; }                 // DESCANSO, FERIADO, etc.: no le corresponde
     const hE = (h && h.e) || c.h || '09:00', hS = (h && h.s) || '';
     const mis = recs.filter(r => r.u === id);
@@ -65,8 +65,8 @@ async function avisoTardanzas(env, ahora) {
   const tarde = [], sinSalida = [];
   Object.entries(usuarios).forEach(([id, u]) => {
     const c = cfg[id] || {};
-    if (!(c.on !== undefined ? !!c.on : true)) return;                         // desmarcado en "Personal y horario"
     const h = hor[id] || null;
+    if (!seControla(c, h)) return;                                              // no está en el Excel o está desmarcado
     if (h && h.d) return;                                                       // descanso / feriado
     const hE = (h && h.e) || c.h || '09:00', e = aMin(hE), hS = (h && h.s) || '', s = aMin(hS);
     const mis = recs.filter(r => r.u === id);
