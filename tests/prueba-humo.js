@@ -780,6 +780,23 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(sa.guias && sa.comp, 'el supervisor sigue cargando guías e inventarios');
     ok(sa.adm === 'true,true' && sa.txtA === 'Enviar a todos' && /STOCK Y MEMO/.test(sa.abre) && sa.negA === 0, 'el administrador carga y envía como siempre');
 
+    console.log('37. Cambios de precio: solo lo que subió o bajó');
+    const cp = await pag.evaluate(async () => {
+        const oR = csLibrosRaw, oL = csLibrosCargados, oX = xlExportar, r = {}, P = (o) => ({ etiqueta: 100, menor: 0, mayor: 0, oferta: o });
+        csLibrosRaw = { Antes: { SUB0001: P(50), BAJ0001: P(50), YAN0001: P(30), IGU0001: P(20) }, Ahora: { SUB0001: P(60), BAJ0001: P(40), NUE0001: P(30), IGU0001: P(20) } };
+        csLibrosCargados = [{ nombre: 'Antes' }, { nombre: 'Ahora' }];
+        csVerCambiosPrecio(); await new Promise(z => setTimeout(z, 300));
+        const cods = () => [...document.querySelectorAll('#cs-cmb-lista .cs-cmb-item')].map(e => e.textContent.trim().slice(0, 7)).join(), bs = () => document.querySelectorAll('#cs-cmb-resumen button');
+        r.ini = cods(); r.bot = [...bs()].map(b => b.textContent.replace(/[^A-ZÓ0-9]/g, '')).join();
+        bs()[1].click(); r.bajo = cods(); bs()[1].click(); r.vuelve = cods() === r.ini;
+        let ex = null; xlExportar = (o, n, t) => { ex = JSON.stringify(o) + t; }; csExportarCambiosExcel();
+        r.excel = !!ex && /SUB0001/.test(ex) && /BAJ0001/.test(ex) && !/YAN0001|NUE0001|Ya no|Nuevos/.test(ex);
+        document.getElementById('modal-cs-cambios').style.display = 'none'; csLibrosRaw = oR; csLibrosCargados = oL; xlExportar = oX; _csCmbCacheKey = '';
+        return r;
+    });
+    ok(cp.ini === 'SUB0001,BAJ0001' && cp.bot === 'SUBIÓ1,BAJÓ1' && cp.bajo === 'BAJ0001' && cp.vuelve, 'solo salen SUBIÓ y BAJÓ, sin nuevos ni "ya no está" ' + JSON.stringify(cp));
+    ok(cp.excel, 'el Excel y el resumen traen solo lo que subió o bajó');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
