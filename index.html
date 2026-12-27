@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.34 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.35 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.34 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.35 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -9860,7 +9860,7 @@ function csCambiosCalcularSel(a, b, t) {
         const peso = { subio:0, bajo:1, cambio:2, nuevo:3, retirado:4 };
         if (t === '*') lista.sort((x,y) => peso[x.tipo]-peso[y.tipo] || (x.tienda<y.tienda?-1:x.tienda>y.tienda?1:0) || Math.abs(y.pb-y.pa)-Math.abs(x.pb-x.pa));
     }
-    lista = lista.filter(x => x.tipo === 'subio' || x.tipo === 'bajo');   // v28.34: solo lo que SUBIÓ o BAJÓ (ni nuevos ni "ya no está")
+    lista = lista.filter(x => x.tipo !== 'retirado');   // v28.35: sin "ya no está"
     _csCmbCacheKey = key; _csCmbCache = lista;
     return lista;
 }
@@ -9882,11 +9882,11 @@ function csRenderCambios() {
     const lista = csCambiosCalcularSel(a, b, tSel);
     _csCambiosLista = lista;
     const n = t => lista.filter(x => x.tipo === t).length;
-    const chip = (t, ico, txt, col) => '<button aria-pressed="' + (_csCambiosFiltro===t) + '" onclick="_csCambiosFiltro=\'' + (_csCambiosFiltro===t ? 'todos' : t) + '\';csRenderCambios()" style="flex:1;min-width:0;min-height:48px;padding:7px 2px;border-radius:9px;border:2px solid ' + col + ';background:' + (_csCambiosFiltro===t ? col : 'transparent') + ';color:' + (_csCambiosFiltro===t ? '#fff' : col) + ';font-family:\'Inter\',sans-serif;font-size:13px;font-weight:800;cursor:pointer;line-height:1.2;">' + ico + ' ' + txt + '<br><span style="font-size:18px;">' + n(t) + '</span></button>';
-    res.innerHTML = chip('subio','📈','SUBIÓ','#C62828') + chip('bajo','📉','BAJÓ','#2E7D32');
+    const chip = (t, ico, txt, col) => '<button aria-pressed="' + (_csCambiosFiltro===t) + '" onclick="_csCambiosFiltro=\'' + t + '\';csRenderCambios()" style="flex:1;min-width:0;min-height:48px;padding:7px 2px;border-radius:9px;border:2px solid ' + col + ';background:' + (_csCambiosFiltro===t ? col : 'transparent') + ';color:' + (_csCambiosFiltro===t ? '#fff' : col) + ';font-family:\'Inter\',sans-serif;font-size:11px;font-weight:800;cursor:pointer;line-height:1.2;white-space:nowrap;">' + ico + ' ' + txt + '<br><span style="font-size:16px;">' + (t==='todos' ? lista.length : n(t)) + '</span></button>';
+    res.innerHTML = chip('todos','📋','TODOS','#1B1D22') + chip('subio','📈','SUBIÓ','#C62828') + chip('bajo','📉','BAJÓ','#2E7D32') + chip('nuevo','🆕','NUEVOS','#1565C0') + (n('cambio') ? chip('cambio','🔁','OTRO','#E65100') : '');
     const q = (document.getElementById('cs-cmb-buscar').value || '').trim().toUpperCase();
     const filt = lista.filter(x => (_csCambiosFiltro === 'todos' || x.tipo === _csCambiosFiltro) && (!q || x.cod.includes(q) || x.tienda.includes(q) || _csRawDesc(x.cod).toUpperCase().includes(q)));
-    if (!lista.length) { cont.innerHTML = '<div style="text-align:center;padding:24px;color:#2E7D32;font-size:13px;font-weight:700;">✅ Ningún precio subió ni bajó entre "' + a + '" y "' + b + '".</div>'; return; }
+    if (!lista.length) { cont.innerHTML = '<div style="text-align:center;padding:24px;color:#2E7D32;font-size:13px;font-weight:700;">✅ Sin cambios de precio entre "' + a + '" y "' + b + '".</div>'; return; }
     if (!filt.length) { cont.innerHTML = '<div style="text-align:center;padding:24px;color:#4A4E58;font-size:13px;">Nada que mostrar con este filtro.</div>'; return; }
     const S = v => v > 0 ? 'S/ ' + v.toFixed(2) : '—';
     const colTipo = { subio:'#C62828', bajo:'#2E7D32', nuevo:'#1565C0', retirado:'#6D4C41', cambio:'#E65100' };
@@ -9964,27 +9964,29 @@ function csExportarCambiosExcel() {
         ['Filas con cambios', { v:n, f:`COUNTA(CAMBIOS!A${r0}:A${rf})`, s:'big' }, tSel === '*' ? 'Código × tienda' : 'Total de filas en la hoja CAMBIOS'],
         ['📈 Subieron de precio', { v:cnt('subio'), f:`COUNTIF(${D},"SUBIÓ")`, s:'big' }, 'Precio final mayor que antes'],
         ['📉 Bajaron de precio', { v:cnt('bajo'), f:`COUNTIF(${D},"BAJÓ")`, s:'big' }, 'Precio final menor que antes'],
+        ['🆕 Nuevos', { v:cnt('nuevo'), f:`COUNTIF(${D},"NUEVO")`, s:'big' }, 'Solo están en el libro nuevo'],
+        ['🔁 Otro cambio', { v:cnt('cambio'), f:`COUNTIF(${D},"CAMBIÓ")`, s:'big' }, 'Cambió etiqueta u otro precio, no el final'],
         ['Tienda', { v:nomTienda, s:'k' }, ''], ['Libro ANTES', { v:a, s:'k' }, ''], ['Libro AHORA', { v:b, s:'k' }, '']
     ]);
     const hojas = [hr, hoja];
     // Hoja POR TIENDA: conteos con COUNTIFS (se actualizan si editas la hoja CAMBIOS)
     const tiendas = [...new Set(lista.map(x => x.tienda))];
     if (tiendas.length > 1) {
-        const por = {}; lista.forEach(x => { const o = por[x.tienda] || (por[x.tienda] = {subio:0,bajo:0}); o[x.tipo]++; });
+        const por = {}; lista.forEach(x => { const o = por[x.tienda] || (por[x.tienda] = {subio:0,bajo:0,nuevo:0,cambio:0}); o[x.tipo]++; });
         tiendas.sort((x,y) => (por[y].subio+por[y].bajo) - (por[x].subio+por[x].bajo) || (x<y?-1:1));
         const p0 = 4, pf = p0 + tiendas.length - 1;
-        const cols = [['subio','SUBIÓ'],['bajo','BAJÓ']];
+        const cols = [['subio','SUBIÓ'],['bajo','BAJÓ'],['nuevo','NUEVO'],['cambio','CAMBIÓ']];
         const prow = tiendas.map((t,i) => {
             const r = p0 + i, o = por[t];
             return [ {v:t,s:'k'} ].concat(cols.map(([k,lab]) => ({ v:o[k], f:`COUNTIFS(${Ct},$A${r},${D},"${lab}")`, s:'n' })))
-                .concat([ { v:o.subio+o.bajo, f:`SUM(B${r}:C${r})`, s:'n0' } ]);
+                .concat([ { v:o.subio+o.bajo+o.nuevo+o.cambio, f:`SUM(B${r}:E${r})`, s:'n0' } ]);
         });
         const sumC = k => tiendas.reduce((s,t)=>s+por[t][k],0);
         hojas.push({
             name:'POR TIENDA', tab:XL_C.negro, titulo:`Cambios por tienda — ${a} → ${b}`, sub:'Conteos con fórmula sobre la hoja CAMBIOS · ordenado por subidas + bajadas',
-            widths:[30,12,12,12], header:['TIENDA','📈 SUBIÓ','📉 BAJÓ','TOTAL'],
-            hstyle:['hr','hr','hr','hr'], rows:prow, filter:true,
-            total:['TOTAL'].concat(cols.map(([k],j) => { const L = String.fromCharCode(66+j); return { v:sumC(k), f:`SUBTOTAL(109,${L}${p0}:${L}${pf})`, s:'tot' }; }), [{ v:n, f:`SUBTOTAL(109,D${p0}:D${pf})`, s:'tot' }]),
+            widths:[30,12,12,12,12,12], header:['TIENDA','📈 SUBIÓ','📉 BAJÓ','🆕 NUEVO','🔁 CAMBIÓ','TOTAL'],
+            hstyle:['hr','hr','hr','h','h','hr'], rows:prow, filter:true,
+            total:['TOTAL'].concat(cols.map(([k],j) => { const L = String.fromCharCode(66+j); return { v:sumC(k), f:`SUBTOTAL(109,${L}${p0}:${L}${pf})`, s:'tot' }; }), [{ v:n, f:`SUBTOTAL(109,F${p0}:F${pf})`, s:'tot' }]),
             cf:[ { ref:`B${p0}:B${pf}`, rules:[{ type:'cellIs', operator:'greaterThan', formulae:['0'], color:'rojo', bold:true }] },
                  { ref:`C${p0}:C${pf}`, rules:[{ type:'cellIs', operator:'greaterThan', formulae:['0'], color:'verde', bold:true }] } ]
         });
@@ -9992,7 +9994,7 @@ function csExportarCambiosExcel() {
     const lim = s => s.replace(/[^a-zA-Z0-9_\-]/g,'_').slice(0,30);
     const sufT = !tSel ? '' : '_' + lim(tSel === '*' ? 'TODAS' : tSel);
     xlExportar({ hojas }, 'cambios_precio_' + lim(a) + '_vs_' + lim(b) + sufT + '.xlsx',
-        `🔔 CAMBIOS DE PRECIO — ${nomTienda}\n• ${a} → ${b}\n• Subieron: ${cnt('subio')} | Bajaron: ${cnt('bajo')}`);
+        `🔔 CAMBIOS DE PRECIO — ${nomTienda}\n• ${a} → ${b}\n• Subieron: ${cnt('subio')} | Bajaron: ${cnt('bajo')} | Nuevos: ${cnt('nuevo')}`);
 }
 
 
