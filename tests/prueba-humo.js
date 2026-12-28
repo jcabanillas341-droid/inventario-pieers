@@ -938,6 +938,24 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     await pag.setViewportSize(vista41); await pag.evaluate(() => { [csPreciosDB, csPreciosMayorDB] = window._p41; volverSelector(); });
     ok(!malos.length, 'precios, memorándum, tallas y TOTAL entran completos de 280 a 780 px ' + malos.join(' | '));
 
+    console.log('42. Tiempos dentro del reporte guardado');
+    const tr = await pag.evaluate(async () => {
+        const r = {}, oA = syActivo, oS = sySes, oL = lotes, oR = syReq, A = 'PPR0AU20RJ002', B = 'PPR0AU20AZ001', t = new Date(2026, 11, 28, 10, 0, 0).getTime();
+        const l = (n, info) => ({ nombre: n, fecha: 'hoy', datosLectura: [A, B, A, B], maestroSnapshot: { [A]: { exp: 2 }, [B]: { exp: 3 } }, descSnapshot: {}, lectInfo: info });
+        lotes = [l('CON', [['Ana', t], ['Ana', t + 4000], ['Ana', t + 604000], ['Ana', t + 612000]]), l('VIEJO', [['Ana', null], ['Ana', null], ['Ana', null], ['Ana', null]])]; syActivo = () => !!sySes;
+        const ct = {}; const ca = { [A]: 2, [B]: 2 }; sySes = { id: 'a', n: 'Ana', r: 'vendedor' }; renderLotes(); r.vend = !/Demoró|Sin tiempos/.test(document.getElementById('listaLotes').textContent) && xlSpecComparativo(lotes[0], ca).hojas[1].header.length === 9;
+        sySes = { id: 'j', n: 'Jefe', r: 'admin' }; renderLotes(); r.tar = [...document.querySelectorAll('#listaLotes .card-lote .tm-r')].map(e => e.textContent);
+        verDetalleLote(0); r.det = document.getElementById('dl-tiempos').textContent; document.querySelector('#dl-tiempos button').click();
+        const v = document.getElementById('pv-tiempos'), q = v.querySelector('.pv-body').getBoundingClientRect(); r.abre = v.contains(document.elementFromPoint(q.left + 40, q.top + 60)); pvCerrar('pv-tiempos');
+        const s = xlSpecComparativo(lotes[0], ca), h = n => s.hojas.find(x => x.name === n); r.con = h('CONCILIACION').rows.map(f => f.slice(-3).map(c => c.v).join(' ')); r.res = h('RESUMEN').rows.slice(-6).map(f => f[1].v); r.usu = h('POR USUARIO').rows[0].slice(-5).map(c => c.v); r.lec = h('LECTURAS_DETALLE').rows.map(f => f.slice(-2).map(c => c === '' ? '' : c.v).join('')).join('|');
+        r.anchos = s.hojas.every(x => x.widths.length === x.header.length && x.rows.every(f => f.length === x.header.length) && (!x.total || x.total.length === x.header.length)); r.hojas = xlRenderSheetJS(s).SheetNames.length;
+        r.viejo = xlSpecComparativo(lotes[1], ca).hojas[1].header.length === 9; r.txt = pvTmTexto(lotes[0]);
+        syReq = async () => ({ v1: { n: 'GUIA VIEJA', por: 'Luis', u: 9, ts: Date.now() } }); lotes = []; await pvTmAbrir(); pvTmPeriodo(1); r.sin = /Conteos sin tiempos.*GUIA VIEJA/s.test(document.querySelector('#pv-tiempos .pv-body').textContent); pvCerrar('pv-tiempos');
+        lotes = oL; syActivo = oA; sySes = oS; syReq = oR; _pvTmSin = []; _pvTmL = []; renderLotes(); return r;
+    });
+    ok(tr.vend && /Demoró 12 s contando \(10 min 12 s con pausas\)Promedio: 6 segundos por prenda/.test(tr.tar[0]) && /Sin tiempos/.test(tr.tar[1]) && /Demoró 12 s/.test(tr.det) && tr.abre && tr.sin, 'el reporte guardado dice cuánto demoró y el promedio por prenda (solo administrador) ' + JSON.stringify(tr));
+    ok(tr.con[0] === '10:00:00 10:10:04 0' && tr.con[1] === '10:00:04 10:10:12 12' && tr.res[3] === '12 s' && tr.res[4] === '6 segundos por prenda' && tr.usu[4] === 6 && tr.lec === '|4|600PAUSA|8' && tr.anchos && tr.hojas === 5 && tr.viejo, 'el Excel del reporte lleva los tiempos por código, por persona y el promedio');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');

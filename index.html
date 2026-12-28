@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.43 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.44 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.43 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.44 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -4543,7 +4543,7 @@ function exportarExcel(idx) {
     const resComp = `📋 COMPARATIVO: ${lote.nombre}\n` +
         `• Total lecturas: ${lote.datosLectura.length.toLocaleString()}\n` +
         `• Exactos ✅: ${exOk} | Faltantes ⚠️: ${exFalta} | Sobrantes 📦: ${exSobra}\n` +
-        `• Fecha: ${lote.fecha}`;
+        `• Fecha: ${lote.fecha}` + pvTmTexto(lote);
     xlExportar(spec,`${lote.nombre}_CONCILIADO.xlsx`, resComp);
 }
 
@@ -4558,7 +4558,7 @@ function renderLotes() {
     lotes.forEach((l,i)=>{
         const div=document.createElement('div'); div.className='card-lote';
         const _quien = (typeof pResumenLectores === 'function') ? pResumenLectores(l) : '';
-        div.innerHTML=`<strong style="color:var(--rojo);font-family:'Barlow',sans-serif;font-size:14px;">${l.nombre}</strong><br><small style="color:#111111;">${l.fecha} | ${l.datosLectura.length.toLocaleString()} unid.</small>${l.guardadoPor ? `<br><small style="color:#1565C0;font-weight:700;">👤 Guardado por ${l.guardadoPor}</small>` : ''}${_quien ? `<br><small style="color:#555;">👥 Leyeron: ${_quien}</small>` : ''}<br><br>
+        div.innerHTML=`<strong style="color:var(--rojo);font-family:'Barlow',sans-serif;font-size:14px;">${l.nombre}</strong><br><small style="color:#111111;">${l.fecha} | ${l.datosLectura.length.toLocaleString()} unid.</small>${l.guardadoPor ? `<br><small style="color:#1565C0;font-weight:700;">👤 Guardado por ${l.guardadoPor}</small>` : ''}${_quien ? `<br><small style="color:#555;">👥 Leyeron: ${_quien}</small>` : ''}<br><br>${pvTmLoteHtml(l)}
         <button onclick="verDetalleLote(${i})"  style="${btnS('#0d47a1','white')}">👁 VER</button>
         <button onclick="reanudarLote(${i})" style="${btnS('#1A1A1A','white')}">▶ REANUDAR</button>
         <button onclick="exportarExcel(${i})" style="${btnS('#D32F2F','white')}">📊 EXCEL</button>
@@ -16995,7 +16995,7 @@ async function syRepNubeAbrir() {
         arr.forEach(r => {
             const tengo = lotes.some(l => l._rid === r.id);
             h += '<div class="sy-card"><div class="sy-h" style="word-break:break-word;">' + _culEsc(r.n) + '</div>'
-              + '<div class="sy-p">👤 <b>' + _culEsc(r.por || '—') + '</b> · ' + _culEsc(r.f || '') + ' · ' + (r.u || 0).toLocaleString('es-PE') + ' unid.' + (tengo ? ' · ✅ ya en este celular' : '') + '</div>'
+              + '<div class="sy-p">👤 <b>' + _culEsc(r.por || '—') + '</b> · ' + _culEsc(r.f || '') + ' · ' + (r.u || 0).toLocaleString('es-PE') + ' unid.' + (tengo ? ' · ✅ ya en este celular' : '') + '</div>' + pvTmNubeHtml(r)
               + '<div style="display:flex;gap:6px;"><button class="sy-btn" style="margin:0;flex:2;padding:10px;" onclick="syRepNubeTraer(\'' + r.id + '\',\'ver\')">👁 VER</button>'
               + '<button class="sy-btn" style="margin:0;flex:2;padding:10px;background:#D32F2F;" onclick="syRepNubeTraer(\'' + r.id + '\',\'excel\')">📊 EXCEL</button>'
               + (sySes.r === 'admin' ? '<button class="sy-btn" style="margin:0;flex:1;padding:10px;background:#B71C1C;" onclick="syRepNubeBorrar(\'' + r.id + '\')">🗑️</button>' : '') + '</div></div>';
@@ -19726,7 +19726,7 @@ syReq = async function(m, p, d) {
 };
 
 // ── Pantalla del administrador ──
-let _pvTmL = [], _pvTmDias = 7, _pvTmVer = null, _pvTmQ = 0, _pvTmErr = false;
+let _pvTmL = [], _pvTmSin = [], _pvTmDias = 7, _pvTmVer = null, _pvTmQ = 0, _pvTmErr = false;
 function pvTmAbrir() {
     if (!pvAvEsAdmin()) return syDenegar();
     pvPantalla('pv-tiempos', '⏱️ TIEMPOS DE CONTEO', '#E53935'); _pvTmVer = null; pvTmPintar(); return pvTmCargar();
@@ -19736,11 +19736,13 @@ async function pvTmCargar() {
     try { idx = await syReq('GET', 'reportesIdx') || {}; } catch(e) { _pvTmErr = true; }
     const L = Object.entries(idx).filter(([, v]) => v && Array.isArray(v.tm) && v.tm.length).map(([id, v]) => ({ id, n: v.n, gu: v.gu || '', p: v.tm.map(_pvTmDe) }));
     lotes.forEach(l => { if (l._rid && idx[l._rid] && idx[l._rid].tm) return; const p = pvTmCalc(l.datosLectura, l.lectInfo); if (p.length) L.push({ id: '', lote: l, n: l.nombre, gu: _pvTmGuia(l), p }); });
+    _pvTmSin = Object.values(idx).filter(v => v && !(Array.isArray(v.tm) && v.tm.length)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     L.forEach(x => { x.fin = Math.max(...x.p.map(p => p.fin)); }); _pvTmL = L.sort((a, b) => b.fin - a.fin); _pvTmL.ok = true;
     if (!_pvTmVer) pvTmPintar();
 }
 function pvTmPeriodo(d) { _pvTmDias = d; pvTmPintar(); }
-function _pvTmFiltro() { const h = new Date(); h.setHours(0, 0, 0, 0); const d = _pvTmDias ? h.getTime() - (_pvTmDias - 1) * 86400000 : 0; return _pvTmL.filter(x => x.fin >= d); }
+function _pvTmDesde() { const h = new Date(); h.setHours(0, 0, 0, 0); return _pvTmDias ? h.getTime() - (_pvTmDias - 1) * 86400000 : 0; }
+function _pvTmFiltro() { const d = _pvTmDesde(); return _pvTmL.filter(x => x.fin >= d); }
 function pvTmPersonas(L) {   // un conteo compartido lo pueden guardar varios celulares: cada persona se suma una sola vez
     const v = {}, m = {};
     L.forEach(x => x.p.forEach(p => { const k = p.n + '|' + Math.round(p.ini / 1000), a = v[k]; if (!a || p.q > a.q) v[k] = p; }));
@@ -19752,14 +19754,15 @@ const _pvTmK = p => '<div class="ev-k"><div><b>' + _pvTmN(p.q) + '</b>Prendas</d
 function pvTmPintar() {
     const c = document.querySelector('#pv-tiempos .pv-body'); if (!c) return;
     if (_pvTmVer) return _pvTmDetalle(c);
-    const L = _pvTmFiltro(), P = pvTmPersonas(L), chip = (d, t) => '<button aria-pressed="' + (_pvTmDias === d) + '" onclick="pvTmPeriodo(' + d + ')">' + t + '</button>';
+    const L = _pvTmFiltro(), N = _pvTmSin.filter(v => (v.ts || 0) >= _pvTmDesde()), P = pvTmPersonas(L), chip = (d, t) => '<button aria-pressed="' + (_pvTmDias === d) + '" onclick="pvTmPeriodo(' + d + ')">' + t + '</button>';
     c.innerHTML = '<div class="ev-t">' + chip(1, 'Hoy') + chip(7, '7 días') + chip(30, '30 días') + chip(0, 'Todo') + '</div>'
         + (_pvTmErr ? '<div class="ev-g tm-p">Sin conexión: solo salen los reportes de este equipo.</div>' : '')
-        + (!L.length ? '<div class="ev-v">' + (_pvTmL.ok ? 'No hay conteos con tiempos en estos días.<br>Aparecen aquí cuando la persona guarda su reporte.' : 'Cargando…') + '</div>'
+        + (!L.length ? '<div class="ev-v">' + (_pvTmL.ok ? 'Todavía no hay tiempos en estos días.<br>Salen aquí solos: la persona cuenta, toca <b>Guardar conteo</b> y verás cuánto demoró. Su app debe tener la v28.42 o más nueva.' : 'Cargando…') + '</div>'
             : '<button class="tm-x" onclick="pvTmExcelGeneral()">📊 EXCEL DE TODAS LAS PERSONAS</button><h3>Por persona</h3>'
             + P.map(p => '<div class="ev-c"><div class="ev-n">' + pvEsc(p.n) + '<span class="ev-e">' + p.c + (p.c === 1 ? ' conteo' : ' conteos') + '</span></div>' + _pvTmK(p) + '</div>').join('')
             + '<h3>Conteos</h3>' + L.slice(0, 200).map(x => '<button class="ev-c" onclick="pvTmEntrar(' + _pvTmL.indexOf(x) + ')"><div class="ev-n">' + pvEsc(x.n) + '</div>'
                 + (x.gu ? '<div class="ev-g">' + pvEsc(x.gu) + '</div>' : '') + x.p.map(p => '<div class="tm-l"><b>' + pvEsc(p.n) + '</b><span>' + _pvTmDia(p.ini) + ' · ' + _pvTmHora(p.ini).slice(0, 5) + ' a ' + _pvTmHora(p.fin).slice(0, 5) + '</span><span>' + _pvTmN(p.q) + ' prendas en ' + pvTmDur(p.ef) + '</span></div>').join('') + '</button>').join(''))
+        + (N.length ? '<h3>Conteos sin tiempos</h3><div class="ev-g tm-p">Se guardaron con una versión anterior, que no anotaba la hora de cada código.</div>' + N.slice(0, 30).map(v => '<div class="ev-c"><div class="ev-n">' + pvEsc(v.n) + '</div><div class="ev-g">' + pvEsc(v.por || '') + ' · ' + pvEsc(v.f || '') + ' · ' + _pvTmN(v.u) + ' prendas</div></div>').join('') : '')
         + '<div class="ev-g tm-p">"Contando" es el tiempo sin pausas. Pausa: más de 3 minutos sin pistolear.</div>';
 }
 async function pvTmEntrar(i) {
@@ -19934,5 +19937,73 @@ function pvTmExcelGeneral() { return xlExportar(pvTmSpecGeneral(), 'TIEMPOS_DE_C
     window.pvAjustarBuscadores = ajustar;
     if (window.ResizeObserver) { const ro = new ResizeObserver(() => ajustar()); ['cs-name-search', 'tk-name-search'].forEach(id => { const i = document.getElementById(id); if (i) ro.observe(i); }); }
     else { window.addEventListener('resize', ajustar); setInterval(ajustar, 2000); }
+})();
+
+// ════════════════ 39. TIEMPOS DENTRO DE CADA REPORTE GUARDADO (v28.44) ════════════════
+// Cuánto demoró el conteo y el promedio por prenda, en la tarjeta, en el detalle y en el Excel del reporte.
+// Lo ve solo el administrador, igual que el estudio de tiempos.
+function pvTmTotal(p) {   // junta a todas las personas del conteo
+    if (!p || !p.length) return null;
+    const r = { n: p.length, q: 0, ef: 0, g: 0, pau: 0, ini: Math.min(...p.map(x => x.ini)), fin: Math.max(...p.map(x => x.fin)) };
+    p.forEach(x => { r.q += x.q; r.ef += x.ef; r.g += x.g; r.pau += x.pau; }); r.tot = r.fin - r.ini; return r;
+}
+const _pvTmProm = t => t.g ? _pvTmN(_pvTmSeg(t), 1) + ' segundos por prenda' : 'falta más de una lectura';
+function pvTmLinea(p) {
+    const t = pvTmTotal(p); if (!t) return '';
+    const uno = x => 'Demoró <b>' + pvTmDur(x.ef) + '</b> contando' + (x.pau ? ' (' + pvTmDur(x.tot) + ' con pausas)' : '');
+    return '<div class="tm-r">⏱️ ' + (t.n === 1 ? uno(t) : p.map(x => pvEsc(x.n) + ': ' + uno(x)).join('<br>⏱️ ')) + '<br>Promedio: <b>' + _pvTmProm(t) + '</b><br>De ' + _pvTmHora(t.ini).slice(0, 5) + ' a ' + _pvTmHora(t.fin).slice(0, 5) + '</div>';
+}
+const PV_TM_SIN = '<div class="tm-r tm-s">⏱️ Sin tiempos: se contó con una versión anterior de la app</div>';
+function pvTmLoteHtml(l) { return pvAvEsAdmin() ? pvTmLinea(pvTmCalc(l.datosLectura, l.lectInfo)) || PV_TM_SIN : ''; }
+function pvTmNubeHtml(r) { return pvAvEsAdmin() ? pvTmLinea((r.tm || []).map(_pvTmDe)) || '<div class="tm-r tm-s">⏱️ Sin resumen de tiempos: se guardó con una versión anterior de la app</div>' : ''; }
+function pvTmTexto(l) { const t = pvAvEsAdmin() && pvTmTotal(pvTmCalc(l.datosLectura, l.lectInfo)); return t ? '\n• Tiempo contando ⏱️: ' + pvTmDur(t.ef) + ' | Promedio: ' + _pvTmProm(t) : ''; }
+function pvTmDeLote(i) {   // hora de cada código de un reporte de este equipo
+    const l = lotes[i], p = l && pvTmCalc(l.datosLectura, l.lectInfo); if (!pvAvEsAdmin() || !p || !p.length) return;
+    try { cerrarDetalleLote(); } catch(e) {}
+    pvPantalla('pv-tiempos', '⏱️ TIEMPOS DE CONTEO', '#E53935'); _pvTmQ++; _pvTmVer = { n: l.nombre, gu: _pvTmGuia(l), l, p, s: 0, max: 200 }; pvTmPintar(); pvTmCargar();
+}
+(function() {
+    const _ve = verDetalleLote;
+    verDetalleLote = function(i) {
+        const r = _ve.apply(this, arguments), el = document.getElementById('dl-nombre'), l = lotes[i]; let b = document.getElementById('dl-tiempos'); if (b) b.remove();
+        if (el && l && pvAvEsAdmin()) {
+            const h = pvTmLinea(pvTmCalc(l.datosLectura, l.lectInfo)); b = document.createElement('div'); b.id = 'dl-tiempos';
+            b.innerHTML = h ? h + '<button onclick="pvTmDeLote(' + i + ')">Ver hora de cada código</button>' : PV_TM_SIN;
+            const res = document.querySelector('#modal-detalle-lote .dl-resumen'); res.parentNode.insertBefore(b, res);
+        }
+        return r;
+    };
+    // Excel del reporte: tiempos en las mismas hojas
+    const _xc = xlSpecComparativo;
+    xlSpecComparativo = function(lote) {
+        const s = _xc.apply(this, arguments); if (!pvAvEsAdmin()) return s;
+        const p = pvTmCalc(lote.datosLectura, lote.lectInfo), t = pvTmTotal(p), H = n => s.hojas.find(h => h.name === n), n1 = x => ({ v: _pvTmR(x, 1), s: 'n0', n: '#,##0.0' }); if (!t) return s;
+        const mas = (h, anchos, tit, fn) => { if (!h) return; const n = h.header.length; h.widths = h.widths.concat(anchos); h.header = h.header.concat(tit); if (h.hstyle) h.hstyle = h.hstyle.concat(tit.map(() => 'hr')); h.rows.forEach((f, i) => { while (f.length < n) f.push(''); f.push(...fn(f, i)); }); if (h.total) { while (h.total.length < n) h.total.push(''); h.total = h.total.concat(tit.map(() => '')); } };
+        const pc = {}; p.forEach(x => x.det.forEach(d => { const a = pc[d[0]] = pc[d[0]] || { a: d[1], b: d[1], s: 0 }; a.a = Math.min(a.a, d[1]); a.b = Math.max(a.b, d[1]); if (d[2] && !d[3]) a.s += d[2]; }));
+        mas(H('CONCILIACION'), [16, 16, 18], ['PRIMERA LECTURA', 'ÚLTIMA LECTURA', 'TIEMPO (SEGUNDOS)'], f => { const a = pc[f[0].v]; return a ? [{ v: _pvTmHora(a.a), s: 'c' }, { v: _pvTmHora(a.b), s: 'c' }, { v: a.s, s: 'n0' }] : ['', '', '']; });
+        mas(H('POR USUARIO'), [13, 13, 19, 17, 20], ['HORA INICIO', 'HORA FIN', 'MINUTOS CONTANDO', 'MINUTOS EN PAUSA', 'PROMEDIO SEG. POR PRENDA'], f => { const x = p.find(q => q.n === f[0].v); return x ? [{ v: _pvTmHora(x.ini), s: 'c' }, { v: _pvTmHora(x.fin), s: 'c' }, n1(x.ef / 60000), n1((x.tot - x.ef) / 60000), x.g ? n1(_pvTmSeg(x)) : ''] : ['', '', '', '', '']; });
+        const seg = new Map(); p.forEach(x => x.det.forEach(d => { const k = x.n + '|' + d[0] + '|' + d[1]; seg.has(k) ? seg.get(k).push(d) : seg.set(k, [d]); }));
+        mas(H('LECTURAS_DETALLE'), [24, 12], ['SEG. DESDE LA ANTERIOR', 'PAUSA'], (f, i) => { const x = lote.lectInfo[i] || [], l = seg.get((x[0] || '(sin usuario)') + '|' + lote.datosLectura[i] + '|' + (+x[1])), d = l && l.shift(); return d ? [d[2] == null ? '' : { v: d[2], s: 'n0' }, { v: d[3] ? 'PAUSA' : '', s: 'c' }] : ['', '']; });
+        s.hojas[0].widths[1] = Math.max(s.hojas[0].widths[1], 28);
+        const varios = t.n > 1 ? ' (suma de ' + t.n + ' personas)' : '';
+        [['⏱️ Empezó', _pvTmDia(t.ini) + ' ' + _pvTmHora(t.ini), 'Primera lectura'], ['⏱️ Terminó', _pvTmDia(t.fin) + ' ' + _pvTmHora(t.fin), 'Última lectura'], ['⏱️ Tiempo total', pvTmDur(t.tot), 'De la primera a la última lectura, con pausas'],
+            ['⏱️ Tiempo contando', pvTmDur(t.ef), 'Sin pausas' + varios + '. Pausa = más de 3 minutos sin pistolear'], ['⏱️ Promedio por prenda', _pvTmProm(t), 'Tiempo contando repartido entre las lecturas'], ['⏱️ Prendas por minuto', t.g ? _pvTmN(_pvTmMin(t), 1) : '—', 'Ritmo de una persona']]
+            .forEach(f => s.hojas[0].rows.push([{ v: f[0], s: 'k' }, { v: f[1], s: 'k' }, { v: f[2], s: 'obs' }]));
+        return s;
+    };
+    const st = document.createElement('style'); st.id = 'v2844-rep';
+    st.textContent = `
+    .tm-r { background:#E8F5E9; color:#14501A; border-radius:8px; padding:8px 10px; margin:6px 0; font:600 13px/1.5 Inter,sans-serif; }  .tm-r b { font-weight:800; color:inherit; }
+    .tm-r.tm-s { background:#ECEDEF; color:#44474D; }
+    body.modo-oscuro .tm-r { background:#12301A !important; color:#C8F0CB !important; }  body.modo-oscuro .tm-r.tm-s { background:#2B2E34 !important; color:#D5D7DC !important; }
+    html body:not(.modo-oscuro) #listaLotes .card-lote { background:#fff !important; border:1px solid #DCDEE3; border-left:4px solid #E53935 !important; }
+    html body.modo-oscuro #modal-detalle-lote { background:#17181B !important; }
+    html body.modo-oscuro #modal-detalle-lote :is(.dl-header, .dl-resumen, .dl-tabs, .dl-search, .dl-footer) { background:#202227 !important; border-color:#3B3F48 !important; }
+    html body.modo-oscuro #modal-detalle-lote .dl-header { border-bottom-color:#E53935 !important; }
+    html body.modo-oscuro #modal-detalle-lote .dl-item-cols > * { background:#2B2E34 !important; }
+    html body.modo-oscuro #modal-detalle-lote .dl-footer button:last-child { background:#2B2E34 !important; border-color:#4a4d55 !important; }
+    #dl-tiempos { padding:4px 12px 0; flex:none; }
+    #dl-tiempos button { width:100%; min-height:44px; border:0; border-radius:10px; background:#1B5E20; color:#fff; font:800 13.5px Inter,sans-serif; margin-bottom:6px; }`;
+    document.head.appendChild(st);
 })();
 </script>
