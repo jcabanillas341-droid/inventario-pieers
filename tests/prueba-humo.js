@@ -921,6 +921,23 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(tm.vend && tm.vendB && tm.btn && /Ana/.test(tm.lista) && /5 prendas en 30 s/.test(tm.lista) && /Pausa de 10 min/.test(tm.det) && /10:00:04/.test(tm.det) && tm.noToca && tm.dedup === 1, 'solo el administrador ve los tiempos, sin tocar sus reportes');
     ok(tm.hojas === 'TIEMPO POR PERSONA,HORA DE CADA LECTURA,POR CODIGO' && tm.h2.length === 5 && tm.h2[3] === '10:10:10 PPR0AU20RJ002 600 PAUSA' && tm.h1[4] === 5 && tm.gen === '1,1', 'el Excel lleva persona, hora de cada lectura y tiempo por código');
 
+    console.log('41. Se adapta a cualquier pantalla');
+    const vista41 = pag.viewportSize(), malos = [];
+    await pag.evaluate(() => { seleccionarModo('stock'); window._p41 = [csPreciosDB, csPreciosMayorDB]; const Z = ['S', 'M', 'L', 'XL', 'XS', '2X', '4X', '3X', 'ST'];
+        csPreciosDB = { C00DL60: { etiqueta: 79.9, menor: 0, mayor: 54.95, combo3: 0, oferta: 0, libros: ['promo polos 2x109.90 3x139.90'], mayorLibro: 'promo polos 2x109.90 3x139.90', promos: [{ nombre: 'PRO COM 2X109.9 3X139.90', precio: 54.95, tipo: 'combo', libro: 'promo polos 2x109.90 3x139.90' }] } }; csPreciosMayorDB = {};
+        csRenderTable({ sizes: Z, colors: [{ code: '1', name: 'VERDE AZULADO', stocks: [1, 0, 12, 1, 0, 0, 0, 0, 0], total: 14 }] }, document.getElementById('cs-table-outer'), 'C00DL60'); document.getElementById('cs-table-outer').style.display = 'block'; csRenderPrecios('C00DL60'); });
+    for (const [w, h] of [[280, 600], [320, 640], [360, 740], [393, 800], [412, 860], [600, 900], [780, 360]]) {
+        await pag.setViewportSize({ width: w, height: h }); await espera(150);
+        const m = await pag.evaluate(() => { const W = innerWidth, r = [], der = s => { const e = document.querySelector(s); if (!e || !e.getBoundingClientRect().width) return r.push('falta ' + s); if (e.getBoundingClientRect().right > W + 1) r.push('se sale ' + s); };
+            der('#cs-table-outer th.cs-th-total'); der('#cs-ref-precios .rp-grid > div:nth-child(3)'); der('#cs-ref-precios .rp-tab'); der('.header-app .btn-menu');
+            const td = document.querySelector('#cs-ref-precios .rp-tab td:nth-child(4)'); if (!/promo polos/.test(td.textContent)) r.push('sin memorándum'); if (W >= 320 && td.getBoundingClientRect().height > 24) r.push('memorándum partido');
+            const i = document.getElementById('cs-name-search'), k = document.createElement('canvas').getContext('2d'), c = getComputedStyle(i); k.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; if (i.clientWidth && k.measureText(i.placeholder).width > i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) r.push('buscador cortado');
+            if (document.documentElement.scrollWidth > W + 1) r.push('la página se desliza'); return r; });
+        if (m.length) malos.push(w + ': ' + m.join(', '));
+    }
+    await pag.setViewportSize(vista41); await pag.evaluate(() => { [csPreciosDB, csPreciosMayorDB] = window._p41; volverSelector(); });
+    ok(!malos.length, 'precios, memorándum, tallas y TOTAL entran completos de 280 a 780 px ' + malos.join(' | '));
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
