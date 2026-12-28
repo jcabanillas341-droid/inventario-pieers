@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.39 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.40 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.39 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.40 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -2337,7 +2337,18 @@ function _pXlsxWorker() {
     _pXW.onerror = () => { Object.keys(_pXWcb).forEach(k => { const cb = _pXWcb[k]; delete _pXWcb[k]; cb({ ok: 0 }); }); _pXW = null; };
     return _pXW;
 }
+// v28.40: los CSV del ERP vienen en UTF-8 sin marca y la Ñ salía como "NÃ A": se les agrega la marca antes de leer
+function _pCsvUtf8(data, opts) {
+    try {
+        if (!opts || opts.type !== 'array') return data;
+        const u = data instanceof Uint8Array ? data : new Uint8Array(data);
+        if ((u[0] === 0x50 && u[1] === 0x4B) || u[0] === 0xD0 || u[0] === 0xEF || u[0] === 0xFF || u[0] === 0xFE || !u.some(b => b > 127) || u.subarray(0, 4000).includes(0)) return data;
+        new TextDecoder('utf-8', { fatal: true }).decode(u);   // si no es UTF-8 válido, falla y queda como estaba
+        const r = new Uint8Array(u.length + 3); r.set([0xEF, 0xBB, 0xBF]); r.set(u, 3); return r;
+    } catch(e) { return data; }
+}
 async function pXlsxLeer(data, opts) {
+    data = _pCsvUtf8(data, opts);
     if (typeof XLSX === 'undefined') { try { pXlsxCargar(); showToast('⏳ Cargando lector de Excel…', '#111'); await pXlsxListo; } catch(e) {} }
     const sync = () => XLSX.read(data, opts);
     try {
@@ -17078,6 +17089,7 @@ if (typeof pvReconteoAbrir === 'function') {
 // Entrega el código a la función que corresponde según dónde está el administrador
 function pvCamEntregar(cod) {
     const visible = id => { const e = document.getElementById(id); return !!(e && e.style.display && e.style.display !== 'none'); };
+    if (visible('pv-lista-bajar')) return pvListaScan(cod);
     if (visible('pv-reconteo')) { pvReconteoScan(cod); return 'Reconteo'; }
     if (modoActual === 'comp') { procesarCodigo(cod); return 'Inventario'; }
     if (modoActual === 'alm') {
@@ -17108,7 +17120,8 @@ function _pvCamPantalla() {
 async function pvCamAbrir() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showToast('❌ Este navegador no permite usar la cámara', '#c62828', 4000);
     const m = _pvCamPantalla(), video = m.querySelector('video');
-    const modo = (() => { try { const r = document.getElementById('pv-reconteo'); if (r && r.style.display === 'flex') return 'RECONTEO'; return { comp: 'INVENTARIO', alm: almModo === 'retiro' ? 'RETIRO' : 'INGRESO', stock: 'CONSULTA', ticket: 'TICKET' }[modoActual] || ''; } catch(e) { return ''; } })();
+    const enLista = _pvEnLista();
+    const modo = enLista ? 'LISTA' : (() => { try { const r = document.getElementById('pv-reconteo'); if (r && r.style.display === 'flex') return 'RECONTEO'; return { comp: 'INVENTARIO', alm: almModo === 'retiro' ? 'RETIRO' : 'INGRESO', stock: 'CONSULTA', ticket: 'TICKET' }[modoActual] || ''; } catch(e) { return ''; } })();
     document.getElementById('pv-cam-modo').textContent = modo ? '· ' + modo : '';
     // v27.95: en CONSULTA la cámara se cierra sola al leer, para ver el stock y el precio (como con la lectora).
     // En TICKET se cierra por defecto (se puede marcar "seguir"). Inventario, Almacén y Reconteo siguen escaneando.
@@ -17192,12 +17205,12 @@ function _pvZxLeer(r, c) {
 // una "mirada" distinta: normal, barras realzadas (borrosas o movidas), etiqueta inclinada y etiqueta de lado.
 // El lector nativo del celular trabaja a la vez; gana el primero. Si el rápido no carga, queda el ZXing de siempre.
 const PV_LZ = 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/';
-const PV_MIRADAS = [{}, { afila: 1 }, { alta: 1, lado: 1 }, { giro: 14 }, { afila: 1 }, { giro: -14 }, {}, { giro: 32 }, { afila: 1 }, { giro: -32 }];
+const PV_MIRADAS = [{}, { afila: 1 }, { giro: 14 }, { giro: -14 }, { alta: 1, lado: 1 }, { afila: 1 }, { giro: 32 }, { giro: -32 }];
 function _pvLzTrabajo() {   // corre dentro del hilo aparte
     const F = ['Code93', 'Code128', 'EAN13', 'EAN8', 'UPCA', 'Code39', 'ITF', 'Codabar'];
-    // Junta filas de a 6 (quita ruido) y realza las barras a lo ancho (corrige el desenfoque)
+    // Junta filas de a 2 (ya vienen aplastadas de a 3) (quita ruido) y realza las barras a lo ancho (corrige el desenfoque)
     const afila = (a, W, H) => {
-        const B = 6, R = 9, h = Math.floor(H / B), o = new Uint8ClampedArray(W * h * 4), m = new Float32Array(W), p = new Float32Array(W + 1);
+        const B = 2, R = 9, h = Math.floor(H / B), o = new Uint8ClampedArray(W * h * 4), m = new Float32Array(W), p = new Float32Array(W + 1);
         for (let y = 0; y < h; y++) {
             m.fill(0);
             for (let q = 0; q < B; q++) { let k = (y * B + q) * W * 4; for (let x = 0; x < W; x++, k += 4) m[x] += a[k] * 77 + a[k + 1] * 150 + a[k + 2] * 29; }
@@ -17217,35 +17230,40 @@ function _pvLzTrabajo() {   // corre dentro del hilo aparte
     };
 }
 let _pvLzP = null;
-// Se prepara una sola vez, antes de abrir la cámara. Devuelve leer(imagen, mirada) → { txt, f }
+// Se prepara una sola vez, antes de abrir la cámara. Devuelve uno o dos lectores: leer(trabajo) → { txt, f }
+// v28.40: dos hilos (si el celular tiene 4 núcleos o más): dos miradas distintas a la vez
 function pvLzCargar() {
     if (_pvLzP) return _pvLzP;
     _pvLzP = (async () => {
         const trae = async u => { const r = await fetch(PV_LZ + u); if (!r.ok) throw new Error('HTTP ' + r.status); return r; };
         const [js, wasm] = await Promise.all([trae('iife/reader/index.js').then(r => r.text()), trae('reader/zxing_reader.wasm').then(r => r.arrayBuffer())]);
-        const u = URL.createObjectURL(new Blob([js + '\n;(' + _pvLzTrabajo + ')();'], { type: 'text/javascript' })), w = new Worker(u), esp = {};
-        let n = 0;
-        await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('tiempo')), 20000); w.onerror = no; w.onmessage = e => { clearTimeout(t); e.data.listo ? ok() : no(new Error(e.data.error)); }; w.postMessage({ wasm }, [wasm]); });
-        URL.revokeObjectURL(u);
-        w.onmessage = e => { const f = esp[e.data.id]; delete esp[e.data.id]; if (f) f(e.data); };
-        return (img, m) => new Promise(ok => { const id = ++n; esp[id] = ok; w.postMessage({ id, buf: img.data.buffer, w: img.width, h: img.height, m }, [img.data.buffer]); });
+        const u = URL.createObjectURL(new Blob([js + '\n;(' + _pvLzTrabajo + ')();'], { type: 'text/javascript' })), listo = async bin => {
+            const w = new Worker(u), esp = {};
+            let n = 0;
+            await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('tiempo')), 20000); w.onerror = no; w.onmessage = e => { clearTimeout(t); e.data.listo ? ok() : no(new Error(e.data.error)); }; w.postMessage({ wasm: bin }, [bin]); });
+            w.onmessage = e => { const f = esp[e.data.id]; delete esp[e.data.id]; if (f) f(e.data); };
+            return t => new Promise(ok => { const id = t.id = ++n; esp[id] = ok; w.postMessage(t, [t.buf]); });
+        };
+        const dos = (navigator.hardwareConcurrency || 2) >= 4;
+        const L = await Promise.all((dos ? [wasm.slice(0), wasm] : [wasm]).map(listo));
+        URL.revokeObjectURL(u); return L;
     })();
     _pvLzP.catch(() => { _pvLzP = null; });
     return _pvLzP;
 }
 setTimeout(() => { if (navigator.mediaDevices && window.Worker) pvLzCargar().catch(() => {}); }, 4000);
-// Imagen de la franja del recuadro según la mirada
+// Franja del recuadro según la mirada. Se aplasta a lo alto (las barras se leen a lo ancho): mucho menos que procesar
 function _pvLzImagen(video, c, m) {
     const vw = video.videoWidth, vh = video.videoHeight, ac = vw >= vh;
     const fw = ac ? 0.90 : 0.92, fh = m.alta ? (ac ? 0.50 : 0.40) : (ac ? 0.28 : 0.18), sw = vw * fw, sh = vh * fh;
     const esc = m.afila ? Math.min(1.8, 1800 / sw) : Math.min(1, 1300 / sw);
-    const w = Math.round(sw * esc), h = Math.round(sh * (m.afila ? 1 : esc));
+    const w = Math.round(sw * esc), h = Math.round(sh * (m.lado ? esc : m.afila ? 1 / 3 : esc / 2));
     if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true });
     x.setTransform(w / sw, 0, 0, h / sh, w / 2, h / 2);
     if (m.giro) x.rotate(m.giro * Math.PI / 180);
     x.drawImage(video, -vw / 2, -vh * (ac ? 0.50 : 0.49), vw, vh);
-    return x.getImageData(0, 0, w, h);
+    return { buf: x.getImageData(0, 0, w, h).data.buffer, w, h, m };
 }
 // Código 39, ITF, Codabar y EAN-8 no tienen un control seguro: valen solo si se leen dos veces iguales
 function _pvCamSeguro(ses, txt, f) {
@@ -17255,7 +17273,7 @@ function _pvCamSeguro(ses, txt, f) {
 }
 async function pvCamMotor(video) {
     const ses = _pvCam, c = document.createElement('canvas'), cn = document.createElement('canvas');
-    let det = null, leer = null, zxR = null, vuelta = 0, vn = 0, oN = false, oR = false;
+    let det = null, leer = null, zxR = null, vuelta = 0, vn = 0, oN = false; const oR = [];
     const llego = (txt, f) => { if (txt && _pvCam === ses && _pvCamSeguro(ses, txt, f)) pvCamLeido(txt, 'barra'); };
     const intento = () => {
         if (_pvCam !== ses || !(video.readyState >= 2 && video.videoWidth)) return;
@@ -17263,11 +17281,12 @@ async function pvCamMotor(video) {
             oN = true;
             (async () => { try { const r = await det.detect(_pvCamFranja(video, cn, ++vn % 3 === 0)); if (r && r.length) llego(r[0].rawValue, r[0].format); } catch(e) {} oN = false; })();
         }
-        if (leer && !oR) {
-            oR = true;
+        if (leer) leer.forEach((lee, i) => {
+            if (oR[i]) return;
+            oR[i] = true;
             const m = PV_MIRADAS[vuelta++ % PV_MIRADAS.length];
-            (async () => { try { const r = await leer(_pvLzImagen(video, c, m), m); llego(r.txt, r.f); } catch(e) {} oR = false; })();
-        } else if (zxR && !leer) llego(_pvZxLeer(zxR, _pvCamFranja(video, c, ++vuelta % 3 === 0)), '');
+            (async () => { try { const r = await lee(_pvLzImagen(video, c, m)); llego(r.txt, r.f); } catch(e) {} oR[i] = false; })();
+        }); else if (zxR && !leer) llego(_pvZxLeer(zxR, _pvCamFranja(video, c, ++vuelta % 3 === 0)), '');
     };
     pvLzCargar().then(f => { leer = f; }).catch(() => pvCamCargarZXing().then(() => { zxR = _pvZxLector(PV_ZX_RAPIDO, false); })
         .catch(() => { if (!det && _pvCam === ses) showToast('❌ No se pudo cargar el lector de códigos (¿sin internet?)', '#c62828', 5000); }));
@@ -17314,9 +17333,10 @@ function pvCamLeido(txt, origen) {
     let donde = '';
     try { donde = pvCamEntregar(cod); } catch(e) { showToast('❌ ' + e.message, '#c62828'); }
     const u = document.getElementById('pv-cam-ult');
-    u.textContent = '✅ ' + cod + (donde ? ' → ' + donde : '') + '  (' + _pvCam.n + ')'; u.className = 'pv-cam-ult ok';
+    if (/^[⚠✅☑]/.test(donde)) { u.textContent = donde; u.className = 'pv-cam-ult' + (donde[0] === '⚠' ? '' : ' ok'); }   // la lista dice su propio resultado
+    else { u.textContent = '✅ ' + cod + (donde ? ' → ' + donde : '') + '  (' + _pvCam.n + ')'; u.className = 'pv-cam-ult ok'; }
     const m = document.getElementById('pv-cam'); m.classList.add('pv-flash'); setTimeout(() => m.classList.remove('pv-flash'), 180);
-    if (!document.getElementById('pv-cam-seguido').checked) setTimeout(pvCamCerrar, 250);
+    if (!document.getElementById('pv-cam-seguido').checked) setTimeout(pvCamCerrar, 100);
 }
 function pvCamCerrar() {
     const c = _pvCam; _pvCam = null;
@@ -17440,6 +17460,11 @@ async function _pvOcrIntento(auto) {
     // Modelo o nombre solo sirven para CONSULTAR (para contar hace falta color y talla).
     // En el primer segundo y medio se espera: el código de barras (o el impreso) da color y talla exactos.
     if (auto && (r.modelo || r.nombre) && Date.now() - (sesion.abiertoT || 0) < 1500) return false;
+    if (_pvEnLista()) {   // v28.40: en la lista basta el modelo
+        if (r.modelo || r.modelo1) { pvCamLeido(r.modelo || r.modelo1, 'texto'); return true; }
+        if (!auto) u.textContent = '⚠️ No reconocí la prenda. Acerca la etiqueta, con luz, y vuelve a intentar.';
+        return false;
+    }
     if (r.modelo && modoActual === 'stock') {
         u.className = 'pv-cam-ult ok'; u.textContent = '✅ Modelo ' + r.modelo;
         const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo; pvCamCerrar(); try { csBuscar(); } catch(e) {}
@@ -18603,8 +18628,9 @@ function pvListaAbrir() {
     const b = pvPantalla('pv-lista-bajar', '📋 LISTA PARA BAJAR PRECIOS', '#E53935');
     const hay = (typeof csStockDB !== 'undefined' && csStockDB) ? Object.keys(csStockDB).length : 0;
     b.innerHTML = (hay ? '' : '<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px;">⚠️ Primero carga la base de stock (📂 CARGAR ARCHIVO).</div>')
-        + '<input id="pv-lista-q" type="search" placeholder="🔎 Código (7 dígitos) o descripción…  (puedes pegar varios códigos)" autocomplete="off"'
-        + ' style="width:100%;box-sizing:border-box;padding:12px;border:2px solid #E53935;border-radius:12px;font-size:15px;">'
+        + '<div style="display:flex;gap:8px;align-items:stretch;"><input id="pv-lista-q" type="search" placeholder="🔎 Código (7 dígitos) o descripción…  (puedes pegar varios códigos)" autocomplete="off"'
+        + ' style="flex:1;min-width:0;box-sizing:border-box;padding:12px;border:2px solid #E53935;border-radius:12px;font-size:15px;">'
+        + '<button type="button" id="pv-lista-cam" class="pv-cam-btn" title="Escanear con la cámara" aria-label="Escanear con la cámara" onclick="pvListaCam()" style="width:58px;min-height:52px;font-size:24px;">📸</button></div>'
         + '<div id="pv-lista-res" style="margin-top:8px;"></div>'
         + '<div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px;"><div style="flex:1;font-weight:900;font-size:15px;">✅ SELECCIONADOS <span id="pv-lista-n"></span></div>'
         + '<button onclick="pvListaVaciar()" style="background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 10px;font-weight:700;">🗑️ Vaciar</button></div>'
@@ -18646,6 +18672,17 @@ function pvListaPintarSel() {
         : '<div style="color:#888;font-size:13px;padding:4px;">Aún no seleccionas artículos. Toca ＋ en los resultados.</div>';
 }
 function pvListaAgregar(cod) { if (!pvListaSel.includes(cod)) { pvListaSel.push(cod); pvListaGuardar(); } pvListaPintarRes(); pvListaPintarSel(); }
+// v28.40: pistolear con la cámara: cada etiqueta agrega su modelo a la lista y la cámara sigue abierta
+function _pvEnLista() { const m = document.getElementById('pv-lista-bajar'); return !!m && m.style.display === 'flex'; }
+function pvListaCam() { try { document.activeElement.blur(); } catch(e) {} pvCamAbrir(); }
+function pvListaScan(txt) {
+    const t = String(txt || '').toUpperCase(), db = csStockDB || {}, cod = [t.length >= 12 ? t.substring(1, 8) : '', t].find(c => c && db[c]);
+    if (!cod) { beepError(); return '⚠️ ' + t + ' no está en tu stock'; }
+    const ya = pvListaSel.includes(cod), fin = pvListaDesc(cod) + ' · Stock ' + pvListaStock(cod);
+    if (ya) { beep(660, 0.05); return '☑️ Ya estaba: ' + cod + ' · ' + fin; }
+    pvListaAgregar(cod); beepOK();
+    return '✅ ' + cod + ' · ' + fin + '  (' + pvListaSel.length + ' en la lista)';
+}
 function pvListaAgregarTodos() { pvListaBuscar((document.getElementById('pv-lista-q') || {}).value).forEach(c => { if (!pvListaSel.includes(c)) pvListaSel.push(c); }); pvListaGuardar(); pvListaPintarRes(); pvListaPintarSel(); }
 function pvListaQuitar(cod) { pvListaSel = pvListaSel.filter(c => c !== cod); pvListaGuardar(); pvListaPintarRes(); pvListaPintarSel(); }
 function pvListaVaciar() { if (pvListaSel.length && !confirm('¿Vaciar la lista de ' + pvListaSel.length + ' artículos?')) return; pvListaSel = []; pvListaGuardar(); pvListaPintarRes(); pvListaPintarSel(); }
