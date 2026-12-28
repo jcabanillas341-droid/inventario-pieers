@@ -799,7 +799,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 
     console.log('38. Carpeta del ERP');
     const er = await pag.evaluate(async () => {
-        const r = {}, oA = syActivo, oP = pPuede, oV = pVendPuede, oE = syBasesEnviar, oD = csStockDB, oM = window.matchMedia, oS = window.showDirectoryPicker, oDP = driveProcesar, ab = [];
+        const r = {}, oA = syActivo, oP = pPuede, oV = pVendPuede, oE = syBasesEnviar, oD = csStockDB, oM = window.matchMedia, oS = window.showDirectoryPicker, oDP = driveProcesar, oT = csStockTs, ab = []; csStockTs = 500; PV_ERP_ESPERA = 0;
         const vis = () => { const b = document.getElementById('pv-op-erp'); return b.style.display !== 'none'; }, abierto = () => { const m = document.getElementById('sy-modal'); return !!m && m.style.display === 'flex'; };
         volverSelector(); if (abierto()) syCerrarModal(); const lg = document.getElementById('sy-login'), lgd = lg && lg.style.display; if (lg) lg.style.display = 'none';
         window.matchMedia = () => ({ matches: true, addEventListener() {} }); syActivo = () => true; pVendPuede = () => true;
@@ -813,20 +813,22 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         pPuede = a => a !== 'bases'; pNubeHomePintar(); r.sup = vis(); pPuede = () => true; pNubeHomePintar(); r.adm = vis();
         await pvErpConectar(); await new Promise(z => setTimeout(z, 300)); r.txt = document.getElementById('pv-op-erp').textContent;
         arch = [F('REPORTE.csv', 1000), F('Memorandum Enero.xlsx', 9000), F('~$REPORTE2.xlsx', 9500)];
-        await pvErpRevisar(); r.espera = !abierto(); await pvErpRevisar(); r.sale = abierto() && /REPORTE.csv/.test(document.getElementById('sy-body').textContent) && /\+20 prendas/.test(document.getElementById('sy-body').textContent) && !document.getElementById('pv-erp-raro');
+        await pvErpRevisar(); r.espera = !abierto() && !ab.length; await pvErpRevisar(); r.auto = !abierto() && env === 1 && ab.join() === 'guia-cs'; await pvErpRevisar(); await pvErpRevisar(); r.unaVez = env === 1;
+        arch[0] = F('REPORTE.csv', 1500); await pvErpRevisar(); await pvErpRevisar(); r.reemplazo = env === 2;
+        env = 0; ab.length = 0; csStockTs = 1e13; arch[0] = F('REPORTE.csv', 1600); await pvErpRevisar(); await pvErpRevisar(); r.sale = abierto() && /más antiguo/.test(document.getElementById('sy-body').textContent) && /REPORTE.csv/.test(document.getElementById('sy-body').textContent) && /\+20 prendas/.test(document.getElementById('sy-body').textContent) && !document.getElementById('pv-erp-raro');
         r.sinEnviar = env === 0 && ab.length === 0;
         syCerrarModal(); await pvErpRevisar(); await pvErpRevisar(); r.equis = !abierto(); await pvErpRevisar(true); document.getElementById('pv-erp-si').click(); await new Promise(z => setTimeout(z, 900)); r.envio = env === 1 && ab.join() === 'guia-cs';
-        await pvErpRevisar(); await pvErpRevisar(); r.unaVez = !abierto();
-        seleccionarModo('comp'); arch.push(F('REPORTE3.csv', 2000)); await pvErpRevisar(); await pvErpRevisar(); r.contando = !abierto();
+        csStockTs = 500;
+        seleccionarModo('comp'); arch.push(F('REPORTE3.csv', 2000)); await pvErpRevisar(); await pvErpRevisar(); r.contando = !abierto() && env === 1;
         volverSelector(); cuenta = { u: 900, k: 20 }; await pvErpRevisar(); await pvErpRevisar(); r.raro = abierto() && !!document.getElementById('pv-erp-raro'); pvErpDespues(); await pvErpRevisar(); r.no = !abierto() && env === 1;
         cuenta = null; arch.push(F('fotos.csv', 3000)); await pvErpRevisar(); await pvErpRevisar(); r.malo = !abierto() && env === 1;
         permiso = 'prompt'; await pvErpRevisar(); r.permiso = /Reactivar/.test(document.getElementById('pv-op-erp').textContent);
-        await pvErpQuitar(); syActivo = oA; pPuede = oP; pVendPuede = oV; syBasesEnviar = oE; csStockDB = oD; window.matchMedia = oM; window.showDirectoryPicker = oS; driveProcesar = oDP; pvGuiaContar = oC; localStorage.removeItem(PV_ERP_VISTO); if (lg) lg.style.display = lgd; pNubeHomePintar();
+        await pvErpQuitar(); syActivo = oA; pPuede = oP; pVendPuede = oV; syBasesEnviar = oE; csStockDB = oD; csStockTs = oT; PV_ERP_ESPERA = 1500; localStorage.removeItem(PV_ERP_ULT); window.matchMedia = oM; window.showDirectoryPicker = oS; driveProcesar = oDP; pvGuiaContar = oC; localStorage.removeItem(PV_ERP_VISTO); if (lg) lg.style.display = lgd; pNubeHomePintar();
         return r;
     });
     ok(!er.sup && er.adm && /STOCK ERP/.test(er.txt), 'solo el administrador ve y conecta la carpeta del ERP ' + JSON.stringify(er));
-    ok(er.espera && er.sale && er.sinEnviar, 'detecta el stock nuevo (no memos ni temporales) y muestra el resumen sin enviar nada');
-    ok(er.envio && er.unaVez && er.equis, 'con un botón carga y envía a todos, una sola vez por archivo');
+    ok(er.espera && er.auto && er.unaVez && er.reemplazo, 'archivo nuevo o reemplazado: se carga y se envía solo, una vez (no memos ni temporales)');
+    ok(er.sale && er.sinEnviar && er.envio && er.equis, 'si el archivo es más viejo que el stock cargado, pregunta antes de enviar');
     ok(er.contando && er.raro && er.no && er.malo && er.permiso, 'no interrumpe un conteo, avisa si cambia mucho, ignora lo que no es stock y pide reactivar el permiso');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
