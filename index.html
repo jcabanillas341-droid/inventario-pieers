@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.40 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.41 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.40 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.41 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -19402,5 +19402,224 @@ async function pvErpAceptar() {
     _pvErpLeer().then(async h => { if (!h) return; pvErpDir = h; try { _pvErpPermiso = await h.queryPermission({ mode: 'read' }); } catch(e) {} pvErpPintar(); }).catch(() => {});
     setInterval(() => { if (PV_ERP_ESPERA) pvErpRevisar(); }, 5000);
     window.addEventListener('focus', () => pvErpRevisar());
+})();
+
+// ════════════════ 36. VER CONTEOS EN VIVO, SIN UNIRSE (v28.41) ════════════════
+// Cuando alguien escanea en Inventario (conteo o guía), su celular publica el avance cada 2 s en la nube:
+//   vivos/res/{celular} = resumen   ·   vivos/det/{celular} = { l: lo leído, b: lista completa de la guía }
+// El administrador recibe una alerta y puede mirar. Solo lee: no se une ni cambia nada del conteo ajeno.
+const PV_EV_K = 'pieers_ev_ses', PV_EV_VISTOS = 'pieers_ev_vistos', PV_EV_PAUSA = 30 * 60000, PV_EV_BASE_MAX = 1500;
+let PV_EV_CADA = 2000;
+// ── El que cuenta: publica ──
+let _pvEv = null;   // { ini, ts, lotes, k, firma, env: lo ya enviado, baseF, ocupado }
+const _pvEvCod = c => String(c).replace(/[.#$/\[\]]/g, '_');
+function _pvEvGuarda() { try { _pvEv ? localStorage.setItem(PV_EV_K, JSON.stringify({ ini: _pvEv.ini, ts: _pvEv.ts, u: _pvEv.u })) : localStorage.removeItem(PV_EV_K); } catch(e) {} }
+function _pvEvNuevo(ini, ts) { return { ini, ts, u: sySes && sySes.id, lotes: lotes.length, g: 0, k: '', firma: '', env: null, baseF: 0, ocupado: false }; }
+function pvEvLectura() {   // se llama con cada escaneo propio
+    if (!syActivo()) return;
+    const t = Date.now();
+    if (!_pvEv || _pvEv.u !== sySes.id || t - _pvEv.ts > PV_EV_PAUSA) _pvEv = _pvEvNuevo(t, t);
+    _pvEv.ts = t; _pvEvGuarda();
+}
+function pvEvGuia() {
+    if (syConteoId) return ((syMeta.conteos || {})[syConteoId] || {}).n || 'Conteo compartido';
+    const g = (guiasCargadas || []).map(x => x && x.nombre).filter(Boolean);
+    return g.length ? g.slice(-2).join(' + ') + (g.length > 2 ? ' y ' + (g.length - 2) + ' más' : '') : window._loteReanudado || (totalEsp > 0 ? 'Inventario' : 'Conteo sin guía');
+}
+function pvEvResumen() {
+    let esp = 0, falta = 0, sobra = 0;
+    maestroMap.forEach(v => { const e = v.exp || 0, r = v.real || 0; esp += e; if (r < e) falta += e - r; else sobra += r - e; });
+    return { u: sySes.id, n: sySes.n, ini: _pvEv.ini, ts: _pvEv.ts, guia: pvEvGuia(), cid: syConteoId || '', leidas: historial.length, esp, falta, sobra, ul: historial.slice(-15).reverse(), g: _pvEv.g || 0, fin: 0 };
+}
+async function pvEvPublicar() {
+    const s = _pvEv; if (!s || s.ocupado || !syActivo() || s.u !== sySes.id || !navigator.onLine) return;
+    if (lotes.length > s.lotes) s.g = Date.now(); s.lotes = lotes.length;
+    const firma = [s.ini, s.ts, historial.length, historial[historial.length - 1], maestroMap.size, totalEsp, s.g, syConteoId].join('|');
+    if (firma === s.firma) return;
+    const k = _pPresKey(); if (!k) return;
+    s.ocupado = true;
+    try {
+        if (!historial.length) {   // reinició el conteo: terminó
+            if (s.k) await syReq('PATCH', 'vivos/res/' + k, { fin: Date.now(), g: s.g || 0 });
+            if (_pvEv === s) { _pvEv = null; _pvEvGuarda(); }
+            return;
+        }
+        const act = {}; maestroMap.forEach((v, c) => { if (v.real > 0) act[_pvEvCod(c)] = [v.real, v.exp || 0, descripcionMap.get(c) || '']; });
+        const conBase = totalEsp > 0 && maestroMap.size <= PV_EV_BASE_MAX;
+        if (!s.env) {
+            const b = {}; if (conBase) maestroMap.forEach((v, c) => { if (v.exp > 0) b[_pvEvCod(c)] = [v.exp, descripcionMap.get(c) || '']; });
+            await syReq('PUT', 'vivos/det/' + k, { l: act, b }); s.baseF = totalEsp;
+        } else {
+            const d = {}; let n = 0;
+            Object.keys(act).forEach(c => { const a = s.env[c]; if (!a || a[0] !== act[c][0] || a[1] !== act[c][1]) { d[c] = act[c]; n++; } });
+            Object.keys(s.env).forEach(c => { if (!act[c]) { d[c] = null; n++; } });
+            if (n) await syReq('PATCH', 'vivos/det/' + k + '/l', d);
+            if (s.baseF !== totalEsp) {   // cargó otra guía a mitad del conteo
+                const b = {}; if (conBase) maestroMap.forEach((v, c) => { if (v.exp > 0) b[_pvEvCod(c)] = [v.exp, descripcionMap.get(c) || '']; });
+                await syReq('PUT', 'vivos/det/' + k + '/b', b); s.baseF = totalEsp;
+            }
+        }
+        s.env = act;
+        await syReq('PUT', 'vivos/res/' + k, pvEvResumen());
+        s.k = k; s.firma = firma;
+    } catch(e) { /* sin señal: se reintenta en la siguiente vuelta */ }
+    finally { s.ocupado = false; }
+}
+(function() {
+    const _pc = window.procesarCodigo;
+    window.procesarCodigo = function() { const n = historial.length, r = _pc.apply(this, arguments); try { if (historial.length > n) pvEvLectura(); } catch(e) {} return r; };
+    // Si la app se cerró a mitad del conteo, sigue la misma sesión (sin alertar de nuevo)
+    setTimeout(() => { try { const o = JSON.parse(localStorage.getItem(PV_EV_K) || 'null'); if (!_pvEv && o && syActivo() && o.u === sySes.id && Date.now() - o.ts < PV_EV_PAUSA) { _pvEv = _pvEvNuevo(o.ini, o.ts); _pvEv.k = _pPresKey(); } } catch(e) {} }, 1500);
+    const vuelta = () => { Promise.resolve(pvEvPublicar()).catch(() => {}).then(() => setTimeout(vuelta, PV_EV_CADA)); };
+    setTimeout(vuelta, PV_EV_CADA);
+})();
+
+// ── El administrador: alerta y vista en vivo ──
+let _pvEvRes = {}, _pvEvDet = {}, _pvEvVer = '', _pvEvFiltro = 'ult', _pvEvOido = '', _pvEvT = null;
+function _pvEvLista() {   // un conteo compartido entre varios celulares sale una sola vez
+    const m = {};
+    Object.entries(_pvEvRes || {}).forEach(([k, r]) => {
+        if (!r || !r.ini || !r.n) return;
+        const id = r.cid ? 'c_' + r.cid : k, a = m[id];
+        if (!a) m[id] = Object.assign({ id, k, ns: [r.n], us: [r.u] }, r);
+        else { const ns = a.ns.includes(r.n) ? a.ns : a.ns.concat(r.n), us = a.us.concat(r.u), ini = Math.min(a.ini, r.ini); if (r.ts > a.ts) Object.assign(a, r, { k }); a.ns = ns; a.us = us; a.ini = ini; }
+    });
+    return Object.values(m).filter(r => Date.now() - r.ts < 24 * 3600000).sort((a, b) => (!!a.fin - !!b.fin) || b.ts - a.ts);
+}
+function _pvEvEstado(r) {
+    const d = Date.now() - r.ts, hh = t => new Date(t).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+    if (r.fin) return ['fin', (r.g && r.g >= r.ts ? '💾 Guardó el reporte ' : '🏁 Terminó ') + hh(r.fin)];
+    if (d < 60000) return ['on', '🟢 Contando ahora'];
+    return ['pau', '⏸️ Sin lecturas ' + _pHace(d)];
+}
+function pvEvActivos() { return _pvEvLista().filter(r => { const e = _pvEvEstado(r)[0]; return e !== 'fin' && Date.now() - r.ts < 10 * 60000; }); }
+function pvEvAlertar() {
+    let v = []; try { v = JSON.parse(localStorage.getItem(PV_EV_VISTOS) || '[]'); } catch(e) {}
+    pvEvActivos().forEach(r => {
+        const id = r.cid ? 'c_' + r.cid : r.k + '_' + r.ini;
+        if (v.includes(id)) return;
+        v.push(id);
+        if (r.us.includes(sySes.id) || (r.cid && r.cid === syConteoId)) return;   // el conteo propio no alerta
+        const txt = r.ns.join(', ') + ' está contando: ' + r.guia;
+        let b = document.getElementById('pv-ev-alerta');
+        if (!b) { b = document.createElement('div'); b.id = 'pv-ev-alerta'; b._l = []; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
+        b._l.push([r.id, txt]);   // si empiezan dos personas a la vez, salen las dos
+        b.innerHTML = '<div class="t">' + b._l.map(x => '👁️ ' + pvEsc(x[1])).join('<br>') + '</div><button class="v">VER</button><button class="x" aria-label="Cerrar">✕</button>';
+        b.querySelector('.v').onclick = () => { b.remove(); pvEvAbrir(b._l.length === 1 ? b._l[0][0] : ''); };
+        b.querySelector('.x').onclick = () => b.remove();
+        clearTimeout(_pvEvT); _pvEvT = setTimeout(() => b.remove(), 20000);
+        pvAvTimbre(); pvAvNotificar('👁️ Conteo en vivo', txt, 'ev-' + id);
+    });
+    try { localStorage.setItem(PV_EV_VISTOS, JSON.stringify(v.slice(-80))); } catch(e) {}
+}
+function pvEvRecibir(d) { _pvEvRes = d || {}; pvEvAlertar(); pvEvBoton(); pvEvPintar(); }
+function pvEvIniciar() {
+    if (!pvAvEsAdmin()) { if (_pvEvOido) { syCerrar('pv-ev'); syCerrar('pv-evd'); _pvEvOido = ''; _pvEvRes = {}; } pvEvBoton(); return; }
+    if (_pvEvOido === sySes.id && syStreams['pv-ev']) return;
+    _pvEvOido = sySes.id; syEscuchar('pv-ev', 'vivos/res', pvEvRecibir); pvEvBoton();
+    // Limpieza: lo de hace más de un día se borra de la nube
+    setTimeout(() => { if (!pvAvEsAdmin()) return; Object.entries(_pvEvRes || {}).forEach(([k, r]) => { if (r && Date.now() - (r.ts || 0) > 24 * 3600000) { syReq('DELETE', 'vivos/det/' + k).then(() => syReq('DELETE', 'vivos/res/' + k)).catch(() => {}); } }); }, 15000);
+}
+function pvEvBoton() {
+    const b = document.getElementById('pv-op-vivos'); if (!b) return;
+    b.style.display = pvAvEsAdmin() ? '' : 'none';
+    const n = pvEvActivos().length;
+    b.lastChild.textContent = n ? 'Ver conteo en vivo (' + n + ')' : 'Ver conteos en vivo';
+    b.classList.toggle('pv-on', n > 0);
+}
+function pvEvAbrir(id) {
+    if (!pvAvEsAdmin()) return syDenegar();
+    pvPantalla('pv-vivos', '👁️ CONTEOS EN VIVO', '#E53935'); pvEvEntrar(id || '');
+}
+function pvEvEntrar(id) {
+    _pvEvVer = id; _pvEvDet = {}; _pvEvFiltro = 'ult'; syCerrar('pv-evd');
+    const r = id && _pvEvLista().find(x => x.id === id);
+    if (r) { _pvEvDk = r.k; syEscuchar('pv-evd', 'vivos/det/' + r.k, d => { _pvEvDet = d || {}; pvEvPintar(); }); }
+    const c = document.querySelector('#pv-vivos .pv-body'); if (c) c.scrollTop = 0;
+    pvEvPintar();
+}
+let _pvEvDk = '';
+function _pvEvAbierta() { const m = document.getElementById('pv-vivos'); return !!m && m.style.display === 'flex'; }
+function pvEvFiltrar(f) { _pvEvFiltro = f; pvEvPintar(); }
+function pvEvPintar() {
+    if (!_pvEvAbierta()) return;
+    const c = document.querySelector('#pv-vivos .pv-body'), L = _pvEvLista(), n = x => (+x || 0).toLocaleString('es-PE');
+    const r = _pvEvVer && L.find(x => x.id === _pvEvVer);
+    const cabeza = x => { const [e, t] = _pvEvEstado(x), av = x.esp ? Math.floor((x.esp - x.falta) / x.esp * 100) : 0;
+        return '<div class="ev-n">' + pvEsc(x.ns.join(', ')) + '<span class="ev-e ' + e + '">' + t + '</span></div><div class="ev-g">' + pvEsc(x.guia) + ' · empezó ' + new Date(x.ini).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) + '</div>'
+            + '<div class="ev-k"><div><b>' + n(x.leidas) + '</b>Contadas</div>' + (x.esp ? '<div><b>' + n(x.esp) + '</b>Esperadas</div><div class="f"><b>' + n(x.falta) + '</b>Faltan</div><div class="s"><b>' + n(x.sobra) + '</b>Sobran</div>' : '') + '</div>'
+            + (x.esp ? '<div class="ev-b"><i style="width:' + av + '%"></i></div><div class="ev-g">' + av + '% de avance</div>' : ''); };
+    if (!r) {
+        c.innerHTML = L.length ? L.map(x => '<button class="ev-c" onclick="pvEvEntrar(\'' + pvEsc(x.id) + '\')">' + cabeza(x) + '</button>').join('')
+            : '<div class="ev-v">Ahora nadie está contando.<br>Cuando alguien empiece un inventario o una guía, te llegará una alerta y lo verás aquí.</div>';
+        return;
+    }
+    if (r.k !== _pvEvDk) { _pvEvDk = r.k; syEscuchar('pv-evd', 'vivos/det/' + r.k, d => { _pvEvDet = d || {}; pvEvPintar(); }); }   // conteo compartido: sigue al que leyó último
+    const l = _pvEvDet.l || {}, b = _pvEvDet.b || {}, todo = {};
+    Object.keys(b).forEach(k => { todo[k] = [0, b[k][0], b[k][1]]; }); Object.keys(l).forEach(k => { todo[k] = l[k]; });
+    const T = Object.entries(todo), F = { fal: T.filter(([, v]) => v[0] < v[1]), sob: T.filter(([, v]) => v[0] > v[1]), tod: T };
+    const ult = (r.ul || []).map(k => [k, todo[_pvEvCod(k)] || [1, 0, '']]);
+    const filas = _pvEvFiltro === 'ult' ? ult : F[_pvEvFiltro], corta = r.esp > 0 && !Object.keys(b).length;
+    const chip = (f, t, q) => '<button aria-pressed="' + (_pvEvFiltro === f) + '" onclick="pvEvFiltrar(\'' + f + '\')">' + t + (q == null ? '' : ' ' + n(q)) + '</button>';
+    const fila = ([k, v]) => { const d = v[0] - v[1], cl = !r.esp ? '' : d < 0 ? 'f' : d > 0 ? 's' : 'o';
+        return '<div class="ev-f"><div><b>' + pvEsc(k) + '</b><span>' + pvEsc(v[2] || '') + '</span></div><div class="q ' + cl + '"><b>' + n(v[0]) + (r.esp ? ' / ' + n(v[1]) : '') + '</b>' + (!r.esp ? '' : d < 0 ? 'faltan ' + n(-d) : d > 0 ? 'sobran ' + n(d) : 'completo') + '</div></div>'; };
+    c.innerHTML = '<button class="ev-a" onclick="pvEvEntrar(\'\')">← Todos los conteos</button><div class="ev-c">' + cabeza(r) + '</div>'
+        + '<div class="ev-t">' + chip('ult', 'Últimas') + (r.esp ? chip('fal', 'Faltan', corta ? null : F.fal.length) + chip('sob', 'Sobran', F.sob.length) : '') + chip('tod', 'Todo', corta ? null : T.length) + '</div>'
+        + (corta && _pvEvFiltro !== 'ult' && _pvEvFiltro !== 'sob' ? '<div class="ev-g" style="padding:0 4px 8px;">Es una base grande: aquí salen solo los códigos que ya se empezaron a contar. El total que falta está arriba.</div>' : '')
+        + (filas.length ? filas.slice(0, 300).map(fila).join('') + (filas.length > 300 ? '<div class="ev-v">y ' + n(filas.length - 300) + ' más</div>' : '') : '<div class="ev-v">' + (_pvEvDet.l ? 'Nada por aquí.' : 'Cargando…') + '</div>');
+}
+(function() {
+    const st = document.createElement('style'); st.id = 'v2841-vivos';
+    st.textContent = `
+    #pv-ev-alerta { position:fixed; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top, 0px)); max-width:560px; margin:0 auto; z-index:99970; display:flex; align-items:center; gap:8px; background:#141414; color:#fff; border:2px solid #E53935; border-radius:14px; padding:10px 10px 10px 14px; box-shadow:0 8px 28px rgba(0,0,0,.4); font-family:Inter,sans-serif; }
+    #pv-ev-alerta .t { flex:1; min-width:0; font-weight:700; font-size:14px; line-height:1.35; color:#fff; overflow-wrap:anywhere; }
+    #pv-ev-alerta button { min-height:44px; min-width:44px; border:0; border-radius:10px; font:800 14px Inter,sans-serif; background:#2b2b2b; color:#fff; }
+    #pv-ev-alerta .v { background:#C62828; padding:0 16px; }
+    #pv-vivos .ev-c { display:block; width:100%; text-align:left; background:#fff; color:#141414; border:1px solid #dcdde1; border-radius:14px; padding:12px; margin-bottom:10px; font-family:Inter,sans-serif; }
+    #pv-vivos .ev-n { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; justify-content:space-between; font-weight:800; font-size:17px; }
+    #pv-vivos .ev-e { font-size:12.5px; font-weight:700; padding:3px 9px; border-radius:20px; background:#ECEDEF; color:#444; }
+    #pv-vivos .ev-e.on { background:#DDF3DE; color:#14501A; }  #pv-vivos .ev-e.pau { background:#FFF0DC; color:#7A2E00; }
+    #pv-vivos .ev-g { font-size:13px; font-weight:600; color:#555; margin-top:3px; overflow-wrap:anywhere; }
+    #pv-vivos .ev-k { display:flex; gap:6px; margin-top:10px; }
+    #pv-vivos .ev-k > div { flex:1; min-width:0; text-align:center; background:#F3F4F6; border-radius:10px; padding:7px 2px; font-size:12px; font-weight:700; color:#444; }
+    #pv-vivos .ev-k b { display:block; font-size:20px; font-weight:800; color:#141414; font-variant-numeric:tabular-nums; }
+    #pv-vivos .ev-k .f b, #pv-vivos .q.f { color:#B71C1C; }  #pv-vivos .ev-k .s b, #pv-vivos .q.s { color:#0D47A1; }  #pv-vivos .q.o { color:#1B5E20; }
+    #pv-vivos .ev-b { height:8px; border-radius:8px; background:#E3E5E9; margin-top:10px; overflow:hidden; }  #pv-vivos .ev-b i { display:block; height:100%; background:#2E7D32; }
+    #pv-vivos .ev-a { min-height:44px; background:none; border:0; font:800 14px Inter,sans-serif; color:#B71C1C; padding:0 4px; }
+    #pv-vivos .ev-t { display:flex; gap:6px; margin-bottom:10px; }
+    #pv-vivos .ev-t button { flex:1; min-height:44px; padding:4px; border-radius:10px; border:1.5px solid #c9cbd1; background:#fff; color:#141414; font:800 13px Inter,sans-serif; }
+    #pv-vivos .ev-t button[aria-pressed="true"] { background:#141414; color:#fff; border-color:#141414; }
+    #pv-vivos .ev-f { display:flex; gap:10px; align-items:center; background:#fff; border:1px solid #e3e4e8; border-radius:10px; padding:8px 10px; margin-bottom:5px; font-size:12.5px; }
+    #pv-vivos .ev-f > div:first-child { flex:1; min-width:0; }  #pv-vivos .ev-f b { display:block; font-size:14.5px; font-weight:800; }
+    #pv-vivos .ev-f span { display:block; color:#555; font-weight:600; overflow-wrap:anywhere; }
+    #pv-vivos .q { text-align:right; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    #pv-vivos .ev-v { text-align:center; color:#555; font-size:14px; font-weight:600; line-height:1.6; padding:26px 14px; }
+    html body #pantalla-modo .pv-junto #pv-op-vivos.pv-on { background:#E8F5E9 !important; border-color:#2E7D32 !important; color:#14501A !important; }
+    html body.modo-oscuro #pantalla-modo .pv-junto #pv-op-vivos.pv-on { background:#12301A !important; color:#A5D6A7 !important; }
+    html body #pantalla-modo .pv-junto:has(> #pv-op-vivos) { flex-wrap:wrap; }
+    html body #pantalla-modo .pv-junto #pv-op-vivos { flex:1 1 100%; border-radius:0 0 var(--d-r) var(--d-r) !important; min-height:46px; }
+    html body #pantalla-modo .pv-junto:has(> #pv-op-vivos:not([style*="none"])) > .p-nube-op:not(#pv-op-vivos) { border-radius:0 !important; border-bottom:0 !important; }
+    html body.modo-oscuro #pv-vivos :is(.ev-c, .ev-f) { background:#202227 !important; border-color:#3a3d44 !important; color:#F1F1F3 !important; }
+    html body.modo-oscuro #pv-vivos .ev-k > div { background:#2B2E34 !important; }
+    html body.modo-oscuro #pv-vivos .ev-e { background:#33363D !important; color:#E6E6EA !important; }
+    html body.modo-oscuro #pv-vivos .ev-e.on { background:#1B4021 !important; color:#C8F0CB !important; }  html body.modo-oscuro #pv-vivos .ev-e.pau { background:#4A2D10 !important; color:#FFD9A8 !important; }
+    html body.modo-oscuro #pv-vivos .ev-t button { background:#202227 !important; border-color:#4a4d55 !important; color:#F1F1F3 !important; }
+    html body.modo-oscuro #pv-vivos .ev-t button[aria-pressed="true"] { background:#F1F1F3 !important; color:#141414 !important; }
+    html body.modo-oscuro #pv-vivos .ev-b { background:#3a3d44 !important; }  html body.modo-oscuro #pv-vivos .ev-b i { background:#66BB6A !important; }
+    html body.modo-oscuro #pv-vivos .ev-k .f b, html body.modo-oscuro #pv-vivos .q.f, html body.modo-oscuro #pv-vivos .q.f b { color:#FF8A80 !important; }
+    html body.modo-oscuro #pv-vivos .ev-k .s b, html body.modo-oscuro #pv-vivos .q.s, html body.modo-oscuro #pv-vivos .q.s b { color:#90CAF9 !important; }
+    html body.modo-oscuro #pv-vivos .q.o, html body.modo-oscuro #pv-vivos .q.o b { color:#A5D6A7 !important; }`;
+    document.head.appendChild(st);
+    const oc = document.getElementById('p-op-conteo');
+    if (oc && oc.parentNode.classList.contains('pv-junto')) {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'pv-op-vivos'; b.className = 'p-nube-op'; b.onclick = () => pvEvAbrir(); b.style.display = 'none';
+        b.innerHTML = '<span><svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span>Ver conteos en vivo</span>';
+        oc.parentNode.appendChild(b);
+    }
+    const _pn = pNubeHomePintar; pNubeHomePintar = function() { const r = _pn.apply(this, arguments); pvEvBoton(); return r; };
+    const _rol = syAplicarRol; syAplicarRol = function() { const r = _rol.apply(this, arguments); setTimeout(pvEvIniciar, 600); return r; };
+    const _cer = pvCerrar; pvCerrar = function(id) { if (id === 'pv-vivos') { syCerrar('pv-evd'); _pvEvVer = ''; } return _cer.apply(this, arguments); };
+    setTimeout(pvEvIniciar, 2800);
+    setInterval(() => { pvEvIniciar(); pvEvBoton(); pvEvPintar(); }, 15000);   // refresca "sin lecturas hace…"
 })();
 </script>

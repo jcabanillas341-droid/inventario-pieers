@@ -852,6 +852,44 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(er.sube && er.sinCargar && er.caido, 'guías, memorándums e inventarios se suben a su carpeta sin cargarse ni borrar nada; sin internet, reintenta');
     ok(er.subeUna && er.subeOtra && er.borrado, 'se suben una vez, el reemplazo se actualiza y lo borrado en la app no vuelve');
 
+    console.log('39. Ver conteos en vivo sin unirse');
+    const ev = await pag.evaluate(async () => {
+        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), oA = syActivo, oR = syReq, oS = sySes, oE = syEscuchar, oM = maestroMap, oH = historial, oD = descripcionMap, oG = guiasCargadas, oT = totalEsp, oL = localStorage.getItem('p_hist_v8'), oMa = localStorage.getItem('p_maestro_v8');
+        let nube = { vivos: { res: {}, det: {} } }, n = 0, caida = false; const oidos = {}; PV_EV_CADA = 1e9; _pvEv = null; localStorage.removeItem(PV_EV_VISTOS);
+        const pon = (p, d, patch) => { const q = p.split('/'); let o = nube; for (const x of q.slice(0, -1)) o = o[x] = o[x] || {}; const k = q[q.length - 1]; if (patch) { o[k] = o[k] || {}; Object.keys(d).forEach(x => d[x] === null ? delete o[k][x] : o[k][x] = d[x]); } else if (d == null) delete o[k]; else o[k] = JSON.parse(JSON.stringify(d)); };
+        const lee = p => p.split('/').reduce((o, x) => (o || {})[x], nube) || {};
+        syActivo = () => !!sySes; syReq = async (m, p, d) => { if (caida) throw new Error('x'); if (/^vivos/.test(p)) { n++; pon(p, d, m === 'PATCH'); Object.values(oidos).forEach(o => p.startsWith(o.p) && o.f(lee(o.p))); } return null; };
+        syEscuchar = (nom, p, f) => { if (/^pv-ev/.test(nom)) { oidos[nom] = { p, f }; syStreams[nom] = { es: { close() { delete oidos[nom]; } }, path: p, onCambio: f }; f(lee(p)); } };
+        // Ana cuenta una guía
+        sySes = { id: 'ana', n: 'Ana', r: 'vendedor' }; seleccionarModo('comp'); modoActual = 'comp';
+        const A = 'PPR0AU20RJ002', B = 'PPR0AU20AZ001', C = 'PPR0CVP0NE003', X = 'PPR0ZZZ0NE001'; historial = []; totalEsp = 5; guiasCargadas = [{ nombre: 'GUIA 128002' }];
+        maestroMap = new Map([[A, { exp: 2, real: 0 }], [B, { exp: 1, real: 0 }], [C, { exp: 2, real: 0 }]]); descripcionMap = new Map([[A, 'POLERA MILENIAL']]);
+        await pvEvPublicar(); r.sinLeer = n === 0;
+        procesarCodigo(A); caida = true; await pvEvPublicar(); caida = false; await pvEvPublicar(); const k = _pPresKey(); r.res = lee('vivos/res/' + k);
+        r.ok1 = r.res.leidas === 1 && r.res.esp === 5 && r.res.falta === 4 && r.res.guia === 'GUIA 128002'; const n1 = n; await pvEvPublicar(); r.quieto = n === n1;
+        // El vendedor no ve nada; el administrador recibe una alerta y mira
+        pvEvIniciar(); r.vend = !oidos['pv-ev'] && document.getElementById('pv-op-vivos').style.display === 'none';
+        const ana = sySes, evAna = _pvEv, jefe = { id: 'jefe', n: 'Jefe', r: 'admin' }; sySes = jefe; pvEvIniciar();
+        const al = document.getElementById('pv-ev-alerta'); r.alerta = !!al && /Ana está contando: GUIA 128002/.test(al.textContent); r.boton = document.getElementById('pv-op-vivos').textContent;
+        al.querySelector('.v').click(); const h0 = historial.length, txt = () => document.querySelector('#pv-vivos .pv-body').innerText.replace(/\s+/g, ' ');
+        r.v1 = txt(); pvEvFiltrar('fal'); r.fal = document.querySelectorAll('#pv-vivos .ev-f').length;
+        // Ana sigue contando: la vista cambia sola, sin otra alerta
+        const comoAna = async f => { sySes = ana; f(); await pvEvPublicar(); sySes = jefe; pvEvRecibir(lee('vivos/res')); };
+        await comoAna(() => { procesarCodigo(B); procesarCodigo(X); }); r.v2 = txt(); r.una = !document.getElementById('pv-ev-alerta'); pvEvFiltrar('sob'); r.sob = txt().includes(X);
+        await comoAna(() => { historial.pop(); maestroMap.get(X).real = 0; }); r.quita = !lee('vivos/det/' + k + '/l')[X];
+        r.ajeno = historial.length === 2 && h0 === 1 && !syConteoId;
+        await comoAna(() => { historial = []; }); r.fin = /Terminó/.test(txt()); r.libre = pvEvActivos().length === 0;
+        const t0 = Date.now(), dos = (n, g) => ({ u: n, n, ini: t0, ts: t0, guia: g, leidas: 1, esp: 0, falta: 0, sobra: 1, ul: [A], g: 0, fin: 0 }); pvEvRecibir({ x: dos('Luis', 'G1'), y: dos('Rosa', 'G2') });
+        const a2 = document.getElementById('pv-ev-alerta'); r.dos = /Luis/.test(a2.textContent) && /Rosa/.test(a2.textContent); a2.querySelector('.x').click();
+        pvCerrar('pv-vivos'); r.cierra = !oidos['pv-evd']; syCerrar('pv-ev'); syCerrar('pv-evd'); _pvEvOido = ''; _pvEvRes = {};
+        maestroMap = oM; historial = oH; descripcionMap = oD; guiasCargadas = oG; totalEsp = oT; syActivo = oA; syReq = oR; sySes = oS; syEscuchar = oE; _pvEv = null; _pvEvGuarda(); await z(700); oL === null ? localStorage.removeItem('p_hist_v8') : localStorage.setItem('p_hist_v8', oL); oMa === null ? localStorage.removeItem('p_maestro_v8') : localStorage.setItem('p_maestro_v8', oMa); pvEvBoton(); volverSelector();
+        return r;
+    });
+    ok(ev.sinLeer && ev.ok1 && ev.quieto && ev.quita, 'el que cuenta publica su avance al leer (reintenta sin señal y no repite envíos) ' + JSON.stringify(ev));
+    ok(ev.vend && ev.alerta && ev.una && ev.dos && /\(1\)/.test(ev.boton), 'solo el administrador recibe la alerta, una vez por conteo');
+    ok(/1 Contadas 5 Esperadas 4 Faltan/.test(ev.v1) && ev.fal === 3 && /3 Contadas 5 Esperadas 3 Faltan 1 Sobran/.test(ev.v2) && ev.sob && ev.fin && ev.libre && ev.cierra, 've en vivo lo contado, lo que falta y lo que sobra, y cuándo termina');
+    ok(ev.ajeno, 'mirar no lo une ni cambia el conteo de la otra persona');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
