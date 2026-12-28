@@ -822,6 +822,20 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         seleccionarModo('comp'); arch.push(F('REPORTE3.csv', 2000)); await pvErpRevisar(); await pvErpRevisar(); r.contando = !abierto() && env === 1;
         volverSelector(); cuenta = { u: 900, k: 20 }; await pvErpRevisar(); await pvErpRevisar(); r.raro = abierto() && !!document.getElementById('pv-erp-raro'); pvErpDespues(); await pvErpRevisar(); r.no = !abierto() && env === 1;
         cuenta = null; arch.push(F('fotos.csv', 3000)); await pvErpRevisar(); await pvErpRevisar(); r.malo = !abierto() && env === 1;
+        {   // v28.38: guías y memos se suben a su carpeta, sin cargarse
+            const oR = syReq, oS2 = sySes, oC2 = syCarpetas, W = []; let caido = false; ab.length = 0; env = 0; localStorage.removeItem(PV_ERP_SUBIDOS); sySes = { id: 'u1', n: 'Admin' };
+            const nube = { g1: { n: 'GUÍAS', files: { a: { n: 'Guia vieja.xlsx', p: '', s: 5, ts: 1 } } }, m1: { n: 'MEMORÁNDUM' } };
+            syReq = async (m, p, d) => { if (caido) throw new Error('sin internet'); if (m === 'GET') return p === 'carpetas' ? JSON.parse(JSON.stringify(nube)) : null; W.push(m + ' ' + p); const t = p.match(/^carpetas\/(\w+)\/files\/(\w+)$/); if (t) (nube[t[1]].files = nube[t[1]].files || {})[t[2]] = d; else if (m === 'PUT' && /^carpetas\/\w+$/.test(p)) nube[p.split('/')[1]] = d; return d; };
+            const tiene = () => Object.values(nube).map(c => c.n + ':' + Object.values(c.files || {}).map(f => f.n).sort().join('+')).sort().join(' | ');
+            const sub = (n, l) => ({ kind: 'directory', name: n, async *values() { yield* l; } }), dos = async () => { await pvErpRevisar(); await pvErpRevisar(); };
+            arch = [F('Guia 001.xlsx', 1000), F('Memorandum Enero.xlsx', 1000), F('HORARIO.xlsx', 1000), sub('INVENTARIO', [F('conteo.xlsx', 1000)]), sub('Otra', [F('Guia privada.xlsx', 1000)])];
+            caido = true; await dos(); r.caido = tiene() === 'GUÍAS:Guia vieja.xlsx | MEMORÁNDUM:'; caido = false; _pvErpSubEspera = 0;
+            await dos(); r.nube = tiene(); r.sube = r.nube === 'GUÍAS:Guia 001.xlsx+Guia vieja.xlsx | INVENTARIO:conteo.xlsx | MEMORÁNDUM:Memorandum Enero.xlsx' && !W.some(x => /^DELETE/.test(x));
+            r.sinCargar = !ab.length && !env && !abierto(); let k = W.length; await dos(); r.subeUna = W.length === k;
+            arch[0] = F('Guia 001.xlsx', Date.now() + 5000); await dos(); r.subeOtra = W.length > k && tiene() === r.nube;
+            for (const c of Object.values(nube)) c.files = {}; k = W.length; await dos(); r.borrado = W.length === k;
+            syReq = oR; sySes = oS2; syCarpetas = oC2; localStorage.removeItem(PV_ERP_SUBIDOS); _pvErpSubEspera = 0;
+        }
         permiso = 'prompt'; await pvErpRevisar(); r.permiso = /Reactivar/.test(document.getElementById('pv-op-erp').textContent);
         await pvErpQuitar(); syActivo = oA; pPuede = oP; pVendPuede = oV; syBasesEnviar = oE; csStockDB = oD; csStockTs = oT; PV_ERP_ESPERA = 1500; localStorage.removeItem(PV_ERP_ULT); window.matchMedia = oM; window.showDirectoryPicker = oS; driveProcesar = oDP; pvGuiaContar = oC; localStorage.removeItem(PV_ERP_VISTO); if (lg) lg.style.display = lgd; pNubeHomePintar();
         return r;
@@ -830,6 +844,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(er.espera && er.auto && er.unaVez && er.reemplazo, 'archivo nuevo o reemplazado: se carga y se envía solo, una vez (no memos ni temporales)');
     ok(er.sale && er.sinEnviar && er.envio && er.equis, 'si el archivo es más viejo que el stock cargado, pregunta antes de enviar');
     ok(er.contando && er.raro && er.no && er.malo && er.permiso, 'no interrumpe un conteo, avisa si cambia mucho, ignora lo que no es stock y pide reactivar el permiso');
+    ok(er.sube && er.sinCargar && er.caido, 'guías, memorándums e inventarios se suben a su carpeta sin cargarse ni borrar nada; sin internet, reintenta');
+    ok(er.subeUna && er.subeOtra && er.borrado, 'se suben una vez, el reemplazo se actualiza y lo borrado en la app no vuelve');
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
