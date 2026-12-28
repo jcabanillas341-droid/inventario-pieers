@@ -797,6 +797,38 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(cp.ini === 'SUB0001,BAJ0001,NUE0001' && cp.bot === 'TODOS3,SUBIÓ1,BAJÓ1,NUEVOS1' && cp.bajo === 'BAJ0001' && cp.nuevo === 'NUE0001' && cp.vuelve, 'salen SUBIÓ, BAJÓ y NUEVOS, sin "ya no está" ' + JSON.stringify(cp));
     ok(cp.excel, 'el Excel y el resumen tampoco traen lo que ya no está');
 
+    console.log('38. Carpeta del ERP');
+    const er = await pag.evaluate(async () => {
+        const r = {}, oA = syActivo, oP = pPuede, oV = pVendPuede, oE = syBasesEnviar, oD = csStockDB, oM = window.matchMedia, oS = window.showDirectoryPicker, oDP = driveProcesar, ab = [];
+        const vis = () => { const b = document.getElementById('pv-op-erp'); return b.style.display !== 'none'; }, abierto = () => { const m = document.getElementById('sy-modal'); return !!m && m.style.display === 'flex'; };
+        volverSelector(); if (abierto()) syCerrarModal(); const lg = document.getElementById('sy-login'), lgd = lg && lg.style.display; if (lg) lg.style.display = 'none';
+        window.matchMedia = () => ({ matches: true, addEventListener() {} }); syActivo = () => true; pVendPuede = () => true;
+        let env = 0; syBasesEnviar = async () => { env++; return true; };
+        driveProcesar = (b, t) => { ab.push(t); setTimeout(() => csSaveDB(), 30); };
+        const oC = pvGuiaContar; let cuenta = { u: 5400, k: 300 }; pvGuiaContar = async () => cuenta;
+        let arch = [], permiso = 'granted';
+        const F = (n, t) => ({ kind: 'file', name: n, getFile: async () => new File(['datos'], n, { lastModified: t }) });
+        const dir = { name: 'STOCK ERP', async *values() { yield* arch; }, queryPermission: async () => permiso, requestPermission: async () => (permiso = 'granted') };
+        window.showDirectoryPicker = async () => dir; csStockDB = { A: { colors: [{ total: 5380, stocks: { S: 5380 } }] } };
+        pPuede = a => a !== 'bases'; pNubeHomePintar(); r.sup = vis(); pPuede = () => true; pNubeHomePintar(); r.adm = vis();
+        await pvErpConectar(); await new Promise(z => setTimeout(z, 300)); r.txt = document.getElementById('pv-op-erp').textContent;
+        arch = [F('REPORTE.csv', 1000), F('Memorandum Enero.xlsx', 9000), F('~$REPORTE2.xlsx', 9500)];
+        await pvErpRevisar(); r.espera = !abierto(); await pvErpRevisar(); r.sale = abierto() && /REPORTE.csv/.test(document.getElementById('sy-body').textContent) && /\+20 prendas/.test(document.getElementById('sy-body').textContent) && !document.getElementById('pv-erp-raro');
+        r.sinEnviar = env === 0 && ab.length === 0;
+        syCerrarModal(); await pvErpRevisar(); await pvErpRevisar(); r.equis = !abierto(); await pvErpRevisar(true); document.getElementById('pv-erp-si').click(); await new Promise(z => setTimeout(z, 900)); r.envio = env === 1 && ab.join() === 'guia-cs';
+        await pvErpRevisar(); await pvErpRevisar(); r.unaVez = !abierto();
+        seleccionarModo('comp'); arch.push(F('REPORTE3.csv', 2000)); await pvErpRevisar(); await pvErpRevisar(); r.contando = !abierto();
+        volverSelector(); cuenta = { u: 900, k: 20 }; await pvErpRevisar(); await pvErpRevisar(); r.raro = abierto() && !!document.getElementById('pv-erp-raro'); pvErpDespues(); await pvErpRevisar(); r.no = !abierto() && env === 1;
+        cuenta = null; arch.push(F('fotos.csv', 3000)); await pvErpRevisar(); await pvErpRevisar(); r.malo = !abierto() && env === 1;
+        permiso = 'prompt'; await pvErpRevisar(); r.permiso = /Reactivar/.test(document.getElementById('pv-op-erp').textContent);
+        await pvErpQuitar(); syActivo = oA; pPuede = oP; pVendPuede = oV; syBasesEnviar = oE; csStockDB = oD; window.matchMedia = oM; window.showDirectoryPicker = oS; driveProcesar = oDP; pvGuiaContar = oC; localStorage.removeItem(PV_ERP_VISTO); if (lg) lg.style.display = lgd; pNubeHomePintar();
+        return r;
+    });
+    ok(!er.sup && er.adm && /STOCK ERP/.test(er.txt), 'solo el administrador ve y conecta la carpeta del ERP ' + JSON.stringify(er));
+    ok(er.espera && er.sale && er.sinEnviar, 'detecta el stock nuevo (no memos ni temporales) y muestra el resumen sin enviar nada');
+    ok(er.envio && er.unaVez && er.equis, 'con un botón carga y envía a todos, una sola vez por archivo');
+    ok(er.contando && er.raro && er.no && er.malo && er.permiso, 'no interrumpe un conteo, avisa si cambia mucho, ignora lo que no es stock y pide reactivar el permiso');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');

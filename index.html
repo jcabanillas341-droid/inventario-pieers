@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.35 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.36 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.35 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.36 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17494,6 +17494,10 @@ async function pvStockSubirCargarEnviar(cid, file) {
     // 1) Subir reemplazando lo que había en la carpeta STOCK
     const ok = await _sySubirArchivos({ cid, nombre: ((syCarpetas || {})[cid] || {}).n || 'STOCK', sub: '' }, [file], true);
     if (!ok) return;
+    return pvStockCargarEnviar(file);
+}
+// Pasos 2 y 3 (también los usa la carpeta del ERP, v28.36)
+async function pvStockCargarEnviar(file) {
     // 2) Cargar como base de Consultar precio y stock (sin el freno de "no reenviar")
     try {
         const ab = await file.arrayBuffer();
@@ -17505,7 +17509,7 @@ async function pvStockSubirCargarEnviar(cid, file) {
         const guardada = new Promise(res => { _pvCsGuardadoRes = res; setTimeout(() => res(false), 90000); });
         driveProcesar(ab, 'guia-cs');
         const ok2 = await guardada; _pvCsGuardadoRes = null;
-        if (!ok2) return showToast('⚠️ El stock se subió, pero la carga tardó demasiado. Usa ☁️ Nube → Bases → ENVIAR A TODOS.', '#E65100', 6000);
+        if (!ok2) return showToast('⚠️ La carga del stock tardó demasiado. Usa ☁️ Nube → Bases → ENVIAR A TODOS.', '#E65100', 6000);
         try { await lsGrandeEsperar(); } catch(e) {}
         // 3) Enviar a todos
         if (typeof syActivo === 'function' && syActivo()) {
@@ -17513,7 +17517,7 @@ async function pvStockSubirCargarEnviar(cid, file) {
             const env = await syBasesEnviar('boton');   // muestra "Enviando…" y luego "✅ Enviado a todos"
             try { if (env && _syCarga) _syCarga.bas = _syBasesSig(); } catch(e) {}   // que no se envíe dos veces
         } else showToast('✅ Stock cargado en este celular. Para enviarlo a todos, entra con tu usuario de la nube.', '#E65100', 5000);
-    } catch(e) { showToast('❌ Se subió, pero no se pudo cargar: ' + e.message, '#B71C1C', 5000); }
+    } catch(e) { showToast('❌ No se pudo cargar el stock: ' + e.message, '#B71C1C', 5000); }
 }
 // Aviso de "base guardada" para el paso 2 → 3
 let _pvCsGuardadoRes = null;
@@ -19102,5 +19106,125 @@ function pvCargarModulo(mod) {   // atajos del inicio: entra al módulo y abre s
         return r;
     };
     pNubeHomePintar();
+})();
+
+// ════════════════ 35. CARPETA DEL ERP: EL STOCK SE CARGA AL EXPORTAR (v28.36) ════════════════
+// En la computadora (Chrome / Edge) el administrador conecta UNA carpeta donde guarda lo que exporta del ERP.
+// Con la app abierta se revisa esa carpeta; si hay un archivo nuevo se muestra un resumen (antes / ahora) y,
+// con un solo botón, se carga y se envía a todos. Nada se manda sin confirmar. Solo lee: no toca los archivos.
+let pvErpDir = null, _pvErpPermiso = '', _pvErpOcupado = false, _pvErpPrevia = '';
+const PV_ERP_VISTO = 'pieers_erp_visto';
+function pvErpPuede() { return typeof window.showDirectoryPicker === 'function' && !!(window.matchMedia && matchMedia('(pointer:fine)').matches) && pPuede('bases') && pVendPuede('stock'); }
+function _pvErpDb() { return new Promise((ok, no) => { const q = indexedDB.open('pieers_erp', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
+async function _pvErpGuardar(h) { const db = await _pvErpDb(); await new Promise((ok, no) => { const t = db.transaction('k', 'readwrite'); h ? t.objectStore('k').put(h, 'dir') : t.objectStore('k').delete('dir'); t.oncomplete = ok; t.onerror = () => no(t.error); }); db.close(); }
+async function _pvErpLeer() { const db = await _pvErpDb(); const h = await new Promise(ok => { const q = db.transaction('k').objectStore('k').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); db.close(); return h; }
+const _pvErpFirma = f => f.name + '|' + f.size + '|' + f.lastModified;
+function _pvErpEsStock(n) { const N = _syNormN(n); return _SY_EXT_OK.test(n) && !/^[~.]/.test(n) && !/MEMO|GUIA|MAYOR|HORARIO|ASISTENCIA/.test(N); }
+// El archivo de stock más nuevo de la carpeta
+async function pvErpUltimo() {
+    let m = null;
+    for await (const h of pvErpDir.values()) {
+        if (h.kind !== 'file' || !_pvErpEsStock(h.name)) continue;
+        let f; try { f = await h.getFile(); } catch(e) { continue; }   // aún se está descargando
+        if (f.size > 0 && (!m || f.lastModified > m.lastModified)) m = f;
+    }
+    return m;
+}
+function pvErpPintar() {
+    const b = document.getElementById('pv-op-erp'); if (!b) return;
+    b.style.display = pvErpPuede() ? '' : 'none';
+    b.lastChild.textContent = !pvErpDir ? 'Conectar carpeta del ERP' : _pvErpPermiso === 'granted' ? 'ERP conectado: ' + pvErpDir.name : 'Reactivar carpeta del ERP';
+    b.classList.toggle('pv-aviso', !!pvErpDir && _pvErpPermiso !== 'granted');
+}
+async function pvErpConectar() {
+    if (!pPuede('bases')) return syDenegar();
+    try {
+        const h = await window.showDirectoryPicker({ id: 'pieers-erp', mode: 'read', startIn: 'downloads' });
+        pvErpDir = h; _pvErpPermiso = 'granted'; _pvErpPrevia = ''; localStorage.removeItem(PV_ERP_VISTO);
+        try { await _pvErpGuardar(h); } catch(e) {}
+        syCerrarModal(); pvErpPintar();
+        showToast('✅ Carpeta "' + h.name + '" conectada. Guarda ahí lo que exportes del ERP.', '#2E7D32', 5000);
+        pvErpRevisar(true);
+    } catch(e) { if (e && e.name !== 'AbortError') showToast('⚠️ No se pudo conectar esa carpeta. Crea una carpeta aparte, por ejemplo "STOCK ERP".', '#E65100', 6000); }
+}
+async function pvErpAbrir() {
+    if (!pPuede('bases')) return syDenegar();
+    if (pvErpDir && _pvErpPermiso !== 'granted') {
+        try { _pvErpPermiso = await pvErpDir.requestPermission({ mode: 'read' }); } catch(e) {}
+        pvErpPintar();
+        if (_pvErpPermiso === 'granted') { showToast('✅ Carpeta reactivada', '#2E7D32'); return pvErpRevisar(true); }
+    }
+    syModal('erp', pvErpDir
+        ? '<div class="sy-card"><div class="sy-h">📂 ' + syEsc(pvErpDir.name) + '</div><div class="sy-p">Guarda en esta carpeta el stock que exportas del ERP. Con la app abierta, aparece solo para que confirmes.</div></div>'
+            + '<button class="sy-btn" onclick="syCerrarModal();pvErpRevisar(true)">Buscar stock ahora</button>'
+            + '<div class="sy-grid2" style="margin-top:8px;"><button class="sy-btn sy-sec" onclick="pvErpConectar()">Cambiar carpeta</button><button class="sy-btn sy-sec" onclick="pvErpQuitar()">Desconectar</button></div>'
+        : '<div class="sy-card"><div class="sy-h">Una sola vez, en esta computadora</div><div class="sy-p" style="font-size:14px;line-height:1.6;">1. Toca <b>Elegir carpeta</b>.<br>2. Crea una carpeta nueva, por ejemplo <b>STOCK ERP</b>, y selecciónala.<br>3. Acepta el permiso para verla.<br><br>Después, cada vez que exportes del ERP, guarda el archivo en esa carpeta.</div></div>'
+            + '<button class="sy-btn" onclick="pvErpConectar()">Elegir carpeta</button>');
+    document.getElementById('sy-tit').textContent = 'CARPETA DEL ERP';
+}
+async function pvErpQuitar() { pvErpDir = null; _pvErpPermiso = ''; try { await _pvErpGuardar(null); } catch(e) {} syCerrarModal(); pvErpPintar(); showToast('Carpeta desconectada. Tus archivos siguen ahí.', '#555'); }
+// No interrumpe si se está contando, cobrando o con otra ventana abierta: espera y avisa al volver al inicio
+function _pvErpLibre() {
+    const v = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
+    return !v('sy-login') && !v('sy-modal') && !v('pv-cam') && !v('modulo-asistencia') && (!modoActual || modoActual === 'stock');
+}
+let _pvErpArch = null;
+async function pvErpRevisar(aMano) {
+    if (!pvErpDir || _pvErpOcupado || !pvErpPuede()) return;
+    _pvErpOcupado = true;
+    try {
+        const p = await pvErpDir.queryPermission({ mode: 'read' });
+        if (p !== _pvErpPermiso) { _pvErpPermiso = p; pvErpPintar(); }
+        if (p !== 'granted') return;
+        if (!aMano && !_pvErpLibre()) return;
+        const f = await pvErpUltimo();
+        if (!f) { if (aMano) showToast('En "' + pvErpDir.name + '" aún no hay archivos de stock', '#555', 4000); return; }
+        const firma = _pvErpFirma(f);
+        if (!aMano) {
+            if (firma === localStorage.getItem(PV_ERP_VISTO)) return;
+            if (firma !== _pvErpPrevia) { _pvErpPrevia = firma; return; }   // se espera a que termine de guardarse
+        }
+        const visto = () => { try { localStorage.setItem(PV_ERP_VISTO, firma); } catch(e) {} };
+        if (f.size > _SY_MAX_ARCH) { visto(); return showToast('⚠️ ' + f.name + ': archivo muy grande (máx. 7 MB)', '#E65100', 5000); }
+        let c = null; try { c = await pvGuiaContar(await f.arrayBuffer()); } catch(e) {}
+        if (!c || !c.u) { visto(); return showToast('⚠️ "' + f.name + '" no parece un stock del ERP. No se cargó nada.', '#E65100', 6000); }
+        if (!aMano && !_pvErpLibre()) return;
+        const antes = csTotalUnidades(), dif = c.u - antes, n = x => (+x || 0).toLocaleString('es-PE'), raro = antes > 0 && Math.abs(dif) > antes * 0.3;
+        _pvErpArch = { f, visto }; visto();   // se muestra una sola vez, también si lo cierran con ✕
+        const caja = (t, v) => '<div style="flex:1;text-align:center;"><div style="font:700 12.5px Inter,sans-serif;">' + t + '</div><div style="font:800 26px Inter,sans-serif;font-variant-numeric:tabular-nums;">' + v + '</div></div>';
+        syModal('erp', '<div class="sy-card"><div class="sy-h" style="word-break:break-word;">📦 ' + syEsc(f.name) + '</div><div class="sy-p">Guardado el ' + new Date(f.lastModified).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' + n(c.k) + ' códigos</div>'
+            + '<div style="display:flex;gap:8px;margin-top:10px;">' + caja('Stock de ahora', antes ? n(antes) : '—') + caja('Stock nuevo', n(c.u)) + '</div>'
+            + (antes ? '<div class="sy-p" style="text-align:center;margin-top:6px;"><b>' + (dif > 0 ? '+' : '') + n(dif) + ' prendas</b></div>' : '') + '</div>'
+            + (raro ? '<div id="pv-erp-raro" style="background:#FFF0DC;color:#7A2E00;border:1.5px solid #E65100;border-radius:12px;padding:10px;margin-bottom:10px;font:700 13px Inter,sans-serif;">⚠️ Cambia mucho respecto al stock de ahora. Revisa que sea el archivo completo de tu tienda.</div>' : '')
+            + '<button class="sy-btn" id="pv-erp-si" onclick="pvErpAceptar()">' + (syActivo() ? 'Cargar y enviar a todos' : 'Cargar') + '</button>'
+            + '<button class="sy-btn sy-sec" onclick="pvErpDespues()">Ahora no</button>');
+        document.getElementById('sy-tit').textContent = 'STOCK NUEVO DEL ERP';
+    } catch(e) { if (aMano) showToast('⚠️ No se pudo leer la carpeta: ' + (e.message || e), '#E65100', 5000); }
+    finally { _pvErpOcupado = false; }
+}
+function pvErpDespues() { if (_pvErpArch) _pvErpArch.visto(); _pvErpArch = null; syCerrarModal(); showToast('No se cargó. Para verlo otra vez: inicio → ERP conectado → Buscar stock ahora', '#555', 4500); }
+async function pvErpAceptar() {
+    const a = _pvErpArch; _pvErpArch = null; if (!a) return;
+    if (!pPuede('bases')) return syDenegar();
+    a.visto(); syCerrarModal();
+    _pvErpOcupado = true; try { await pvStockCargarEnviar(a.f); } finally { _pvErpOcupado = false; }
+}
+(function() {
+    const env = document.getElementById('p-op-envbases'); if (!env || !env.parentNode.classList.contains('pv-junto')) return;
+    const st = document.createElement('style'); st.id = 'v2836-erp';
+    st.textContent = 'html body #pantalla-modo .pv-junto #pv-op-erp.pv-aviso { border-color:#E65100 !important; background:#FFF0DC !important; color:#7A2E00 !important; }'
+        + 'html body #pantalla-modo .pv-junto #pv-op-erp > span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; }'
+        + 'html body.modo-oscuro #pantalla-modo .pv-junto #pv-op-erp.pv-aviso { background:#3A2410 !important; border-color:#FF9800 !important; }';
+    document.head.appendChild(st);
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'pv-op-erp'; b.className = 'p-nube-op'; b.onclick = () => pvErpAbrir();
+    b.innerHTML = '<span><svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg></span><span></span>';
+    env.parentNode.appendChild(b);
+    const _pn = pNubeHomePintar;
+    pNubeHomePintar = function() { pvErpPintar(); return _pn.apply(this, arguments); };
+    pNubeHomePintar();
+    if (typeof window.showDirectoryPicker !== 'function') return;
+    _pvErpLeer().then(async h => { if (!h) return; pvErpDir = h; try { _pvErpPermiso = await h.queryPermission({ mode: 'read' }); } catch(e) {} pvErpPintar(); }).catch(() => {});
+    setInterval(() => pvErpRevisar(), 5000);
+    window.addEventListener('focus', () => pvErpRevisar());
 })();
 </script>
