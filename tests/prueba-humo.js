@@ -631,10 +631,15 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         pvListaAgregarTodos();
         pvListaQuitar('PR0BGN0');
         const r = { nRes, nPeg, sel: pvListaSel.slice(), guard: localStorage.getItem('pieers_lista_bajar'), filas: pvListaFilas(), txt: pvListaTextoArmar(), n: document.getElementById('pv-lista-n').textContent, menu: !!document.getElementById('btn-cs-lista') };
+        // v28.40: con la cámara
+        pvListaSel = []; r.cam = !!document.getElementById('pv-lista-cam');
+        r.scan = [pvCamEntregar('PPR0AU20RJ002'), pvCamEntregar('PPR0AU20AZ001'), pvCamEntregar('7750000000020'), pvCamEntregar('PR0CVP0')]; r.scanSel = pvListaSel.join();
+        r.utf = new TextDecoder().decode(_pCsvUtf8(new TextEncoder().encode('POLO NÑA'), { type: 'array' })) === 'POLO NÑA' && _pCsvUtf8(new Uint8Array([78, 209, 65]), { type: 'array' }).length === 3;
         pvCerrar('pv-lista-bajar'); csStockDB = oS; pvListaSel = oSel; pvListaGuardar();
         return r;
     });
     ok(li.menu && li.nRes === 2 && li.nPeg === 2 && JSON.stringify(li.sel) === '["PR0AU20","PR0CVP0"]' && li.guard === JSON.stringify(li.sel) && li.n === '(2)', 'busca por descripción, acepta varios códigos pegados, agrega/quita y guarda la lista ' + JSON.stringify(li));
+    ok(li.cam && li.scanSel === 'PR0AU20,PR0CVP0' && /^✅/.test(li.scan[0]) && /Ya estaba/.test(li.scan[1]) && /^⚠️/.test(li.scan[2]) && li.utf, 'con la cámara agrega cada modelo una sola vez y avisa si no está en el stock; la Ñ de los CSV se lee bien ' + JSON.stringify(li.scan));
     ok(JSON.stringify(li.filas) === '[["PR0AU20","POLERA MILENIAL DAMA",12],["PR0CVP0","CAMISA JOPP SLIM",3]]' && /PR0AU20 — POLERA MILENIAL DAMA — Stock: 12/.test(li.txt) && /Stock total: 15/.test(li.txt), 'la lista a enviar lleva código 7, descripción y stock');
 
     console.log('31. Diseño renovado: legible y sin perder nada');
