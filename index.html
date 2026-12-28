@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.37 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.38 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.37 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.38 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -19137,6 +19137,62 @@ async function pvErpUltimo() {
     }
     return m;
 }
+// v28.38: guías, memorándums, por mayor e inventarios: se SUBEN solos a su carpeta compartida, pero NO se cargan.
+// En la carpeta conectada se reconocen por el nombre (GUIA, MEMO, MAYOR); o por la subcarpeta (GUIAS, MEMORANDUM, INVENTARIO).
+const PV_ERP_SUBIDOS = 'pieers_erp_subidos';
+let _pvErpPrevSub = {}, _pvErpSubEspera = 0;
+function _pvErpDestino(n) { const N = _syNormN(n); return /MEMO|MAYOR/.test(N) ? 'MEMORÁNDUM' : /GUIA/.test(N) ? 'GUÍAS' : ''; }
+async function _pvErpOtros() {
+    const L = [], mira = async (dir, fijo) => {
+        for await (const h of dir.values()) {
+            if (h.kind === 'directory') { if (!fijo) { const d = SY_CARP_FIJAS[_syCarpetaFijaIdx(h.name)]; if (d && d !== 'STOCK') await mira(h, d); } continue; }
+            if (!_SY_EXT_OK.test(h.name) || /^[~.]/.test(h.name) || /HORARIO|ASISTENCIA/.test(_syNormN(h.name))) continue;
+            const dest = fijo || _pvErpDestino(h.name); if (!dest) continue;
+            let f; try { f = await h.getFile(); } catch(e) { continue; }
+            if (f.size > 0) L.push({ f, dest, id: (fijo ? fijo + '/' : '') + h.name, firma: _pvErpFirma(f) });
+        }
+    };
+    await mira(pvErpDir, '');
+    return L;
+}
+// Sube los nuevos o reemplazados (sin ventanas ni pantalla de carga). Devuelve cuántos subió
+async function pvErpSubirOtros(aMano) {
+    if (!syActivo() || (!aMano && Date.now() < _pvErpSubEspera)) return 0;
+    let ya = {}; try { ya = JSON.parse(localStorage.getItem(PV_ERP_SUBIDOS) || '{}') || {}; } catch(e) {}
+    const anota = x => { ya[x.id] = x.firma; try { localStorage.setItem(PV_ERP_SUBIDOS, JSON.stringify(ya)); } catch(e) {} };
+    const nuevos = (await _pvErpOtros()).filter(x => ya[x.id] !== x.firma);
+    if (!nuevos.length) return 0;
+    const L = aMano ? nuevos : nuevos.filter(x => _pvErpPrevSub[x.id] === x.firma);   // se espera a que termine de guardarse
+    _pvErpPrevSub = {}; nuevos.forEach(x => { _pvErpPrevSub[x.id] = x.firma; });
+    if (!L.length) { if (PV_ERP_ESPERA) setTimeout(() => pvErpRevisar(), PV_ERP_ESPERA); return 0; }
+    const hechos = {}; let n = 0;
+    try {
+        syCarpetas = (await syReq('GET', 'carpetas')) || {};
+        for (const x of L) {
+            if (x.f.size > _SY_MAX_ARCH) { anota(x); showToast('⚠️ ' + x.f.name + ': archivo muy grande (máx. 7 MB)', '#E65100', 5000); continue; }
+            const idx = SY_CARP_FIJAS.indexOf(x.dest);
+            let cid = Object.keys(syCarpetas).find(c => _syCarpetaFijaIdx(syCarpetas[c].n) === idx);
+            if (!cid) { cid = syId('d'); const c = { n: x.dest, por: sySes.id, porN: sySes.n, ts: Date.now() }; await syReq('PUT', 'carpetas/' + cid, c); syCarpetas[cid] = c; }
+            const fl = syCarpetas[cid].files || (syCarpetas[cid].files = {});
+            const igual = Object.keys(fl).filter(k => fl[k].n === x.f.name), fid = igual.find(k => !fl[k].p) || igual[0] || syId('f');
+            if (fl[fid] && fl[fid].s === x.f.size && (fl[fid].ts || 0) >= x.f.lastModified) { anota(x); continue; }   // ya estaba subido
+            const ab = await x.f.arrayBuffer();
+            await syReq('PUT', 'carpetasData/' + cid + '/' + fid, _syAbToB64(ab));
+            const meta = { n: x.f.name, p: (fl[fid] && fl[fid].p) || '', s: x.f.size, ts: Date.now(), porN: sySes.n };
+            if (x.dest !== 'MEMORÁNDUM') { try { const c = await pvGuiaContar(ab.slice(0)); if (c) { meta.u = c.u; meta.k = c.k; if (c.i) meta.i = c.i; } } catch(e) {} }
+            await syReq('PUT', 'carpetas/' + cid + '/files/' + fid, meta);
+            fl[fid] = meta; _syOffPut(cid, fid, meta, ab.slice(0));
+            hechos[cid] = syCarpetas[cid].n; anota(x); n++;
+        }
+    } catch(e) { _pvErpSubEspera = Date.now() + 60000; showToast('⚠️ No se pudo subir un archivo de la carpeta del ERP. Se reintentará en un minuto.', '#E65100', 5000); }
+    const cs = Object.keys(hechos);
+    if (cs.length) {
+        const nom = cs.map(c => hechos[c]).join(' y ');
+        try { for (const c of cs) await syReq('PATCH', 'carpetas/' + c, { ts: Date.now(), porN: sySes.n }); await syReq('PATCH', 'meta', { carpetasVer: Date.now(), carpetasPorN: sySes.n, carpetasN: nom }); } catch(e) {}
+        showToast('✅ ' + (n === 1 ? '1 archivo subido a ' : n + ' archivos subidos a ') + nom + '. Cárgalo cuando lo necesites.', '#2E7D32', 5000);
+    }
+    return n;
+}
 function pvErpPintar() {
     const b = document.getElementById('pv-op-erp'); if (!b) return;
     b.style.display = pvErpPuede() ? '' : 'none';
@@ -19162,10 +19218,10 @@ async function pvErpAbrir() {
         if (_pvErpPermiso === 'granted') { showToast('✅ Carpeta reactivada', '#2E7D32'); return pvErpRevisar(true); }
     }
     syModal('erp', pvErpDir
-        ? '<div class="sy-card"><div class="sy-h">📂 ' + syEsc(pvErpDir.name) + '</div><div class="sy-p">Guarda en esta carpeta el stock que exportas del ERP. Con la app abierta, se carga y se envía a todos solo.</div></div>'
-            + '<button class="sy-btn" onclick="syCerrarModal();pvErpRevisar(true)">Buscar stock ahora</button>'
+        ? '<div class="sy-card"><div class="sy-h">📂 ' + syEsc(pvErpDir.name) + '</div><div class="sy-p"><b>Stock:</b> se carga y se envía a todos solo.<br><b>Guías, memorándums y por mayor:</b> se suben solos a su carpeta compartida, sin cargarse. El nombre debe decir GUIA, MEMO o MAYOR.<br><br>También puedes crear adentro las carpetas <b>GUIAS</b>, <b>MEMORANDUM</b> e <b>INVENTARIO</b>: lo que guardes ahí se sube con cualquier nombre.</div></div>'
+            + '<button class="sy-btn" onclick="syCerrarModal();pvErpRevisar(true)">Buscar archivos ahora</button>'
             + '<div class="sy-grid2" style="margin-top:8px;"><button class="sy-btn sy-sec" onclick="pvErpConectar()">Cambiar carpeta</button><button class="sy-btn sy-sec" onclick="pvErpQuitar()">Desconectar</button></div>'
-        : '<div class="sy-card"><div class="sy-h">Una sola vez, en esta computadora</div><div class="sy-p" style="font-size:14px;line-height:1.6;">1. Toca <b>Elegir carpeta</b>.<br>2. Crea una carpeta nueva, por ejemplo <b>STOCK ERP</b>, y selecciónala.<br>3. Acepta el permiso para verla.<br><br>Después, cada vez que exportes del ERP, guarda o reemplaza el archivo en esa carpeta: se carga y se envía a todos solo.</div></div>'
+        : '<div class="sy-card"><div class="sy-h">Una sola vez, en esta computadora</div><div class="sy-p" style="font-size:14px;line-height:1.6;">1. Toca <b>Elegir carpeta</b>.<br>2. Crea una carpeta nueva, por ejemplo <b>STOCK ERP</b>, y selecciónala.<br>3. Acepta el permiso para verla.<br><br>Después, guarda ahí lo que exportes del ERP. El <b>stock</b> se carga y se envía a todos solo; las <b>guías y memorándums</b> se suben a su carpeta, sin cargarse.</div></div>'
             + '<button class="sy-btn" onclick="pvErpConectar()">Elegir carpeta</button>');
     document.getElementById('sy-tit').textContent = 'CARPETA DEL ERP';
 }
@@ -19184,8 +19240,10 @@ async function pvErpRevisar(aMano) {
         if (p !== _pvErpPermiso) { _pvErpPermiso = p; pvErpPintar(); }
         if (p !== 'granted') return;
         if (!aMano && !_pvErpLibre()) return;
+        let subio = 0; try { subio = await pvErpSubirOtros(aMano); } catch(e) {}
+        if (!aMano && !_pvErpLibre()) return;
         const f = await pvErpUltimo();
-        if (!f) { if (aMano) showToast('En "' + pvErpDir.name + '" aún no hay archivos de stock', '#555', 4000); return; }
+        if (!f) { if (aMano && !subio) showToast('En "' + pvErpDir.name + '" no hay archivos nuevos', '#555', 4000); return; }
         const firma = _pvErpFirma(f);
         if (!aMano) {
             if (firma === localStorage.getItem(PV_ERP_VISTO)) return;
@@ -19217,7 +19275,7 @@ async function pvErpRevisar(aMano) {
     } catch(e) { if (aMano) showToast('⚠️ No se pudo leer la carpeta: ' + (e.message || e), '#E65100', 5000); }
     finally { _pvErpOcupado = false; }
 }
-function pvErpDespues() { if (_pvErpArch) _pvErpArch.visto(); _pvErpArch = null; syCerrarModal(); showToast('No se cargó. Para verlo otra vez: inicio → ERP conectado → Buscar stock ahora', '#555', 4500); }
+function pvErpDespues() { if (_pvErpArch) _pvErpArch.visto(); _pvErpArch = null; syCerrarModal(); showToast('No se cargó. Para verlo otra vez: inicio → ERP conectado → Buscar archivos ahora', '#555', 4500); }
 async function pvErpAceptar() {
     const a = _pvErpArch; _pvErpArch = null; if (!a) return;
     if (!pPuede('bases')) return syDenegar();
