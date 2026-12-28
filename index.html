@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.38 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.39 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.38 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.39 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -17121,7 +17121,7 @@ async function pvCamAbrir() {
     let stream;
     try {
         // v27.94: más resolución: las etiquetas PIEERS usan Code 93, de barras muy finas
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false });
     } catch(e) {
         m.style.display = 'none';
         return showToast(e && e.name === 'NotAllowedError' ? '🔒 Permite el uso de la cámara para PIEERS PRO en el navegador' : '❌ No se pudo abrir la cámara: ' + (e && e.message || e), '#c62828', 5000);
@@ -17153,8 +17153,6 @@ async function pvCamAbrir() {
 // v27.96: lectura más rápida
 //  · los dos lectores (nativo del celular y ZXing) analizan SOLO la franja del recuadro, no la imagen entera
 //  · se intenta con cada cuadro nuevo de la cámara (sin pausas de 110 ms)
-//  · ZXing primero en modo rápido (Code 93 = etiquetas PIEERS, Code 128, EAN 13) y cada 4 intentos en modo profundo
-const PV_ZX_FORMATOS = ['CODE_93', 'CODE_128', 'CODE_39', 'EAN_13', 'EAN_8', 'UPC_A', 'ITF', 'CODABAR'];
 const PV_ZX_RAPIDO = ['CODE_93', 'CODE_128', 'EAN_13'];
 function pvCamZoomPreparar(track, cap) {
     const bz = document.getElementById('pv-cam-zoom'); if (!bz) return;
@@ -17189,40 +17187,104 @@ function _pvZxLector(fmts, profundo) {
 function _pvZxLeer(r, c) {
     try { return r.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText(); } catch(e) { return ''; }
 }
-async function pvCamMotor(video) {
-    let det = null;
-    try {
-        if ('BarcodeDetector' in window) {
-            let fmts = [];
-            try { fmts = await BarcodeDetector.getSupportedFormats(); } catch(e) {}
-            det = fmts && fmts.length ? new BarcodeDetector({ formats: fmts }) : new BarcodeDetector();
+// ── v28.39: LECTOR RÁPIDO ──
+// ZXing en WebAssembly, en un hilo aparte (no traba la imagen): unos 5 ms por intento. Cada cuadro de la cámara prueba
+// una "mirada" distinta: normal, barras realzadas (borrosas o movidas), etiqueta inclinada y etiqueta de lado.
+// El lector nativo del celular trabaja a la vez; gana el primero. Si el rápido no carga, queda el ZXing de siempre.
+const PV_LZ = 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/';
+const PV_MIRADAS = [{}, { afila: 1 }, { alta: 1, lado: 1 }, { giro: 14 }, { afila: 1 }, { giro: -14 }, {}, { giro: 32 }, { afila: 1 }, { giro: -32 }];
+function _pvLzTrabajo() {   // corre dentro del hilo aparte
+    const F = ['Code93', 'Code128', 'EAN13', 'EAN8', 'UPCA', 'Code39', 'ITF', 'Codabar'];
+    // Junta filas de a 6 (quita ruido) y realza las barras a lo ancho (corrige el desenfoque)
+    const afila = (a, W, H) => {
+        const B = 6, R = 9, h = Math.floor(H / B), o = new Uint8ClampedArray(W * h * 4), m = new Float32Array(W), p = new Float32Array(W + 1);
+        for (let y = 0; y < h; y++) {
+            m.fill(0);
+            for (let q = 0; q < B; q++) { let k = (y * B + q) * W * 4; for (let x = 0; x < W; x++, k += 4) m[x] += a[k] * 77 + a[k + 1] * 150 + a[k + 2] * 29; }
+            for (let x = 0; x < W; x++) p[x + 1] = p[x] + (m[x] /= B * 256);
+            for (let x = 0, k = y * W * 4; x < W; x++, k += 4) { const i = Math.max(0, x - R), e = Math.min(W, x + R + 1); o[k] = o[k + 1] = o[k + 2] = m[x] + 3 * (m[x] - (p[e] - p[i]) / (e - i)); o[k + 3] = 255; }
         }
-    } catch(e) { det = null; }
-    let zxR = null, zxP = null;
-    pvCamCargarZXing().then(() => { try { zxR = _pvZxLector(PV_ZX_RAPIDO, false); zxP = _pvZxLector(PV_ZX_FORMATOS, true); } catch(e) {} })
-        .catch(() => { if (!det) showToast('❌ No se pudo cargar el lector de códigos (¿sin internet?)', '#c62828', 5000); });
-    const c = document.createElement('canvas');
-    let vuelta = 0, ocupado = false;
-    const intento = async () => {
-        if (!_pvCam || ocupado) return;
-        if (!(video.readyState >= 2 && video.videoWidth)) return;
-        ocupado = true; vuelta++;
-        try {
-            const alta = vuelta % 3 === 0;
-            _pvCamFranja(video, c, alta);
-            let leido = '';
-            if (det) { try { const r = await det.detect(c); if (r && r.length) leido = r[0].rawValue; } catch(e) {} }
-            if (!leido && zxR) leido = _pvZxLeer(vuelta % 4 === 0 && zxP ? zxP : zxR, c);
-            if (leido) pvCamLeido(leido, 'barra');
-        } catch(e) {}
-        ocupado = false;
+        return new ImageData(o, W, h);
     };
+    self.onmessage = async e => {
+        const d = e.data;
+        try {
+            if (d.wasm) { await ZXingWASM.prepareZXingModule({ overrides: { wasmBinary: d.wasm }, fireImmediately: true }); return self.postMessage({ listo: 1 }); }
+            const a = new Uint8ClampedArray(d.buf), img = d.m.afila ? afila(a, d.w, d.h) : new ImageData(a, d.w, d.h);
+            const r = await ZXingWASM.readBarcodes(img, { formats: F, maxNumberOfSymbols: 1, tryInvert: false, tryHarder: true, tryRotate: !!d.m.lado, tryDownscale: false });
+            self.postMessage({ id: d.id, txt: r[0] ? r[0].text : '', f: r[0] ? r[0].format : '' });
+        } catch(x) { self.postMessage({ id: d.id, error: String(x && x.message || x) }); }
+    };
+}
+let _pvLzP = null;
+// Se prepara una sola vez, antes de abrir la cámara. Devuelve leer(imagen, mirada) → { txt, f }
+function pvLzCargar() {
+    if (_pvLzP) return _pvLzP;
+    _pvLzP = (async () => {
+        const trae = async u => { const r = await fetch(PV_LZ + u); if (!r.ok) throw new Error('HTTP ' + r.status); return r; };
+        const [js, wasm] = await Promise.all([trae('iife/reader/index.js').then(r => r.text()), trae('reader/zxing_reader.wasm').then(r => r.arrayBuffer())]);
+        const u = URL.createObjectURL(new Blob([js + '\n;(' + _pvLzTrabajo + ')();'], { type: 'text/javascript' })), w = new Worker(u), esp = {};
+        let n = 0;
+        await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('tiempo')), 20000); w.onerror = no; w.onmessage = e => { clearTimeout(t); e.data.listo ? ok() : no(new Error(e.data.error)); }; w.postMessage({ wasm }, [wasm]); });
+        URL.revokeObjectURL(u);
+        w.onmessage = e => { const f = esp[e.data.id]; delete esp[e.data.id]; if (f) f(e.data); };
+        return (img, m) => new Promise(ok => { const id = ++n; esp[id] = ok; w.postMessage({ id, buf: img.data.buffer, w: img.width, h: img.height, m }, [img.data.buffer]); });
+    })();
+    _pvLzP.catch(() => { _pvLzP = null; });
+    return _pvLzP;
+}
+setTimeout(() => { if (navigator.mediaDevices && window.Worker) pvLzCargar().catch(() => {}); }, 4000);
+// Imagen de la franja del recuadro según la mirada
+function _pvLzImagen(video, c, m) {
+    const vw = video.videoWidth, vh = video.videoHeight, ac = vw >= vh;
+    const fw = ac ? 0.90 : 0.92, fh = m.alta ? (ac ? 0.50 : 0.40) : (ac ? 0.28 : 0.18), sw = vw * fw, sh = vh * fh;
+    const esc = m.afila ? Math.min(1.8, 1800 / sw) : Math.min(1, 1300 / sw);
+    const w = Math.round(sw * esc), h = Math.round(sh * (m.afila ? 1 : esc));
+    if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.setTransform(w / sw, 0, 0, h / sh, w / 2, h / 2);
+    if (m.giro) x.rotate(m.giro * Math.PI / 180);
+    x.drawImage(video, -vw / 2, -vh * (ac ? 0.50 : 0.49), vw, vh);
+    return x.getImageData(0, 0, w, h);
+}
+// Código 39, ITF, Codabar y EAN-8 no tienen un control seguro: valen solo si se leen dos veces iguales
+function _pvCamSeguro(ses, txt, f) {
+    if (!/39|itf|codabar|ean-?_?8/i.test(f || '')) return true;
+    const ahora = Date.now(), ok = ses.dudaC === txt && ahora - ses.dudaT < 1000;
+    ses.dudaC = txt; ses.dudaT = ahora; return ok;
+}
+async function pvCamMotor(video) {
+    const ses = _pvCam, c = document.createElement('canvas'), cn = document.createElement('canvas');
+    let det = null, leer = null, zxR = null, vuelta = 0, vn = 0, oN = false, oR = false;
+    const llego = (txt, f) => { if (txt && _pvCam === ses && _pvCamSeguro(ses, txt, f)) pvCamLeido(txt, 'barra'); };
+    const intento = () => {
+        if (_pvCam !== ses || !(video.readyState >= 2 && video.videoWidth)) return;
+        if (det && !oN) {
+            oN = true;
+            (async () => { try { const r = await det.detect(_pvCamFranja(video, cn, ++vn % 3 === 0)); if (r && r.length) llego(r[0].rawValue, r[0].format); } catch(e) {} oN = false; })();
+        }
+        if (leer && !oR) {
+            oR = true;
+            const m = PV_MIRADAS[vuelta++ % PV_MIRADAS.length];
+            (async () => { try { const r = await leer(_pvLzImagen(video, c, m), m); llego(r.txt, r.f); } catch(e) {} oR = false; })();
+        } else if (zxR && !leer) llego(_pvZxLeer(zxR, _pvCamFranja(video, c, ++vuelta % 3 === 0)), '');
+    };
+    pvLzCargar().then(f => { leer = f; }).catch(() => pvCamCargarZXing().then(() => { zxR = _pvZxLector(PV_ZX_RAPIDO, false); })
+        .catch(() => { if (!det && _pvCam === ses) showToast('❌ No se pudo cargar el lector de códigos (¿sin internet?)', '#c62828', 5000); }));
+    (async () => {
+        if (!('BarcodeDetector' in window)) return;
+        try {
+            let fmts = []; try { fmts = await BarcodeDetector.getSupportedFormats(); } catch(e) {}
+            const barras = (fmts || []).filter(f => /code_|codabar|ean_|itf|upc_/.test(f));   // solo códigos de barras: más rápido
+            det = barras.length ? new BarcodeDetector({ formats: barras }) : fmts && fmts.length ? null : new BarcodeDetector();
+        } catch(e) { det = null; }
+    })();
     // Un intento por cada cuadro nuevo de la cámara (o cada 40 ms si el navegador no avisa de cuadros)
     if (video.requestVideoFrameCallback) {
-        const cuadro = () => { if (!_pvCam) return; intento(); video.requestVideoFrameCallback(cuadro); };
+        const cuadro = () => { if (_pvCam !== ses) return; intento(); video.requestVideoFrameCallback(cuadro); };
         video.requestVideoFrameCallback(cuadro);
     } else {
-        const ciclo = async () => { if (!_pvCam) return; await intento(); if (_pvCam) _pvCam.timer = setTimeout(ciclo, 40); };
+        const ciclo = () => { if (_pvCam !== ses) return; intento(); ses.timer = setTimeout(ciclo, 40); };
         ciclo();
     }
 }
@@ -17402,6 +17464,10 @@ async function _pvOcrIntento(auto) {
 // Al contar (Inventario, Almacén, Reconteo) solo entra si el código de barras no se lee hace 2 s,
 // para que una misma prenda no se cuente dos veces (una por barras y otra por texto).
 async function pvCamAutoTexto(sesion) {
+    // v28.39: primero todo el celular para las barras; el texto entra solo si en 1,5 s no se leyó ninguna
+    await new Promise(r => setTimeout(r, 1500));
+    while (_pvCam === sesion && Date.now() - (sesion.barraT || 0) < 2000) await new Promise(r => setTimeout(r, 300));
+    if (_pvCam !== sesion) return;
     try { await _pvOcrListo(); } catch(e) { return; }   // sin internet: queda solo el código de barras
     const espera = ms => new Promise(r => setTimeout(r, ms));
     while (_pvCam === sesion) {
