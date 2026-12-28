@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.41 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.42 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2099,7 +2099,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.41 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.42 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -4785,6 +4785,7 @@ function reanudarLote(idx) {
             }
             lote.datosLectura.forEach(c => { historial.push(c); if (maestroMap.has(c)) maestroMap.get(c).real++; else maestroMap.set(c, { exp: 0, real: 1 }); });
             window._loteReanudado = lote.nombre;
+            try { pvHReanudar(lote); } catch(e) {}   // v28.42: con la hora de cada lectura
             saveComp(); hideLoading(); cerrarModal('modalLotes'); renderComp();
             showToast('▶ Reanudado: ' + lote.nombre + (tieneBase ? ' (con su base)' : ''), '#111', 2500);
         }, 30);
@@ -10616,7 +10617,8 @@ async function syConteoCrear() {
         await syReq('PUT', 'conteos/' + id + '/maestro', maestro);
         await syReq('PUT', 'conteos/' + id + '/desc', desc);
         // Lecturas que ya tenía este celular pasan al conteo compartido
-        const lect = {}; syHistIds = historial.map(c => { const lid = syId('l'); lect[lid] = { c, u: sySes.n, t: Date.now() }; return lid; });
+        pvHAlinear();   // v28.42: cada lectura conserva su hora real
+        const lect = {}; syHistIds = historial.map((c, i) => { const lid = syId('l'); lect[lid] = { c, u: _pvH[i][2] || sySes.n, t: _pvH[i][1] || null }; return lid; });
         await syReq('PUT', 'conteos/' + id + '/vivo', { lect, pres: {} });
         await syReq('PATCH', 'meta/conteos/' + id, { n, por: sySes.n, ts: Date.now(), estado: 'abierto', items: Object.keys(maestro).length, unid });
         syConteoId = id; _syS(SY_K.conteo, id); _syS(SY_K.hids, syHistIds);
@@ -16065,7 +16067,7 @@ function pvEstadoComp() {
         ts: Date.now(), hist: historial, maestro: Object.fromEntries(maestroMap),
         desc: descripcionMap.size ? Object.fromEntries(descripcionMap) : null,
         guiamap: guiaMap.size ? Object.fromEntries(guiaMap) : null,
-        guias: guiasCargadas, total: totalEsp, lote: window._loteReanudado || ''
+        guias: guiasCargadas, total: totalEsp, lote: window._loteReanudado || '', horas: pLectInfoSnapshot()
     }));
 }
 function pvTieneConteo() { return historial.length > 0 || maestroMap.size > 0; }
@@ -16090,7 +16092,7 @@ async function pvVivoGuardar() {
             guias: guiasCargadas.slice(), total: totalEsp, lote: window._loteReanudado || '' }, 'vivo_base');
         if (ok) _pvFirmaBase = firma;
     }
-    await pvPut('kv', { ts, hist: historial.slice() }, 'vivo');
+    await pvPut('kv', { ts, hist: historial.slice(), horas: pLectInfoSnapshot() }, 'vivo');
     // Foto automática cada 10 minutos si el conteo cambió
     if (Date.now() - _pvUltSnap > 600000 && historial.length !== _pvUltSnapLen && historial.length > 0) {
         _pvUltSnap = Date.now(); _pvUltSnapLen = historial.length;
@@ -16103,12 +16105,12 @@ async function pvLeerVivo() {
     const b = await pvGet('kv', 'vivo_base') || {};
     const maestro = {};
     Object.keys(b.maestro || {}).forEach(k => { maestro[k] = { exp: b.maestro[k].exp || 0, real: 0 }; });
-    return { ts: v.ts, hist: v.hist, maestro, desc: b.desc || null, guiamap: b.guiamap || null, guias: b.guias || [], total: b.total || 0, lote: b.lote || '' };
+    return { ts: v.ts, hist: v.hist, horas: v.horas || null, maestro, desc: b.desc || null, guiamap: b.guiamap || null, guias: b.guias || [], total: b.total || 0, lote: b.lote || '' };
 }
 async function pvEscribirVivo(e) {   // guarda un conteo completo como copia en vivo
     if (!e || !e.hist) return;
     await pvPut('kv', { ts: e.ts || Date.now(), maestro: e.maestro || {}, desc: e.desc || null, guiamap: e.guiamap || null, guias: e.guias || [], total: e.total || 0, lote: e.lote || '' }, 'vivo_base');
-    await pvPut('kv', { ts: e.ts || Date.now(), hist: e.hist }, 'vivo');
+    await pvPut('kv', { ts: e.ts || Date.now(), hist: e.hist, horas: e.horas || null }, 'vivo');
     _pvFirmaBase = '';
 }
 function pvVivoBorrar() { clearTimeout(_pvVivoT); _pvVivoT = null; _pvFirmaBase = ''; return Promise.all([pvDel('kv', 'vivo'), pvDel('kv', 'vivo_base')]); }
@@ -16125,7 +16127,7 @@ async function pvSnapshot(motivo, est) {
     } catch(e) {}
 }
 function pvAplicarComp(s) {
-    historial = (s.hist || []).slice();
+    historial = (s.hist || []).slice(); if (s.horas) _pvH = _pvHDe(historial, s.horas);
     maestroMap = new Map(Object.entries(s.maestro || {}));
     descripcionMap = new Map(Object.entries(s.desc || {}));
     guiaMap = new Map(Object.entries(s.guiamap || {}));
@@ -19493,22 +19495,28 @@ function _pvEvEstado(r) {
     return ['pau', '⏸️ Sin lecturas ' + _pHace(d)];
 }
 function pvEvActivos() { return _pvEvLista().filter(r => { const e = _pvEvEstado(r)[0]; return e !== 'fin' && Date.now() - r.ts < 10 * 60000; }); }
+function _pvEvAviso(id, txt, tag) {
+    let b = document.getElementById('pv-ev-alerta');
+    if (!b) { b = document.createElement('div'); b.id = 'pv-ev-alerta'; b._l = []; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
+    b._l.push([id, txt]);   // si empiezan dos personas a la vez, salen las dos
+    b.innerHTML = '<div class="t">' + b._l.map(x => pvEsc(x[1])).join('<br>') + '</div><button class="v">VER</button><button class="x" aria-label="Cerrar">✕</button>';
+    b.querySelector('.v').onclick = () => { b.remove(); if (b._l.every(x => !x[0])) return pvTmAbrir(); pvEvAbrir(b._l.length === 1 ? b._l[0][0] : ''); };
+    b.querySelector('.x').onclick = () => b.remove();
+    clearTimeout(_pvEvT); _pvEvT = setTimeout(() => b.remove(), 20000);
+    pvAvTimbre(); pvAvNotificar('Conteo de inventario', txt, 'ev-' + tag);
+}
 function pvEvAlertar() {
     let v = []; try { v = JSON.parse(localStorage.getItem(PV_EV_VISTOS) || '[]'); } catch(e) {}
+    _pvEvLista().filter(r => r.fin && r.g && Date.now() - r.fin < 10 * 60000).forEach(r => {   // v28.42: terminó y guardó
+        const id = 'fin_' + r.k + '_' + r.ini; if (v.includes(id)) return; v.push(id);
+        if (!r.us.includes(sySes.id)) _pvEvAviso('', '⏱️ ' + r.ns.join(', ') + ' terminó: ' + r.guia, id);
+    });
     pvEvActivos().forEach(r => {
         const id = r.cid ? 'c_' + r.cid : r.k + '_' + r.ini;
         if (v.includes(id)) return;
         v.push(id);
         if (r.us.includes(sySes.id) || (r.cid && r.cid === syConteoId)) return;   // el conteo propio no alerta
-        const txt = r.ns.join(', ') + ' está contando: ' + r.guia;
-        let b = document.getElementById('pv-ev-alerta');
-        if (!b) { b = document.createElement('div'); b.id = 'pv-ev-alerta'; b._l = []; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
-        b._l.push([r.id, txt]);   // si empiezan dos personas a la vez, salen las dos
-        b.innerHTML = '<div class="t">' + b._l.map(x => '👁️ ' + pvEsc(x[1])).join('<br>') + '</div><button class="v">VER</button><button class="x" aria-label="Cerrar">✕</button>';
-        b.querySelector('.v').onclick = () => { b.remove(); pvEvAbrir(b._l.length === 1 ? b._l[0][0] : ''); };
-        b.querySelector('.x').onclick = () => b.remove();
-        clearTimeout(_pvEvT); _pvEvT = setTimeout(() => b.remove(), 20000);
-        pvAvTimbre(); pvAvNotificar('👁️ Conteo en vivo', txt, 'ev-' + id);
+        _pvEvAviso(r.id, '👁️ ' + r.ns.join(', ') + ' está contando: ' + r.guia, id);
     });
     try { localStorage.setItem(PV_EV_VISTOS, JSON.stringify(v.slice(-80))); } catch(e) {}
 }
@@ -19598,7 +19606,7 @@ function pvEvPintar() {
     html body.modo-oscuro #pantalla-modo .pv-junto #pv-op-vivos.pv-on { background:#12301A !important; color:#A5D6A7 !important; }
     html body #pantalla-modo .pv-junto:has(> #pv-op-vivos) { flex-wrap:wrap; }
     html body #pantalla-modo .pv-junto #pv-op-vivos { flex:1 1 100%; border-radius:0 0 var(--d-r) var(--d-r) !important; min-height:46px; }
-    html body #pantalla-modo .pv-junto:has(> #pv-op-vivos:not([style*="none"])) > .p-nube-op:not(#pv-op-vivos) { border-radius:0 !important; border-bottom:0 !important; }
+    html body #pantalla-modo .pv-junto:has(> #pv-op-vivos:not([style*="none"])) > .p-nube-op:not(#pv-op-vivos):not(#pv-op-tiempos) { border-radius:0 !important; border-bottom:0 !important; }
     html body.modo-oscuro #pv-vivos :is(.ev-c, .ev-f) { background:#202227 !important; border-color:#3a3d44 !important; color:#F1F1F3 !important; }
     html body.modo-oscuro #pv-vivos .ev-k > div { background:#2B2E34 !important; }
     html body.modo-oscuro #pv-vivos .ev-e { background:#33363D !important; color:#E6E6EA !important; }
@@ -19621,5 +19629,227 @@ function pvEvPintar() {
     const _cer = pvCerrar; pvCerrar = function(id) { if (id === 'pv-vivos') { syCerrar('pv-evd'); _pvEvVer = ''; } return _cer.apply(this, arguments); };
     setTimeout(pvEvIniciar, 2800);
     setInterval(() => { pvEvIniciar(); pvEvBoton(); pvEvPintar(); }, 15000);   // refresca "sin lecturas hace…"
+})();
+
+// ════════════════ 37. ESTUDIO DE TIEMPOS DEL CONTEO (v28.42) ════════════════
+// Cada lectura guarda su hora y quién la hizo. Van pegadas al conteo y, al guardar el reporte, viajan en
+// lote.lectInfo = [[usuario, hora], …]. El administrador ve cuánto demoró cada persona y lo exporta a Excel.
+// Pausa = más de PV_TM_PAUSA sin pistolear: no cuenta como tiempo efectivo.
+const PV_H_K = 'p_horas_v1', PV_TM_PAUSA = 3 * 60000;
+let _pvH = [];   // una por lectura de "historial": [código, hora en ms o null, usuario]
+function pvHAlinear() {   // el conteo pudo cambiar por otro camino (reconteo, archivo, nube): cada código conserva sus horas en orden
+    if (_pvH.length === historial.length && historial.every((c, i) => _pvH[i][0] === c)) return;
+    const m = new Map(); _pvH.forEach(h => { m.has(h[0]) ? m.get(h[0]).push(h) : m.set(h[0], [h]); });
+    m.forEach(l => l.reverse());
+    const yo = pUsuarioActual();
+    _pvH = historial.map(c => { const l = m.get(c); return l && l.length ? l.pop() : [c, null, yo]; });
+}
+function pvHGuardar() {
+    pvHAlinear();
+    try {
+        if (!_pvH.length) return localStorage.removeItem(PV_H_K);
+        const us = [], ix = u => { let i = us.indexOf(u); if (i < 0) i = us.push(u) - 1; return i; };
+        const p = (_pvH.find(h => h[1]) || [])[1] || 0; let a = 0;   // compacto: segundos desde la anterior
+        const t = _pvH.map(h => { if (!h[1]) return ''; const s = Math.round((h[1] - p) / 1000), d = s - a; a = s; return d; });
+        const q = _pvH.map(h => ix(h[2] || ''));
+        localStorage.setItem(PV_H_K, JSON.stringify({ p, t: t.join(), us, q: us.length > 1 ? q.join() : '' }));
+    } catch(e) { /* memoria llena: sigue en la copia grande (IndexedDB) */ }
+}
+function pvHLeer() {
+    try {
+        const o = JSON.parse(localStorage.getItem(PV_H_K) || 'null'); if (!o || !historial.length) return;
+        const t = String(o.t).split(','), q = o.q ? o.q.split(',') : null; if (t.length !== historial.length) return;
+        let a = 0; _pvH = historial.map((c, i) => { let x = null; if (t[i] !== '') { a += +t[i]; x = o.p + a * 1000; } return [c, x, o.us[q ? +q[i] : 0] || '']; });
+    } catch(e) {}
+}
+const _pvHDe = (cods, info) => (cods || []).map((c, i) => { const x = info && info.length === cods.length && info[i] || []; return [c, x[1] || null, x[0] || '']; });
+function pvHReanudar(lote) {   // reanudar un reporte trae también sus horas
+    const l = _pvHDe(lote.datosLectura, lote.lectInfo);
+    _pvH = historial.length === l.length ? l : _pvH.concat(l); pvHAlinear();
+}
+(function() {
+    const _pc = window.procesarCodigo;
+    window.procesarCodigo = function() {
+        const n = historial.length, r = _pc.apply(this, arguments);
+        if (historial.length === n + 1) { if (_pvH.length !== n) { const u = historial.pop(); pvHAlinear(); historial.push(u); } _pvH.push([historial[n], Date.now(), pUsuarioActual()]); }
+        return r;
+    };
+    const _in = window._madcEjecutarIngreso;   // ingreso a mano con cantidad
+    window._madcEjecutarIngreso = function() {
+        pvHAlinear(); const n = historial.length, r = _in.apply(this, arguments), t = Date.now(), u = pUsuarioActual();
+        for (let i = n; i < historial.length; i++) _pvH[i] = [historial[i], t, u];
+        return r;
+    };
+    const _el = window.eliminarLectura;
+    window.eliminarLectura = function(i) { pvHAlinear(); const n = historial.length; const h = _pvH.slice(); h.splice(i, 1); const r = _el.apply(this, arguments); if (historial.length === n - 1) _pvH = h; return r; };
+    const _sc = window.saveComp; window.saveComp = function() { const r = _sc.apply(this, arguments); pvHGuardar(); return r; };
+    const _lc = loadStateComp; loadStateComp = function() { const r = _lc.apply(this, arguments); if (_pvH.length !== historial.length) pvHLeer(); pvHAlinear(); return r; };
+    const _li = pLectInfoSnapshot;
+    pLectInfoSnapshot = function() {
+        if (syConteoId && syHistIds.length === historial.length) return _li.apply(this, arguments);
+        pvHAlinear(); return _pvH.length && _pvH.some(h => h[1] || h[2]) ? _pvH.map(h => [h[2] || '', h[1]]) : null;
+    };
+    // Al cerrarse un conteo compartido, las horas de todos quedan en este celular
+    const _cs = syConteoSalir;
+    syConteoSalir = function() {
+        try { if (syConteoId && historial.length && syHistIds.length === historial.length && Object.keys((syConteoVivo && syConteoVivo.lect) || {}).length) { _pvH = _pvHDe(historial, _li()); pvHGuardar(); } } catch(e) {}
+        return _cs.apply(this, arguments);
+    };
+})();
+
+// ── Cálculo ──
+function pvTmCalc(cods, info) {   // → una fila por persona: { n, q, ini, fin, tot, ef, pau, g, det: [[código, hora, segundos desde la anterior, ¿pausa?]] }
+    const m = {};
+    if (Array.isArray(info) && info.length === (cods || []).length) info.forEach((x, i) => { if (x && x[1]) (m[x[0] || '(sin usuario)'] = m[x[0] || '(sin usuario)'] || []).push([cods[i], +x[1]]); });
+    return Object.keys(m).map(n => {
+        const l = m[n].sort((a, b) => a[1] - b[1]), r = { n, q: l.length, ini: l[0][1], fin: l[l.length - 1][1], ef: 0, pau: 0, g: 0, det: [] };
+        l.forEach((x, i) => { const d = i ? x[1] - l[i - 1][1] : 0, p = d > PV_TM_PAUSA; if (i) { if (p) r.pau++; else { r.ef += d; r.g++; } } r.det.push([x[0], x[1], i ? Math.round(d / 1000) : null, p]); });
+        r.tot = r.fin - r.ini; return r;
+    }).sort((a, b) => b.q - a.q);
+}
+const _pvTmFila = p => [p.n, p.q, p.ini, p.fin, p.ef, p.pau, p.g];
+const _pvTmDe = a => ({ n: a[0], q: +a[1] || 0, ini: +a[2], fin: +a[3], tot: a[3] - a[2], ef: +a[4] || 0, pau: +a[5] || 0, g: +a[6] || 0 });
+const _pvTmSeg = p => p.g ? p.ef / 1000 / p.g : 0;                       // segundos por prenda
+const _pvTmMin = p => { const s = _pvTmSeg(p); return s ? 60 / s : 0; }; // prendas por minuto
+function pvTmDur(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + ' h ' + m + ' min' : m ? m + ' min ' + (s % 60) + ' s' : s + ' s'; }
+const _pvTmHora = t => { const d = new Date(t), z = x => String(x).padStart(2, '0'); return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+const _pvTmDia = t => { const d = new Date(t), z = x => String(x).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(); };
+const _pvTmGuia = l => (l.guiasSnapshot || []).map(g => g && g.nombre).filter(Boolean).join(' + ');
+// El resumen de tiempos sube junto con el índice del reporte
+const _pvTmReq = syReq;
+syReq = async function(m, p, d) {
+    if (m === 'PUT' && /^reportesIdx\//.test(p) && d) {
+        try { const l = lotes.find(x => x._rid === p.slice(12)), t = l && pvTmCalc(l.datosLectura, l.lectInfo); if (t && t.length) d = Object.assign({}, d, { tm: t.map(_pvTmFila), gu: _pvTmGuia(l) }); } catch(e) {}
+        return _pvTmReq.call(this, m, p, d);
+    }
+    return _pvTmReq.apply(this, arguments);
+};
+
+// ── Pantalla del administrador ──
+let _pvTmL = [], _pvTmDias = 7, _pvTmVer = null, _pvTmQ = 0, _pvTmErr = false;
+function pvTmAbrir() {
+    if (!pvAvEsAdmin()) return syDenegar();
+    pvPantalla('pv-tiempos', '⏱️ TIEMPOS DE CONTEO', '#E53935'); _pvTmVer = null; pvTmPintar(); return pvTmCargar();
+}
+async function pvTmCargar() {
+    let idx = {}; _pvTmErr = false;
+    try { idx = await syReq('GET', 'reportesIdx') || {}; } catch(e) { _pvTmErr = true; }
+    const L = Object.entries(idx).filter(([, v]) => v && Array.isArray(v.tm) && v.tm.length).map(([id, v]) => ({ id, n: v.n, gu: v.gu || '', p: v.tm.map(_pvTmDe) }));
+    lotes.forEach(l => { if (l._rid && idx[l._rid] && idx[l._rid].tm) return; const p = pvTmCalc(l.datosLectura, l.lectInfo); if (p.length) L.push({ id: '', lote: l, n: l.nombre, gu: _pvTmGuia(l), p }); });
+    L.forEach(x => { x.fin = Math.max(...x.p.map(p => p.fin)); }); _pvTmL = L.sort((a, b) => b.fin - a.fin); _pvTmL.ok = true;
+    if (!_pvTmVer) pvTmPintar();
+}
+function pvTmPeriodo(d) { _pvTmDias = d; pvTmPintar(); }
+function _pvTmFiltro() { const h = new Date(); h.setHours(0, 0, 0, 0); const d = _pvTmDias ? h.getTime() - (_pvTmDias - 1) * 86400000 : 0; return _pvTmL.filter(x => x.fin >= d); }
+function pvTmPersonas(L) {   // un conteo compartido lo pueden guardar varios celulares: cada persona se suma una sola vez
+    const v = {}, m = {};
+    L.forEach(x => x.p.forEach(p => { const k = p.n + '|' + Math.round(p.ini / 1000), a = v[k]; if (!a || p.q > a.q) v[k] = p; }));
+    Object.values(v).forEach(p => { const a = m[p.n] = m[p.n] || { n: p.n, c: 0, q: 0, ef: 0, tot: 0, pau: 0, g: 0 }; a.c++; ['q', 'ef', 'tot', 'pau', 'g'].forEach(k => { a[k] += p[k]; }); });
+    return Object.values(m).sort((a, b) => _pvTmMin(b) - _pvTmMin(a));
+}
+const _pvTmN = (x, d) => (+x || 0).toLocaleString('es-PE', { maximumFractionDigits: d || 0 });
+const _pvTmK = p => '<div class="ev-k"><div><b>' + _pvTmN(p.q) + '</b>Prendas</div><div><b>' + pvTmDur(p.ef) + '</b>Contando</div><div><b>' + (p.g ? _pvTmN(_pvTmMin(p), 1) : '—') + '</b>Por minuto</div></div>';
+function pvTmPintar() {
+    const c = document.querySelector('#pv-tiempos .pv-body'); if (!c) return;
+    if (_pvTmVer) return _pvTmDetalle(c);
+    const L = _pvTmFiltro(), P = pvTmPersonas(L), chip = (d, t) => '<button aria-pressed="' + (_pvTmDias === d) + '" onclick="pvTmPeriodo(' + d + ')">' + t + '</button>';
+    c.innerHTML = '<div class="ev-t">' + chip(1, 'Hoy') + chip(7, '7 días') + chip(30, '30 días') + chip(0, 'Todo') + '</div>'
+        + (_pvTmErr ? '<div class="ev-g tm-p">Sin conexión: solo salen los reportes de este equipo.</div>' : '')
+        + (!L.length ? '<div class="ev-v">' + (_pvTmL.ok ? 'No hay conteos con tiempos en estos días.<br>Aparecen aquí cuando la persona guarda su reporte.' : 'Cargando…') + '</div>'
+            : '<button class="tm-x" onclick="pvTmExcelGeneral()">📊 EXCEL DE TODAS LAS PERSONAS</button><h3>Por persona</h3>'
+            + P.map(p => '<div class="ev-c"><div class="ev-n">' + pvEsc(p.n) + '<span class="ev-e">' + p.c + (p.c === 1 ? ' conteo' : ' conteos') + '</span></div>' + _pvTmK(p) + '</div>').join('')
+            + '<h3>Conteos</h3>' + L.slice(0, 200).map(x => '<button class="ev-c" onclick="pvTmEntrar(' + _pvTmL.indexOf(x) + ')"><div class="ev-n">' + pvEsc(x.n) + '</div>'
+                + (x.gu ? '<div class="ev-g">' + pvEsc(x.gu) + '</div>' : '') + x.p.map(p => '<div class="tm-l"><b>' + pvEsc(p.n) + '</b><span>' + _pvTmDia(p.ini) + ' · ' + _pvTmHora(p.ini).slice(0, 5) + ' a ' + _pvTmHora(p.fin).slice(0, 5) + '</span><span>' + _pvTmN(p.q) + ' prendas en ' + pvTmDur(p.ef) + '</span></div>').join('') + '</button>').join(''))
+        + '<div class="ev-g tm-p">"Contando" es el tiempo sin pausas. Pausa: más de 3 minutos sin pistolear.</div>';
+}
+async function pvTmEntrar(i) {
+    const x = _pvTmL[i]; if (!x) return; const v = ++_pvTmQ;
+    let l = x.lote;
+    if (!l) {
+        showLoading('Trayendo tiempos...');
+        try { const r = await syReq('GET', 'reportes/' + x.id); if (!r || !r.d) throw new Error('El reporte ya no existe'); l = JSON.parse(r.d); }
+        catch(e) { hideLoading(); return showToast('❌ ' + e.message, '#B71C1C', 4000); }
+        hideLoading();
+    }
+    if (v !== _pvTmQ) return;
+    _pvTmVer = { n: x.n, gu: x.gu, l, p: pvTmCalc(l.datosLectura, l.lectInfo), s: 0, max: 200 };
+    const c = document.querySelector('#pv-tiempos .pv-body'); pvTmPintar(); if (c) c.scrollTop = 0;
+}
+function pvTmPersona(i) { _pvTmVer.s = i; _pvTmVer.max = 200; pvTmPintar(); }
+function pvTmMas() { _pvTmVer.max += 500; pvTmPintar(); }
+function pvTmVolver() { _pvTmVer = null; _pvTmQ++; pvTmPintar(); }
+const _pvTmDesc = (l, c) => (l.descSnapshot && l.descSnapshot[c]) || '';
+function _pvTmDetalle(c) {
+    const V = _pvTmVer, p = V.p[V.s], sin = V.l.datosLectura.length - V.p.reduce((a, x) => a + x.q, 0);
+    c.innerHTML = '<button class="ev-a" onclick="pvTmVolver()">← Todos los conteos</button><div class="ev-n tm-p">' + pvEsc(V.n) + '</div>' + (V.gu ? '<div class="ev-g tm-p">' + pvEsc(V.gu) + '</div>' : '')
+        + '<button class="tm-x" onclick="pvTmExcel()">📊 EXPORTAR A EXCEL</button>'
+        + (V.p.length > 1 ? '<div class="ev-t tm-w">' + V.p.map((x, i) => '<button aria-pressed="' + (i === V.s) + '" onclick="pvTmPersona(' + i + ')">' + pvEsc(x.n) + '</button>').join('') + '</div>' : '')
+        + '<div class="ev-c"><div class="ev-n">' + pvEsc(p.n) + '</div>' + _pvTmK(p)
+        + '<div class="tm-d"><span>Empezó</span><b>' + _pvTmDia(p.ini) + ' ' + _pvTmHora(p.ini) + '</b><span>Terminó</span><b>' + _pvTmDia(p.fin) + ' ' + _pvTmHora(p.fin) + '</b><span>Tiempo total</span><b>' + pvTmDur(p.tot) + '</b><span>Pausas (' + p.pau + ')</span><b>' + pvTmDur(p.tot - p.ef) + '</b><span>Segundos por prenda</span><b>' + (p.g ? _pvTmN(_pvTmSeg(p), 1) : '—') + '</b></div></div>'
+        + (sin > 0 ? '<div class="ev-g tm-p">' + _pvTmN(sin) + ' prenda(s) sin hora: entraron por archivo o antes de esta versión. No se cuentan en el tiempo.</div>' : '')
+        + '<h3>Hora de cada código</h3>' + p.det.slice(0, V.max).map(d => (d[3] ? '<div class="tm-z">Pausa de ' + pvTmDur(d[2] * 1000) + '</div>' : '')
+            + '<div class="ev-f"><div><b>' + pvEsc(d[0]) + '</b><span>' + pvEsc(_pvTmDesc(V.l, d[0])) + '</span></div><div class="q"><b>' + _pvTmHora(d[1]) + '</b>' + (d[2] == null ? 'primera' : d[3] ? '' : '+' + d[2] + ' s') + '</div></div>').join('')
+        + (p.det.length > V.max ? '<button class="tm-x tm-2" onclick="pvTmMas()">VER MÁS (' + _pvTmN(p.det.length - V.max) + ')</button>' : '');
+}
+
+// ── Excel ──
+const _pvTmR = (x, d) => { const f = Math.pow(10, d); return Math.round(x * f) / f; };
+const _pvTmH1 = ['PERSONA', 'FECHA', 'HORA INICIO', 'HORA FIN', 'PRENDAS', 'MINUTOS CONTANDO', 'MINUTOS TOTALES', 'MINUTOS EN PAUSA', 'PAUSAS', 'SEG. POR PRENDA', 'PRENDAS POR MINUTO'];
+const _pvTmF1 = p => [{ v: p.n, s: 't' }, { v: _pvTmDia(p.ini), s: 'c' }, { v: _pvTmHora(p.ini), s: 'c' }, { v: _pvTmHora(p.fin), s: 'c' }, { v: p.q, s: 'n0' }].concat(
+    [p.ef / 60000, p.tot / 60000, (p.tot - p.ef) / 60000].map(x => ({ v: _pvTmR(x, 1), s: 'n0', n: '#,##0.0' })), [{ v: p.pau, s: 'n0' }], [_pvTmSeg(p), _pvTmMin(p)].map(x => p.g ? { v: _pvTmR(x, 1), s: 'n0', n: '#,##0.0' } : { v: '', s: 'c' }));
+function pvTmSpec(V) {
+    const lec = [], pc = {}, W1 = [24, 13, 13, 13, 12, 19, 18, 19, 11, 18, 21];
+    V.p.forEach(p => p.det.forEach((d, i) => {
+        lec.push([{ v: i + 1, s: 'n0' }, { v: p.n, s: 't' }, { v: _pvTmDia(d[1]), s: 'c' }, { v: _pvTmHora(d[1]), s: 'c' }, { v: d[0], s: 'cod' }, { v: _pvTmDesc(V.l, d[0]), s: 't' }, d[2] == null ? { v: '', s: 'c' } : { v: d[2], s: 'n0' }, { v: d[3] ? 'PAUSA' : '', s: 'c' }]);
+        const k = p.n + '|' + d[0], a = pc[k] = pc[k] || { p: p.n, c: d[0], q: 0, a: d[1], s: 0 }; a.q++; a.b = d[1]; if (d[2] && !d[3]) a.s += d[2];
+    }));
+    const sub = (V.gu ? V.gu + '  ·  ' : '') + 'Pausa = más de 3 minutos sin pistolear';
+    return { hojas: [
+        { name: 'TIEMPO POR PERSONA', titulo: 'Tiempos de conteo — ' + V.n, sub, widths: W1, header: _pvTmH1, rows: V.p.map(_pvTmF1), filter: true },
+        { name: 'HORA DE CADA LECTURA', titulo: 'Hora de cada lectura — ' + V.n, sub, widths: [8, 24, 13, 13, 20, 52, 24, 12], header: ['N°', 'PERSONA', 'FECHA', 'HORA', 'CÓDIGO', 'DESCRIPCIÓN', 'SEG. DESDE LA ANTERIOR', 'PAUSA'], rows: lec, filter: true },
+        { name: 'POR CODIGO', titulo: 'Tiempo por código — ' + V.n, sub, widths: [24, 20, 52, 12, 17, 17, 14], header: ['PERSONA', 'CÓDIGO', 'DESCRIPCIÓN', 'PRENDAS', 'PRIMERA LECTURA', 'ÚLTIMA LECTURA', 'SEGUNDOS'],
+            rows: Object.values(pc).map(a => [{ v: a.p, s: 't' }, { v: a.c, s: 'cod' }, { v: _pvTmDesc(V.l, a.c), s: 't' }, { v: a.q, s: 'n0' }, { v: _pvTmHora(a.a), s: 'c' }, { v: _pvTmHora(a.b), s: 'c' }, { v: a.s, s: 'n0' }]), filter: true }] };
+}
+function pvTmExcel() { return xlExportar(pvTmSpec(_pvTmVer), 'TIEMPOS_' + String(_pvTmVer.n).replace(/[\\/:*?"<>|]+/g, '-')); }
+function pvTmSpecGeneral() {
+    const L = _pvTmFiltro(), sub = _pvTmDias === 1 ? 'Hoy' : _pvTmDias ? 'Últimos ' + _pvTmDias + ' días' : 'Todos los conteos', n1 = x => ({ v: _pvTmR(x, 1), s: 'n0', n: '#,##0.0' });
+    return { hojas: [
+        { name: 'POR PERSONA', titulo: 'Tiempos de conteo por persona', sub, widths: [26, 12, 12, 20, 19, 11, 18, 21], header: ['PERSONA', 'CONTEOS', 'PRENDAS', 'MINUTOS CONTANDO', 'MINUTOS EN PAUSA', 'PAUSAS', 'SEG. POR PRENDA', 'PRENDAS POR MINUTO'],
+            rows: pvTmPersonas(L).map(p => [{ v: p.n, s: 't' }, { v: p.c, s: 'n0' }, { v: p.q, s: 'n0' }, n1(p.ef / 60000), n1((p.tot - p.ef) / 60000), { v: p.pau, s: 'n0' }, p.g ? n1(_pvTmSeg(p)) : '', p.g ? n1(_pvTmMin(p)) : '']), filter: true },
+        { name: 'POR CONTEO', titulo: 'Tiempos de cada conteo', sub, widths: [34, 34, 24, 13, 13, 13, 12, 19, 18, 19, 11, 18, 21], header: ['REPORTE', 'GUÍA'].concat(_pvTmH1), rows: [].concat(...L.map(x => x.p.map(p => [{ v: x.n, s: 't' }, { v: x.gu, s: 't' }].concat(_pvTmF1(p))))), filter: true }] };
+}
+function pvTmExcelGeneral() { return xlExportar(pvTmSpecGeneral(), 'TIEMPOS_DE_CONTEO_' + _pvTmDia(Date.now()).replace(/\//g, '-')); }
+(function() {
+    const st = document.createElement('style'); st.id = 'v2842-tiempos'; let css = document.getElementById('v2841-vivos').textContent;
+    // Mismo diseño que "Conteos en vivo"
+    css = css.split('\n').filter(l => l.includes('#pv-vivos')).join('\n').replace(/#pv-vivos/g, '#pv-tiempos');
+    st.textContent = css + `
+    #pv-tiempos h3 { margin:14px 4px 8px; font:800 14px Inter,sans-serif; color:#444; }
+    #pv-tiempos .ev-k > div { display:flex; flex-direction:column; justify-content:flex-end; padding:7px 4px; }  #pv-tiempos .ev-k b { font-size:17px; line-height:1.25; }
+    #pv-tiempos .tm-p { padding:0 4px 8px; }
+    #pv-tiempos .tm-x { width:100%; min-height:48px; border:0; border-radius:12px; background:#1B5E20; color:#fff; font:800 14px Inter,sans-serif; margin-bottom:10px; }
+    #pv-tiempos .tm-x.tm-2 { background:#2b2b2b; margin-top:6px; }
+    #pv-tiempos .tm-w { flex-wrap:wrap; }  #pv-tiempos .tm-w button { flex:1 1 30%; }
+    #pv-tiempos .tm-l { display:flex; flex-wrap:wrap; gap:1px 10px; justify-content:space-between; border-top:1px solid #e3e4e8; margin-top:8px; padding-top:7px; font-size:13px; font-weight:600; color:#444; }
+    #pv-tiempos .tm-l b { flex:1 1 100%; font-size:14.5px; color:#141414; }
+    #pv-tiempos .tm-d { display:grid; grid-template-columns:1fr auto; gap:6px 10px; margin-top:12px; font-size:13.5px; font-weight:600; color:#444; }
+    #pv-tiempos .tm-d b { text-align:right; color:#141414; font-variant-numeric:tabular-nums; }
+    #pv-tiempos .tm-z { text-align:center; font:700 12.5px Inter,sans-serif; color:#7A2E00; background:#FFF0DC; border-radius:8px; padding:6px; margin-bottom:5px; }
+    html body.modo-oscuro #pv-tiempos .tm-z { background:#4A2D10 !important; color:#FFD9A8 !important; }
+    html body.modo-oscuro #pv-tiempos .tm-l { border-color:#3a3d44 !important; }
+    html body #pantalla-modo .pv-junto:has(> #pv-op-vivos) > .p-nube-op:not(#pv-op-vivos):not(#pv-op-tiempos) { flex:1 1 40%; }
+    html body #pantalla-modo .pv-junto #pv-op-vivos { flex:1 1 40%; border-radius:0 0 0 var(--d-r) !important; }
+    html body #pantalla-modo .pv-junto #pv-op-tiempos { flex:1 1 40%; border-radius:0 0 var(--d-r) 0 !important; min-height:46px; border-bottom:1px solid var(--d-linea) !important; }`;
+    document.head.appendChild(st);
+    const ov = document.getElementById('pv-op-vivos');
+    if (ov) {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'pv-op-tiempos'; b.className = 'p-nube-op'; b.onclick = () => pvTmAbrir(); b.style.display = 'none';
+        b.innerHTML = '<span><svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span><span>Tiempos de conteo</span>';
+        ov.parentNode.appendChild(b);
+    }
+    const _bo = pvEvBoton; pvEvBoton = function() { const r = _bo.apply(this, arguments), b = document.getElementById('pv-op-tiempos'); if (b) b.style.display = pvAvEsAdmin() ? '' : 'none'; return r; };
+    pvEvBoton();
+    // Mientras se ve la lista, los conteos recién guardados aparecen solos
+    setInterval(() => { const m = document.getElementById('pv-tiempos'); if (m && m.style.display === 'flex' && !_pvTmVer && pvAvEsAdmin()) pvTmCargar(); }, 20000);
 })();
 </script>

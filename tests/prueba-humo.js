@@ -890,6 +890,37 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(/1 Contadas 5 Esperadas 4 Faltan/.test(ev.v1) && ev.fal === 3 && /3 Contadas 5 Esperadas 3 Faltan 1 Sobran/.test(ev.v2) && ev.sob && ev.fin && ev.libre && ev.cierra, 've en vivo lo contado, lo que falta y lo que sobra, y cuándo termina');
     ok(ev.ajeno, 'mirar no lo une ni cambia el conteo de la otra persona');
 
+    console.log('40. Estudio de tiempos del conteo');
+    const tm = await pag.evaluate(async () => {
+        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), oA = syActivo, oR = syReq, oS = sySes, oD = Date.now, oX = xlExportar, oL = lotes, oM = maestroMap, oG = guiasCargadas, oDe = descripcionMap;
+        const A = 'PPR0AU20RJ002', B = 'PPR0AU20AZ001'; let nube = {}; const claves = ['p_hist_v8', 'p_maestro_v8', 'p_horas_v1', 'p_lotes_v8', 'p_guias_v8', 'p_total_v8'], ls = claves.map(k => localStorage.getItem(k));
+        syActivo = () => !!sySes; sySes = { id: 'ana', n: 'Ana', r: 'vendedor' }; modoActual = 'comp'; lotes = []; historial = []; _pvH = []; maestroMap = new Map([[A, { exp: 2, real: 0 }], [B, { exp: 2, real: 0 }]]); descripcionMap = new Map([[A, 'POLERA']]); guiasCargadas = [{ nombre: 'GUIA 1' }];
+        const base = new Date(2026, 11, 28, 10, 0, 0).getTime(); let t = base; const lee = (c, s) => { t += s * 1000; Date.now = () => t; procesarCodigo(c); Date.now = oD; };
+        lee(A, 0); lee(B, 4); lee(B, 6); lee(A, 600); lee(B, 10);   // 10 min de pausa en medio
+        eliminarLectura(4); lee(B, 10); saveComp();
+        const an = JSON.stringify(_pvH); _pvH = []; pvHLeer(); r.vuelve = JSON.stringify(_pvH) === an;       // se cierra y se abre la app
+        historial.push(A); pvHAlinear(); r.sinHora = _pvH[5][1] === null && _pvH[4][1] === t; historial.pop(); pvHAlinear();
+        const est = pvEstadoComp(); r.copia = est.horas.length === 5;
+        const l = { nombre: 'REPORTE X', fecha: 'hoy', datosLectura: [...historial], maestroSnapshot: Object.fromEntries(maestroMap), descSnapshot: { [A]: 'POLERA' }, guiasSnapshot: guiasCargadas, guardadoPor: 'Ana', lectInfo: pLectInfoSnapshot(), _rid: 'r1' };
+        historial = []; pvHAlinear(); reanudarLote.length; historial = [...l.datosLectura]; pvHReanudar(l); r.reanuda = _pvH[3][1] === l.lectInfo[3][1] && _pvH.length === 5; historial = []; saveComp(); r.limpia = localStorage.getItem('p_horas_v1') === null;
+        // al subir el reporte, el índice lleva los tiempos
+        const of = window.fetch; window.fetch = async (u, o) => { const p = String(u).split('?')[0]; const k = /(reportes(Idx)?\/?\w*)/.exec(p); const m = (o || {}).method; if (m === 'PUT') nube[k[1]] = JSON.parse(o.body); return { ok: true, status: 200, text: async () => JSON.stringify(m === 'PUT' ? null : k && k[1] === 'reportesIdx' ? { r1: nube['reportesIdx/r1'], viejo: { n: 'sin tiempos' } } : nube[k[1]]) }; };
+        const oC = syCfg; syCfg = Object.assign({ url: 'https://x', tienda: 'x', cod: 'x' }, oC || {}); lotes = [l]; r.sube = await syReporteSubir(l, false); lotes = [];
+        r.idx = nube['reportesIdx/r1'] && nube['reportesIdx/r1'].tm;
+        await pvTmAbrir(); r.vend = !document.getElementById('pv-tiempos') || document.getElementById('pv-tiempos').style.display !== 'flex'; pvEvBoton(); r.vendB = document.getElementById('pv-op-tiempos').style.display === 'none';
+        sySes = { id: 'j', n: 'Jefe', r: 'admin' }; pvEvBoton(); r.btn = document.getElementById('pv-op-tiempos').style.display !== 'none'; await pvTmAbrir(); pvTmPeriodo(0);
+        const txt = () => document.querySelector('#pv-tiempos .pv-body').innerText.replace(/\s+/g, ' '); r.lista = txt(); await pvTmEntrar(0); r.det = txt(); r.noToca = lotes.length === 0 && historial.length === 0;
+        const sp = pvTmSpec(_pvTmVer); r.h1 = sp.hojas[0].rows[0].map(c => c.v); r.h2 = sp.hojas[1].rows.map(f => [f[3].v, f[4].v, f[6].v, f[7].v].join(' ')); r.h3 = sp.hojas[2].rows.map(f => f.map(c => c.v).join('|'));
+        const wb = xlRenderSheetJS(sp); r.hojas = wb.SheetNames.join(); r.gen = pvTmSpecGeneral().hojas.map(h => h.rows.length).join();
+        r.dedup = pvTmPersonas([{ p: [_pvTmDe(['Ana', 5, 1000, 9000, 8000, 0, 4])] }, { p: [_pvTmDe(['Ana', 5, 1000, 9000, 8000, 0, 4])] }])[0].c;
+        pvCerrar('pv-tiempos'); window.fetch = of; syCfg = oC; syActivo = oA; sySes = oS; lotes = oL; maestroMap = oM; guiasCargadas = oG; descripcionMap = oDe; _pvEv = null; await z(700); claves.forEach((k, i) => ls[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, ls[i])); loadStateComp(); modoActual = null; pvEvBoton();
+        return r;
+    });
+    ok(tm.vuelve && tm.sinHora && tm.copia && tm.reanuda && tm.limpia, 'cada lectura guarda su hora (al cerrar la app, borrar una lectura o reanudar) ' + JSON.stringify(tm));
+    ok(tm.sube && tm.idx && tm.idx[0][1] === 5 && tm.idx[0][4] === 30000 && tm.idx[0][5] === 1, 'el reporte sube con el tiempo de cada persona; la pausa va aparte');
+    ok(tm.vend && tm.vendB && tm.btn && /Ana/.test(tm.lista) && /5 prendas en 30 s/.test(tm.lista) && /Pausa de 10 min/.test(tm.det) && /10:00:04/.test(tm.det) && tm.noToca && tm.dedup === 1, 'solo el administrador ve los tiempos, sin tocar sus reportes');
+    ok(tm.hojas === 'TIEMPO POR PERSONA,HORA DE CADA LECTURA,POR CODIGO' && tm.h2.length === 5 && tm.h2[3] === '10:10:10 PPR0AU20RJ002 600 PAUSA' && tm.h1[4] === 5 && tm.gen === '1,1', 'el Excel lleva persona, hora de cada lectura y tiempo por código');
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
