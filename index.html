@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.51 — 29/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.52 — 29/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2111,7 +2111,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.51 — 29/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.52 — 29/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -20548,6 +20548,9 @@ function pvRecPasar() {
 const PV_RV_PAL = [['FCE4D6', 'C55A11', '843C0C'], ['E2EFDA', '2E7D32', '1E7145'], ['DDEBF7', '1F4E78', '1F4E78'], ['E4DFEC', '7030A0', '4B2170'], ['FFE4EC', 'C2185B', '8E1B4B'], ['FFF2CC', '8A6100', '7F6000'], ['E0F7FA', '00727C', '006064'], ['EDE7F6', '5E35B1', '4527A0']];
 const PV_MES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SETIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
 let _pvRv = null;
+// v28.52: orden y color fijos de cada vendedora, como en el reporte original (las nuevas, al final). Los nombres no se escriben aquí: van como número
+const PV_RV_ORDEN = [2803607167, 100247204, 2569188279, 22443846, 2092425925];
+function _pvRvPos(s) { let x = 2166136261; for (const c of String(s).split(' ')[0]) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; const i = PV_RV_ORDEN.indexOf(x); return i < 0 ? 99 : i; }
 function _pvRvCorto(full) { const s = String(full).trim().toUpperCase().replace(/\s+/g, ' '); if (s.includes(',')) return s.split(',')[1].trim().split(' ')[0] || s; const w = s.split(' '); return w.length >= 3 ? w[2] : w[w.length - 1]; }
 function _pvRvFecha(v) {   // {y, m (0-11), d}
     if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.floor(v) * 864e5 - 2209161600000); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; }
@@ -20566,11 +20569,10 @@ function pvRvCalcular(rows) {
     Object.values(rep).filter(l => l.length > 1).forEach(l => l.forEach(v => { nom[v] += ' ' + v.split(' ')[0].replace(',', ''); }));
     const data = {}, meses = new Set(); let total = 0;
     F.forEach(x => { const mk = x.f.y + '-' + x.f.m, k = mk + '|' + x.f.d + '|' + nom[x.v], o = data[k] = data[k] || { v: 0, b: 0, p: 0 }; meses.add(mk); o.v += x.i; o.p += x.q; if (x.i > 0) o.b++; total += x.i; });
-    let ord = []; try { ord = JSON.parse(localStorage.getItem('pieers_rv_orden')) || []; } catch(e) {}
-    const S = [...new Set(Object.values(nom))].sort((a, b) => (ord.indexOf(a) < 0 ? 999 : ord.indexOf(a)) - (ord.indexOf(b) < 0 ? 999 : ord.indexOf(b)) || a.localeCompare(b));
+    const S = [...new Set(Object.values(nom))].sort((a, b) => _pvRvPos(a) - _pvRvPos(b) || a.localeCompare(b));
     return { data, sellers: S, months: [...meses].map(m => m.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]), total, count: F.length };
 }
-const _pvRvG = (R, y, m, d, s) => R.data[y + '-' + m + '|' + d + '|' + s] || { v: 0, b: 0, p: 0 }, _pvRvC = i => PV_RV_PAL[i % PV_RV_PAL.length], _pvRvD = (y, m) => new Date(y, m + 1, 0).getDate();
+const _pvRvG = (R, y, m, d, s) => R.data[y + '-' + m + '|' + d + '|' + s] || { v: 0, b: 0, p: 0 }, _pvRvC = (R, i) => { const k = _pvRvPos(R.sellers[i]); return PV_RV_PAL[k < 5 ? k : 5 + i % 3]; }, _pvRvD = (y, m) => new Date(y, m + 1, 0).getDate();
 function pvRvAbrir() {
     if (!pVendPuede('ventas')) return syDenegar();
     const b = pvPantalla('pv-ventas', 'REPORTE DE VENTAS', '#E53935');
@@ -20586,29 +20588,28 @@ async function pvRvLeer(f) {
         m.textContent = 'Listo: ' + f.name; pvRvPintar();
     } catch(e) { _pvRv = null; document.getElementById('rv-out').innerHTML = ''; m.textContent = '⚠️ ' + (e.message || 'No pude leer el archivo.'); }
 }
-function pvRvMover(i) { const S = _pvRv.sellers; if (!(i > 0)) return; [S[i - 1], S[i]] = [S[i], S[i - 1]]; try { localStorage.setItem('pieers_rv_orden', JSON.stringify(S)); } catch(e) {} pvRvPintar(); }
 function pvRvPintar() {
     const R = _pvRv, tot = s => { const t = { v: 0, b: 0, p: 0 }; R.months.forEach(([y, m]) => { for (let d = 1; d <= 31; d++) { const o = _pvRvG(R, y, m, d, s); t.v += o.v; t.b += o.b; t.p += o.p; } }); return t; };
     const T = R.sellers.map(tot), pr = T.reduce((a, t) => a + t.p, 0), n = x => x.v || x.b || x.p, td = o => n(o) ? '<td>' + o.v.toFixed(2) + '</td><td>' + o.b + '</td><td>' + o.p + '</td>' : '<td></td><td></td><td></td>';
     document.getElementById('rv-out').innerHTML = '<div class="tkt-m rv-tot"><span>Venta total <b>' + _pvS(R.total) + '</b></span><span>Prendas <b>' + pr.toLocaleString('es-PE') + '</b></span><span>Comprobantes <b>' + R.count.toLocaleString('es-PE') + '</b></span></div><button type="button" class="tkt-ok" onclick="pvRvExcel()">DESCARGAR EXCEL</button>'
-        + '<div class="rv-sum">' + R.sellers.map((s, i) => '<div class="tkt-c" style="border-left:5px solid #' + _pvRvC(i)[1] + '"><div class="tkt-cab"><b>' + syEsc(s) + '</b>' + (i ? '<button type="button" class="rv-mv" aria-label="Mover ' + syEsc(s) + ' antes" onclick="pvRvMover(' + i + ')">←</button>' : '') + '</div><div class="rv-v">' + _pvS(T[i].v) + '</div><div class="tkt-s">' + T[i].b + ' boletas · ' + T[i].p + ' prendas</div></div>').join('') + '</div>'
+        + '<div class="rv-sum">' + R.sellers.map((s, i) => '<div class="tkt-c" style="border-left:5px solid #' + _pvRvC(R, i)[1] + '"><div class="tkt-cab"><b>' + syEsc(s) + '</b>' + '</div><div class="rv-v">' + _pvS(T[i].v) + '</div><div class="tkt-s">' + T[i].b + ' boletas · ' + T[i].p + ' prendas</div></div>').join('') + '</div>'
         + R.months.slice().reverse().map(([y, m]) => { const F = R.sellers.map(() => ({ v: 0, b: 0, p: 0 })), G = { v: 0, b: 0, p: 0 }, ac = (a, o) => { a.v += o.v; a.b += o.b; a.p += o.p; }; let c = '';
             for (let d = 1; d <= _pvRvD(y, m); d++) { const t = { v: 0, b: 0, p: 0 }; c += '<tr><th>' + d + '</th>' + R.sellers.map((s, i) => { const o = _pvRvG(R, y, m, d, s); ac(F[i], o); ac(t, o); return td(o); }).join('') + td(t) + '</tr>'; ac(G, t); }
-            return '<h3 class="rv-h">' + PV_MES[m] + ' ' + y + '</h3><div class="rv-sc"><table class="rv-t"><thead><tr><th rowspan="2">DÍA</th>' + R.sellers.map((s, i) => '<th colspan="3" style="background:#' + _pvRvC(i)[0] + ' !important;color:#' + _pvRvC(i)[2] + ' !important">' + syEsc(s) + '</th>').join('') + '<th colspan="3">TOTAL</th></tr><tr>' + [...R.sellers, ''].map(() => '<th>VENTA</th><th>BOL</th><th>PREND</th>').join('') + '</tr></thead><tbody>' + c + '</tbody><tfoot><tr><th>Total</th>' + [...F, G].map(o => '<td>' + o.v.toFixed(2) + '</td><td>' + o.b + '</td><td>' + o.p + '</td>').join('') + '</tr></tfoot></table></div>'; }).join('')
-        + '<div class="tkt-ay">Las notas de crédito se restan de la venta y de las prendas. BOL cuenta boletas y facturas. Con ← cambias el orden de las columnas.</div>';
+            return '<h3 class="rv-h">' + PV_MES[m] + ' ' + y + '</h3><div class="rv-sc"><table class="rv-t"><thead><tr><th rowspan="2">DÍA</th>' + R.sellers.map((s, i) => '<th colspan="3" style="background:#' + _pvRvC(R, i)[0] + ' !important;color:#' + _pvRvC(R, i)[2] + ' !important">' + syEsc(s) + '</th>').join('') + '<th colspan="3">TOTAL</th></tr><tr>' + [...R.sellers, ''].map(() => '<th>VENTA</th><th>BOL</th><th>PREND</th>').join('') + '</tr></thead><tbody>' + c + '</tbody><tfoot><tr><th>Total</th>' + [...F, G].map(o => '<td>' + o.v.toFixed(2) + '</td><td>' + o.b + '</td><td>' + o.p + '</td>').join('') + '</tr></tfoot></table></div>'; }).join('')
+        + '<div class="tkt-ay">Las notas de crédito se restan de la venta y de las prendas. BOL cuenta boletas y facturas.</div>';
 }
 async function pvRvLibro(R) {
     const wb = new ExcelJS.Workbook(), t = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: t, left: t, bottom: t, right: t }, fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } }), N = R.sellers.length, W = 2 + (N + 1) * 3;
     R.months.forEach(([y, m]) => {
         const ws = wb.addWorksheet(PV_MES[m] + ' ' + y, { views: [{ state: 'frozen', xSplit: 2, ySplit: 2 }] }), dias = _pvRvD(y, m), cab = (c, v, bg, fg, z) => { if (v !== null) c.value = v; c.fill = fill(bg); c.font = { bold: true, color: { argb: 'FF' + fg }, size: z || 10 }; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = B; };
         ws.getColumn(1).width = 6; ws.getColumn(2).width = 12; ws.mergeCells(1, 1, 1, 2); cab(ws.getCell(1, 1), 'DÍA DEL MES', '1F3864', 'FFFFFF'); cab(ws.getCell(2, 1), 'DÍA', '1F3864', 'FFFFFF'); cab(ws.getCell(2, 2), 'FECHA', '1F3864', 'FFFFFF');
-        [...R.sellers, null].forEach((s, i) => { const c0 = 3 + i * 3, [lt, tx, dk] = s === null ? ['D9D9D9', '1F3864', '1F3864'] : _pvRvC(i); ws.mergeCells(1, c0, 1, c0 + 2); cab(ws.getCell(1, c0), s === null ? 'TOTAL DEL DÍA' : s, lt, tx, 11); ['VENTA (S/.)', 'BOL', 'PREND'].forEach((l, k) => { cab(ws.getCell(2, c0 + k), l, dk, 'FFFFFF'); ws.getColumn(c0 + k).width = k ? 8 : 12; }); });
+        [...R.sellers, null].forEach((s, i) => { const c0 = 3 + i * 3, [lt, tx, dk] = s === null ? ['D9D9D9', '1F3864', '1F3864'] : _pvRvC(R, i); ws.mergeCells(1, c0, 1, c0 + 2); cab(ws.getCell(1, c0), s === null ? 'TOTAL DEL DÍA' : s, lt, tx, 11); ['VENTA (S/.)', 'BOL', 'PREND'].forEach((l, k) => { cab(ws.getCell(2, c0 + k), l, dk, 'FFFFFF'); ws.getColumn(c0 + k).width = k ? 8 : 12; }); });
         ws.getRow(1).height = 22; ws.getRow(2).height = 20;
         for (let d = 1; d <= dias; d++) {
             const r = ws.getRow(2 + d), T = { v: 0, b: 0, p: 0 }, pon = (c0, o) => { if (o.v || o.b || o.p) { r.getCell(c0).value = _pvR2(o.v); r.getCell(c0 + 1).value = o.b; r.getCell(c0 + 2).value = o.p; } };
             r.getCell(1).value = d; r.getCell(2).value = new Date(Date.UTC(y, m, d)); r.getCell(2).numFmt = 'dd/mm/yyyy';
             R.sellers.forEach((s, i) => { const o = _pvRvG(R, y, m, d, s); pon(3 + i * 3, o); T.v += o.v; T.b += o.b; T.p += o.p; }); pon(3 + N * 3, T);
-            for (let c = 1; c <= W; c++) { const x = r.getCell(c), z = c >= 3 + N * 3; x.border = B; x.font = { size: 10, bold: c === 1 || z }; x.alignment = { horizontal: c <= 2 ? 'center' : 'right' }; if (c > 2) { x.fill = fill(z ? 'EDEDED' : _pvRvC((c - 3) / 3 | 0)[0]); if ((c - 3) % 3 === 0) x.numFmt = '#,##0.00'; } }
+            for (let c = 1; c <= W; c++) { const x = r.getCell(c), z = c >= 3 + N * 3; x.border = B; x.font = { size: 10, bold: c === 1 || z }; x.alignment = { horizontal: c <= 2 ? 'center' : 'right' }; if (c > 2) { x.fill = fill(z ? 'EDEDED' : _pvRvC(R, (c - 3) / 3 | 0)[0]); if ((c - 3) % 3 === 0) x.numFmt = '#,##0.00'; } }
         }
         const tr = 3 + dias, r = ws.getRow(tr); ws.mergeCells(tr, 1, tr, 2); r.getCell(1).value = 'TOTAL MES';
         for (let c = 1; c <= W; c++) { const x = r.getCell(c); if (c > 2) { const L = ws.getColumn(c).letter; let s = 0; for (let q = 3; q < tr; q++) s += +ws.getCell(q, c).value || 0; x.value = { formula: 'SUM(' + L + '3:' + L + (tr - 1) + ')', result: _pvR2(s) }; if ((c - 3) % 3 === 0) x.numFmt = '#,##0.00'; } x.fill = fill('1F3864'); x.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; x.border = B; x.alignment = { horizontal: c <= 2 ? 'center' : 'right' }; }
@@ -20675,7 +20676,6 @@ async function pvRvExcel() {
     .pv-papel .i-f { display:flex; justify-content:space-between; gap:8px; }  .pv-papel .i-f span:last-child { text-align:right; overflow-wrap:anywhere; }  .pv-papel .i-f span:first-child { flex:0 0 auto; }  .pv-papel .i-g, .pv-papel .i-g span { font-size:16px; }
     .pv-papel .i-d { margin:4px 0 1px; overflow-wrap:anywhere; }  .pv-papel .i-p { font-size:12px; } 
     .rv-tot { background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:12px; }  .rv-sum { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }  .rv-sum .tkt-c { margin:0; }  .rv-v { font:800 19px Inter,sans-serif; margin-top:3px; font-variant-numeric:tabular-nums; }
-    .rv-mv { flex:0 0 auto; width:44px; height:44px; margin:-10px -10px -8px 0; border:0; background:none; color:var(--d-tinta2); font-size:19px; cursor:pointer; }
     .rv-h { font:400 22px 'Bebas Neue',Barlow,sans-serif; letter-spacing:.7px; color:var(--d-tinta); margin:18px 0 6px; }  .rv-sc { overflow-x:auto; border:1px solid var(--d-linea); border-radius:10px; margin-bottom:10px; }
     html body .rv-t { border-collapse:collapse; table-layout:auto !important; width:max-content !important; min-width:100% !important; font:500 12.5px Inter,sans-serif; background:var(--d-carta); color:var(--d-tinta); }
     html body .rv-t td, html body .rv-t th { padding:6px 8px !important; border:1px solid var(--d-linea) !important; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; font-size:12.5px !important; color:var(--d-tinta) !important; background:var(--d-carta) !important; position:static !important; }
