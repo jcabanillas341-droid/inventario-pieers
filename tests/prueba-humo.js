@@ -956,6 +956,20 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(tr.vend && /Demoró 12 s contando \(10 min 12 s con pausas\)Promedio: 6 segundos por prenda/.test(tr.tar[0]) && /Sin tiempos/.test(tr.tar[1]) && /Demoró 12 s/.test(tr.det) && tr.abre && tr.sin, 'el reporte guardado dice cuánto demoró y el promedio por prenda (solo administrador) ' + JSON.stringify(tr));
     ok(tr.con[0] === '10:00:00 10:10:04 0' && tr.con[1] === '10:00:04 10:10:12 12' && tr.res[3] === '12 s' && tr.res[4] === '6 segundos por prenda' && tr.usu[4] === 6 && tr.lec === '|4|600PAUSA|8' && tr.anchos && tr.hojas === 5 && tr.viejo, 'el Excel del reporte lleva los tiempos por código, por persona y el promedio');
 
+    console.log('43. Reportes y libros en el inicio');
+    const ini43 = await pag.evaluate(async () => {
+        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), $ = id => document.getElementById(id), casa = () => getComputedStyle($('pantalla-modo')).display !== 'none' && modoActual === null, ve = id => getComputedStyle($(id)).display !== 'none', oP = pVendPuede;
+        const g = localStorage.getItem('p_lotes_v8'); localStorage.setItem('p_lotes_v8', JSON.stringify([{ nombre: 'REP INICIO', fecha: 'hoy', datosLectura: ['PPR0AU20RJ002'], maestroSnapshot: {}, descSnapshot: {} }]));
+        volverSelector(); pNubeHomePintar(); r.menu = !$('btn-comp-reportes') && !$('btn-cs-libros'); r.ve = ve('pv-op-reportes') && ve('pv-op-libros');
+        const bajo = (id, cls) => !!document.querySelector('#pantalla-modo ' + cls + ' ~ .pv-junto > #' + id); r.lugar = bajo('pv-op-reportes', '.btn-comp') && bajo('pv-op-libros', '.btn-stock-mod');
+        $('pv-op-reportes').click(); r.rep = ve('modalLotes') && /REP INICIO/.test($('listaLotes').textContent); verDetalleLote(0); cerrarDetalleLote(); r.det = ve('modalLotes'); [...$('modalLotes').querySelectorAll('button')].pop().click(); r.v1 = casa() && !ve('modalLotes');
+        const oL = csLibrosCargados; $('pv-op-libros').click(); await z(1000); r.lib = ve('modal-cs-libros'); $('modal-cs-libros').querySelector('button').click(); r.v2 = casa() && !ve('modal-cs-libros');
+        seleccionarModo('comp'); abrirModal('modalLotes'); pvCerrarReportes(); r.dentro = modoActual === 'comp'; volverSelector();
+        pVendPuede = () => false; pNubeHomePintar(); r.oculta = !ve('pv-op-reportes') && !ve('pv-op-libros'); pVendPuede = oP; pNubeHomePintar();
+        g === null ? localStorage.removeItem('p_lotes_v8') : localStorage.setItem('p_lotes_v8', g); lotes = JSON.parse(g || '[]'); return r;
+    });
+    ok(Object.values(ini43).every(Boolean), 'Reportes guardados y Libros cargados salen en el inicio, no en el menú, y al cerrar se vuelve al inicio ' + JSON.stringify(ini43));
+
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
     console.log(fallos ? '\n❌ ' + fallos + ' prueba(s) fallaron' : '\n✅ Todas las pruebas pasaron');
