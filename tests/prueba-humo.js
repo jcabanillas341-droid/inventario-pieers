@@ -996,7 +996,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     console.log('45. Tickets, contratos, recibos y reporte de ventas');
     const tkt = await pag.evaluate(async () => {
         const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), $ = id => document.getElementById(id), pon = (i, v) => { $(i).value = v; $(i).dispatchEvent(new Event('input', { bubbles: true })); }, ve = id => $(id) && $(id).style.display === 'flex';
-        const g = [csPreciosDB, csStockDB, tk50OffActivo, sySes, syActivo, syUsuarios, syReq, syCola, syEncolar], K = ['pv_sep_v1', 'pv_rec_v1', 'pieers_rv_orden'], gk = K.map(k => localStorage.getItem(k)); K.forEach(k => localStorage.removeItem(k));
+        const g = [csPreciosDB, csStockDB, tk50OffActivo, sySes, syActivo, syUsuarios, syReq, syCola, syEncolar], K = ['pv_sep_v1', 'pv_rec_v1', 'pv_vend_v1', 'pieers_data', 'pieers_contactos', 'n_recibo', 'pieers_rv_orden'], gk = K.map(k => localStorage.getItem(k)); K.forEach(k => localStorage.removeItem(k));
         const promo = [{ tipo: 'combo', nombre: 'PRO COM 2X109.9 3X139.90' }], A = 'PR0E580', B = 'PR0E581';
         seleccionarModo('ticket'); await z(300); tk50OffActivo = false; syCola = [];
         csPreciosDB = { [A]: { etiqueta: 64.9, menor: 0, mayor: 54.95, combo3: 46.63, oferta: 0, promos: promo, libros: [] }, [B]: { etiqueta: 80, menor: 0, mayor: 0, oferta: 0, promos: [], libros: [] } };
@@ -1007,11 +1007,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         ticketItems = {}; tkRender(); const bs = $('tk-name-search'), tec = (e, k) => e.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
         pon('tk-name-search', 'PPR0E580RJ001'); tec(bs, 'Enter'); await z(200); r.pistola = ticketItems.PPR0E580RJ001 === 1 && bs.value === ''; pon('tk-name-search', 'PPR0E580RJ001'); await z(250); r.sinEnter = ticketItems.PPR0E580RJ001 === 2;
         pon('tk-name-search', 'PZZZZZZZRJ001'); tec(bs, 'Enter'); r.desconocido = Object.keys(ticketItems).length === 1 && bs.value === ''; pon('tk-name-search', 'casaca'); tec(bs, 'Enter'); r.unico = ticketItems[B] === 1;
+        // vendedoras
+        pvVendAbrir(); pon('vend-in', '9ZZ1'); pvVendAgregar(); r.vendMal = !pvColLeer('vend').length; pon('vend-in', '9zz1 Carla Prueba, 9ZZ2 DORA'); pvVendAgregar(); r.vendVarias = pvVendTxt('9zz1') === '9ZZ1 (CARLA PRUEBA)' && pvVendNombre('9ZZ2') === 'DORA' && document.querySelectorAll('#vend-l .vend-f').length === 2; pvCerrar('pv-vend');
         // separación
         ticketItems = { [A]: 3, [B]: 1 }; tkRender(); const T = +$('tk-total').textContent; bs.focus(); pvTkContinuar(); await z(300); r.paso = ve('pv-tkt') && document.activeElement.id === 'tkt-dni';
-        pon('tkt-dni', '44556677'); pon('tkt-cel', '999888777'); pon('tkt-cli', 'Cliente <b>Prueba</b>'); pvTkDias(15); pon('tkt-deja', '500'); await pvTkGuardar(); r.tope = pvColLeer('sep').length === 0;
+        pon('tkt-vend', 'XXXX'); r.vendNo = /no registrado/.test($('tkt-vendn').textContent); pon('tkt-vend', '9zz1'); r.vendNom = $('tkt-vendn').textContent === 'CARLA PRUEBA'; pon('tkt-dni', '44556677'); pon('tkt-cel', '999888777'); document.querySelector('#pv-tkt .tkt-vol').click(); tkAgregar(B); r.vuelve = !ve('pv-tkt') && ticketItems[B] === 2; ticketItems[B] = 1; tkRender(); pvTkContinuar(); r.conserva = $('tkt-cel').value === '999888777' && $('tkt-vendn').textContent === 'CARLA PRUEBA'; pon('tkt-cli', 'Cliente <b>Prueba</b>'); pvTkDias(15); pon('tkt-deja', '500'); await pvTkGuardar(); r.tope = pvColLeer('sep').length === 0;
         pon('tkt-deja', '100'); r.saldo = $('tkt-saldo').textContent.includes((T - 100).toFixed(2)); await pvTkGuardar();
-        const s1 = pvColLeer('sep')[0], txt = document.querySelector('#pv-imp .pv-papel').innerText; r.guarda = s1.n === 1 && s1.tot === T && s1.cant === 4 && ve('pv-imp') && !Object.keys(ticketItems).length && !$('tkt-cli').value;
+        const s1 = pvColLeer('sep')[0], txt = document.querySelector('#pv-imp .pv-papel').innerText; r.guarda = s1.n === 1 && s1.tot === T && s1.cant === 4 && ve('pv-imp') && s1.v === '9ZZ1 (CARLA PRUEBA)' && !$('tkt-vend').value && !Object.keys(ticketItems).length && !$('tkt-cli').value;
         const oI = pvImprimir; let imp = 0; pvImprimir = () => { imp++; }; tec(document.body, 'Enter'); r.enterImprime = imp === 1; pvImprimir = oI;
         r.papel = /^TICKET\s+N° 0001/.test(txt) && /SEPARADO HASTA/.test(txt) && txt.includes('CLIENTE <B>PRUEBA</B>') && !/PIEERS|WAMA|CORPORACI|RUC|S\.A\.C|DOMICILIO|BOLETA/i.test(txt); pvCerrar('pv-imp');
         // si luego cambian los precios, al editar se respeta lo acordado
@@ -1024,10 +1026,12 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         $('tkt-hasta').value = '2020-01-01'; pon('tkt-deja', '300'); await pvTkGuardar(); const c = document.querySelector('#pv-imp .pv-papel').innerText; r.contrato = /ENTREGA: 01\/01\/2020/.test(c) && /900\.00/.test(c) && /no es reembolsable/.test(c) && pvColLeer('sep').some(x => x.n === 2); pvCerrar('pv-imp');
         await pvTkLista(); r.lista = document.querySelectorAll('#tkt-l .tkt-c').length === 1 && /Vencido/.test($('tkt-l').textContent); _pvTkF = 'todo'; pvTkListaPintar(); r.todos = document.querySelectorAll('#tkt-l .tkt-c').length === 2; _pvTkF = 'debe'; pvCerrar('pv-tkts');
         // recibos
-        r.letras = [100, 120, 1, 21000, 1121.5, 1000000, 35.999, 516].map(pvLetras).join('|') === 'CIEN CON 00/100 SOLES|CIENTO VEINTE CON 00/100 SOLES|UNO CON 00/100 SOLES|VEINTIÚN MIL CON 00/100 SOLES|MIL CIENTO VEINTIUNO CON 50/100 SOLES|UN MILLÓN CON 00/100 SOLES|TREINTA Y SEIS CON 00/100 SOLES|QUINIENTOS DIECISÉIS CON 00/100 SOLES';
-        await pvRecAbrir(); pon('rec-de', 'EMPRESA UNO'); pon('rec-monto', '120'); pon('rec-con', 'pasajes'); pon('rec-firma', 'Ana Prueba'); await pvRecGuardar(); r.recFalta = !pvColLeer('rec').length; pon('rec-dni', '11223344'); await pvRecGuardar();
-        r.recibo = pvColLeer('rec').length === 1 && /RECIBO DE PAGO[\s\S]*CIENTO VEINTE[\s\S]*PASAJES[\s\S]*ANA PRUEBA/.test(document.querySelector('#pv-imp .pv-papel').innerText) && /N° 0002/.test($('rec-tit').textContent) && $('rec-de').value === 'EMPRESA UNO'; pvCerrar('pv-imp');
-        $('rec-firma').value = 'ana prueba'; pvRecPersona($('rec-firma'), 'rec-dni'); r.contacto = $('rec-dni').value === '11223344'; pvCerrar('pv-recibos');
+        localStorage.setItem('pv_rec_v1', JSON.stringify([{ id: 'r1', n: 1, de: 'EMPRESA UNO', monto: 50, con: 'X', firma: 'BETO', dni: '11223344', pago: 'EFECTIVO', fecha: '2026-12-29' }]));
+        pvRecAbrir(); const fr = document.querySelector('#pv-recibos iframe'); for (let i = 0; i < 40 && !(fr.contentWindow && fr.contentWindow.abrirPreview); i++) await z(100); await z(200); const rw = fr.contentWindow, rd = fr.contentDocument, rp = (i, v) => { rd.getElementById(i).value = v; };
+        r.recPasa = rd.getElementById('next-num').textContent === '2' && localStorage.getItem('pv_rec_v1') === null; let ri = 0; rw.print = () => { ri++; };
+        rp('in-monto', '100'); rp('in-concepto', 'pasajes'); rp('in-firma-nom', 'ana prueba'); rw.abrirPreview(); r.recFalta = !rd.getElementById('modal-r').classList.contains('open'); rp('in-firma-dni', '55667788'); rw.abrirPreview(); rw.confirmarImpresion();
+        r.recibo = ri === 1 && JSON.parse(localStorage.getItem('pieers_data')).length === 2 && localStorage.getItem('n_recibo') === '3' && /RECIBO DE PAGO[\s\S]*PASAJES[\s\S]*ANA PRUEBA/.test(rd.getElementById('r-ticket').textContent) && rd.getElementById('t-letras').textContent === 'CIEN CON 00/100 SOLES';
+        rw.goHome(); r.recCierra = !ve('pv-recibos');
         // nube: se juntan los de otro celular y el número sigue
         syActivo = () => true; sySes = { id: 'a', n: 'A', r: 'admin' }; const nube = {}; syEncolar = (m, p, d) => { if (m === 'PUT') nube[p] = JSON.parse(JSON.stringify(d)); else delete nube[p]; };
         syReq = async (m, p) => { const o = {}; Object.keys(nube).filter(k => k.startsWith(p + '/')).forEach(k => { o[k.split('/')[1]] = nube[k]; }); return o; }; nube['separaciones/otro'] = Object.assign({}, s1, { id: 'otro', n: 7, uid: 'b', nube: 1 });
