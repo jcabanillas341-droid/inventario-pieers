@@ -1217,7 +1217,6 @@
             background: var(--cat-negro) !important; border-bottom: 3px solid #43A047 !important;
         }
         #tk-inp-codbar { border-radius: 12px !important; border-color: #43A047 !important; font-weight: 700; letter-spacing: 1px; }
-        #tk-hoy-resumen { font-family: 'Inter', sans-serif; letter-spacing: 0.3px; }
         #tk-btn-50off { border-radius: 12px !important; min-height: 42px; font-family: 'Inter', sans-serif !important; font-weight: 800 !important; }
         #vista-ticket > div:last-child {
             border-top: none !important; border-radius: 18px 18px 0 0;
@@ -1473,7 +1472,6 @@
         /* Ticket */
         #vista-ticket > div:first-child { padding: 6px 10px !important; }
         #tk-inp-codbar { padding: 8px 12px !important; font-size: 15px !important; border-radius: 10px !important; }
-        #tk-hoy-resumen { padding: 4px 12px !important; }
         #tk-btn-50off { margin: 4px 10px 0 !important; padding: 6px !important; min-height: 34px !important; font-size: 12px !important; }
         #tk-name-search { padding: 7px 10px !important; font-size: 12.5px !important; }
         #vista-ticket > div:nth-child(4) { padding: 4px 10px 0 !important; }
@@ -1617,7 +1615,7 @@
         html.rol-vendedor #btn-carga-comp, html.rol-vendedor #btn-comp-guardar, html.rol-vendedor #btn-comp-reiniciar,
         html.rol-vendedor #btn-carga-alm, html.rol-vendedor #btn-alm-guardar, html.rol-vendedor #btn-alm-exportar, html.rol-vendedor #btn-alm-reiniciar,
         html.rol-vendedor #btn-carga-cs, html.rol-vendedor #btn-stock-export, html.rol-vendedor #btn-stock-borrar,
-        html.rol-vendedor #comp-file-btns, html.rol-vendedor #btn-sy-carpetas, html:not(.rol-admin) #btn-tk-vend,
+        html.rol-vendedor #comp-file-btns, html.rol-vendedor #btn-sy-carpetas,
         html.rol-vendedor button[onclick^="resetearApp"], html.rol-vendedor button[onclick^="abrirConfigPIN"],
         html.rol-supervisor button[onclick^="resetearApp"], html.rol-supervisor button[onclick^="abrirConfigPIN"] { display:none !important; }
         /* Modo oscuro */
@@ -1644,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.46 — 29/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.47 — 29/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -1687,8 +1685,24 @@
         <button class="btn-modo btn-ticket-mod" onclick="seleccionarModo('ticket')" style="width:100%;max-width:360px;">
             <div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">🧾</div>
             <span class="txt">
-                <span class="tit">SIMULADOR DE TICKET</span>
-                <span class="desc">Escanea lo que lleva el cliente y calcula el total — aplica precio unitario o combo automáticamente.</span>
+                <span class="tit">TICKETS Y CONTRATOS</span>
+                <span class="desc">Escanea lo que lleva el cliente, calcula el total y guarda la separación o el contrato con su adelanto.</span>
+            </span>
+            <span style="color:rgba(255,255,255,0.4);font-size:20px;">›</span>
+        </button>
+        <button class="btn-modo btn-rec-mod" onclick="pvRecAbrir()" style="width:100%;max-width:360px;">
+            <div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">💵</div>
+            <span class="txt">
+                <span class="tit">RECIBOS</span>
+                <span class="desc">Haz e imprime recibos de pago.</span>
+            </span>
+            <span style="color:rgba(255,255,255,0.4);font-size:20px;">›</span>
+        </button>
+        <button class="btn-modo btn-ventas-mod" onclick="pvRvAbrir()" style="width:100%;max-width:360px;">
+            <div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">📊</div>
+            <span class="txt">
+                <span class="tit">REPORTE DE VENTAS</span>
+                <span class="desc">Ventas por vendedora y por día desde tu Excel.</span>
             </span>
             <span style="color:rgba(255,255,255,0.4);font-size:20px;">›</span>
         </button>
@@ -2097,7 +2111,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.46 — 29/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.47 — 29/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -2126,12 +2140,13 @@
          en Consultar Stock (csStockDB / csPreciosDB).
     ═══════════════════════════════════════════════ -->
     <div id="vista-ticket" style="display:none;flex-direction:column;flex:1;overflow:hidden;background:#EEF5EE;">
+        <div id="tkt-top"><div class="tkt-tipos"><button type="button" data-t="sep" onclick="pvTkTipo('sep')">Separación</button><button type="button" data-t="con" onclick="pvTkTipo('con')">Contrato</button></div><button type="button" onclick="pvTkLista()">Guardados</button></div>
+        <div id="tkt-edit" style="display:none"><span></span></div>
         <div style="padding:10px 12px;flex-shrink:0;background:linear-gradient(180deg,#c8e6c9,#a5d6a7);border-bottom:2px solid #2E7D32;">
             <input type="text" id="tk-inp-codbar" placeholder="Escanear / 13 dígitos" maxlength="20"
                 style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;border:2px solid #2E7D32;font-family:'Courier New',monospace;font-size:16px;background:#fff;color:#111;"
                 oninput="tkOnBarcodeInput(this.value)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
         </div>
-        <div id="tk-hoy-resumen" onclick="abrirModalTkVentas()" style="padding:6px 12px;flex-shrink:0;font-size:11px;font-weight:800;color:#2E7D32;text-align:right;cursor:pointer;background:#fff;border-bottom:1px solid #cde5cd;">📊 Hoy: S/0.00 en 0 tickets · toca para ver</div>
         <button id="tk-btn-50off" onclick="tkPedir50Off()" style="display:none;margin:6px 12px 0;flex-shrink:0;padding:9px;border:1.5px solid #2E7D32;border-radius:10px;background:#EEE;color:#333;font-family:'Barlow',sans-serif;font-weight:800;font-size:11.5px;letter-spacing:0.3px;">🏷️ Activar día 50% en todo</button>
         <div style="padding:6px 12px 0;flex-shrink:0;position:relative;">
             <input type="text" id="tk-name-search" placeholder="🔍 Buscar por nombre o código..."
@@ -2140,49 +2155,14 @@
             <div id="tk-name-results" style="position:relative;max-height:180px;overflow-y:auto;background:#fff;border-radius:0 0 10px 10px;box-shadow:0 4px 8px rgba(0,0,0,0.12);"></div>
         </div>
         <div style="flex:1;overflow-y:auto;padding:8px 10px 4px;" id="tk-lista"></div>
-        <div style="flex-shrink:0;background:#fff;border-top:2px solid #2E7D32;padding:8px 14px calc(8px + env(safe-area-inset-bottom, 0px));">
-            <div style="display:flex;gap:8px;margin-bottom:6px;">
-                <button onclick="tkGuardarTicket()" style="flex:2;padding:12px;border:none;border-radius:10px;background:#2E7D32;color:#fff;font-family:'Barlow',sans-serif;font-weight:800;font-size:13px;letter-spacing:0.5px;">💾 GUARDAR VENTA</button>
-                <button onclick="tkNuevoTicket()" style="flex:1;padding:12px;border:none;border-radius:10px;background:#c62828;color:#fff;font-family:'Barlow',sans-serif;font-weight:800;font-size:12px;">🗑️ Descartar</button>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:baseline;">
-                <span style="font-family:'Barlow',sans-serif;font-size:12px;font-weight:800;color:#555;text-transform:uppercase;letter-spacing:0.5px;">Total (<span id="tk-total-items">0</span> prenda(s))</span>
-                <span style="font-family:'Barlow',sans-serif;font-size:30px;font-weight:900;color:#2E7D32;">S/ <span id="tk-total">0.00</span></span>
-            </div>
+        <div id="tkt-con">
+            <label class="tkt-f"><span>Cantidad de prendas</span><input id="tkt-cant" type="number" min="1" inputmode="numeric" autocomplete="off" oninput="pvTkTotales()"></label>
+            <label class="tkt-f"><span>Detalle del pedido</span><textarea id="tkt-det" rows="4" maxlength="600"></textarea></label>
+            <label class="tkt-f"><span>Monto total S/</span><input id="tkt-monto" type="number" min="0" step="0.01" inputmode="decimal" autocomplete="off" oninput="pvTkTotales()"></label>
         </div>
-    </div>
-
-    <!-- MODAL: ventas guardadas, agrupadas por día -->
-    <div id="modalTkVentas" class="modal" style="background:#F2F2F2;">
-        <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border-bottom:2px solid #2E7D32;flex-shrink:0;">
-            <div style="font-family:'Barlow',sans-serif;font-size:16px;font-weight:900;color:#111;flex:1;">📊 VENTAS POR DÍA</div>
-            <button id="btn-tk-vend" onclick="tkAbrirVendedores()" style="background:#1565C0;border:none;color:#fff;font-family:'Barlow',sans-serif;font-weight:800;font-size:12px;border-radius:8px;padding:7px 10px;cursor:pointer;">👥 VENDEDORES</button>
-            <button onclick="cerrarModalTkVentas()" style="background:none;border:none;color:#555;font-size:22px;cursor:pointer;padding:0 4px;">✕</button>
-        </div>
-        <div id="tk-ventas-lista" style="flex:1;overflow-y:auto;padding:10px;"></div>
-    </div>
-
-    <!-- MODAL: detalle de un ticket guardado (ver / editar / eliminar) -->
-    <div id="modalTkDetalle" class="modal" style="align-items:center;justify-content:center;">
-        <div style="background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%;margin:auto;max-height:85vh;display:flex;flex-direction:column;">
-            <div style="font-family:'Barlow',sans-serif;font-weight:900;font-size:15px;color:#111;margin-bottom:8px;" id="tk-detalle-titulo"></div>
-            <div style="flex:1;overflow-y:auto;margin-bottom:8px;" id="tk-detalle-items"></div>
-            <div style="font-family:'Barlow',sans-serif;font-weight:900;font-size:20px;color:#2E7D32;text-align:right;margin-bottom:14px;" id="tk-detalle-total"></div>
-            <button onclick="tkEditarTicketGuardado()" style="width:100%;background:#1565C0;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;margin-bottom:8px;">✏️ EDITAR ESTE TICKET</button>
-            <button onclick="tkEliminarTicketGuardado()" style="width:100%;background:#c62828;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;margin-bottom:8px;">🗑️ ELIMINAR</button>
-            <button onclick="cerrarModalTkDetalle()" style="width:100%;background:#EEE;color:#333;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:13px;">CERRAR</button>
-        </div>
-    </div>
-
-    <!-- MODAL: observación opcional al guardar la venta -->
-    <div id="modalTkObs" class="modal" style="align-items:center;justify-content:center;">
-        <div style="background:#fff;border-radius:16px;padding:22px 20px;max-width:320px;width:100%;margin:auto;">
-            <div style="font-family:'Barlow',sans-serif;font-weight:900;font-size:16px;color:#111;margin-bottom:4px;">💾 Guardar venta</div>
-            <div style="font-size:12px;color:#666;margin-bottom:14px;">Total: S/<span id="tk-obs-total"></span> — <span id="tk-obs-cant"></span></div>
-            <input id="tk-obs-inp" type="text" placeholder="Observación (opcional): nombre, celular..."
-                style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #2E7D32;font-size:13px;box-sizing:border-box;margin-bottom:14px;">
-            <button onclick="tkConfirmarGuardar()" style="width:100%;background:#2E7D32;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;margin-bottom:8px;">✅ GUARDAR</button>
-            <button onclick="cerrarModalTkObs()" style="width:100%;background:#EEE;color:#333;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:13px;">CANCELAR</button>
+        <div id="tkt-pie">
+            <div class="tkt-t"><span>Total · <span id="tk-total-items">0</span> prenda(s)</span><b>S/ <span id="tk-total">0.00</span></b></div>
+            <div class="tkt-bs"><button type="button" onclick="tkNuevoTicket()">Limpiar</button><button type="button" class="p" onclick="pvTkContinuar()">CONTINUAR</button></div>
         </div>
     </div>
 
@@ -2199,7 +2179,7 @@
                     style="width:70px;text-align:center;font-family:'Barlow',sans-serif;font-size:22px;font-weight:900;color:#111;border:2px solid #2E7D32;border-radius:10px;padding:8px 4px;">
                 <button onclick="tkCantIncrementar()" style="width:42px;height:42px;border-radius:10px;border:none;background:#2E7D32;color:#fff;font-size:20px;font-weight:900;cursor:pointer;">+</button>
             </div>
-            <div style="font-size:11px;color:#555;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">✏️ Corregir precio c/u <span style="text-transform:none;font-weight:600;color:#888;">(solo simulador)</span></div>
+            <div style="font-size:11px;color:#555;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">✏️ Corregir precio c/u <span style="text-transform:none;font-weight:600;color:#888;">(solo este ticket)</span></div>
             <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:4px;">
                 <span style="font-family:'Barlow',sans-serif;font-size:18px;font-weight:900;color:#111;">S/</span>
                 <input id="tk-del-precio-inp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="automático"
@@ -2678,7 +2658,6 @@ function seleccionarModo(modo) {
             document.body.className = 'modo-ticket' + (localStorage.getItem('pieers_luz') === 'oscuro' ? ' modo-oscuro' : '');
             $s('badge-txt').textContent = 'TICKET';
             csInit(); // asegura que csStockDB/csPreciosDB estén cargados en memoria
-            tkCargarTickets();
             tkCargar50Off();
             $s('vista-ticket').style.display = 'flex';
             tkRender();
@@ -4507,7 +4486,7 @@ function resetearApp() {
             // Consultar Stock: base de artículos, precios (Memorandum), precios por mayor
             CS_STORAGE_KEY, CS_PRECIOS_KEY, CS_MAYOR_KEY,
             // Ticket: ventas guardadas y estado del "día 50%"
-            'tk_tickets_v1', 'tk_50off_v1',
+            'tk_tickets_v1', 'tk_50off_v1', 'pv_sep_v1', 'pv_rec_v1',
             // Nube: lista y memoria de archivos descargados (v26.95)
             'pieers_drive_lista', 'pieers_cache_keys',
             // Cambios de precio entre libros (v27.04)
@@ -4522,7 +4501,7 @@ function resetearApp() {
         // Consultar Stock
         csStockDB = {}; csPreciosDB = {}; csLibrosCargados = []; csPromoColorDB = {}; csPreciosMayorDB = {};
         // Ticket
-        ticketItems = {}; tkPreciosManuales = {}; tkTickets = []; tk50OffActivo = false;
+        ticketItems = {}; tkPreciosManuales = {}; tk50OffActivo = false;
 
         toggleMenu(); showToast('✅ Todo reseteado (los 4 módulos)','#111');
         setTimeout(()=>location.reload(),800);
@@ -7296,7 +7275,7 @@ function tkPedir50Off() {
     if (tk50OffActivo) mostrarConfirm('🏷️ Apagar día 50%', '¿Apagar el descuento del 50% en todo? Los precios vuelven a los normales del memorándum.', tkToggle50Off);
     else mostrarConfirm('🏷️ Activar día 50%', '¿Activar el día 50% en TODO? Todas las prendas se cobrarán como máximo a la mitad de su etiqueta (si ya tienen más descuento, se respeta el más barato). Úsalo solo si hoy hay campaña de 50%.', tkToggle50Off);
 }
-// Opción en el menú ☰ OPC. (solo en el simulador de ticket)
+// Opción en el menú ☰ OPC. (solo en Tickets)
 (function() {
     const poner = () => {
         const mc = document.getElementById('menuContent'); if (!mc) return;
@@ -7388,7 +7367,6 @@ function tkAntesAhora(etiqueta, ahora, sufijo) {
 function tkRender() {
     const cont = document.getElementById('tk-lista');
     if (!cont) return;
-    tkActualizarResumenHoy();
     const modelos = Object.keys(ticketItems);
     if (!modelos.length) {
         cont.innerHTML = '<div style="text-align:center;padding:50px 15px;color:#4a4a4a;font-size:13px;line-height:1.8;">🧾<br>Escanea el primer producto<br>que lleva el cliente</div>';
@@ -7428,9 +7406,11 @@ function tkRender() {
         const tamano = (infoGrupo && infoGrupo.tamano) || 2; // ej. 2 (2x) o 3 (3x)
 
         if (countTotal >= tamano) {
-            const sets = Math.floor(countTotal / tamano);
-            const unidadesCombo = sets * tamano;
-            let restanteCombo = unidadesCombo;
+            const _c3 = (tamano === 2 && _preciosGrupo0.combo3 > 0) ? tk50OffAplicar(_preciosGrupo0.combo3, _preciosGrupo0.etiqueta) : 0;   // v28.47: "lleva 3"
+            const _rep = (_c3 > 0 && _c3 < comboPrecio) ? tkRepartoCombo(countTotal, comboPrecio, _c3, tkPrecioUnidad(_preciosGrupo0)) : null;
+            const unidades3 = _rep ? _rep.t * 3 : 0;
+            const unidadesCombo = unidades3 + (_rep ? _rep.d * 2 : Math.floor(countTotal / tamano) * tamano);
+            let restanteCombo = unidadesCombo, _rest3 = unidades3;
             let subtotalGrupo = 0;
             const detalleSueltos = [];
             // Reparte las unidades del grupo en orden: primero llena los cupos
@@ -7441,8 +7421,9 @@ function tkRender() {
                 const enCombo = Math.min(c, restanteCombo);
                 const suelto  = c - enCombo;
                 restanteCombo -= enCombo;
-                subtotalGrupo += enCombo * comboPrecio;
-                let _sL = enCombo * comboPrecio;
+                const _en3 = Math.min(enCombo, _rest3); _rest3 -= _en3;
+                let _sL = _en3 * _c3 + (enCombo - _en3) * comboPrecio;
+                subtotalGrupo += _sL;
                 if (suelto > 0) {
                     const up = tkPrecioUnidad(csPreciosDB[tkModeloBase(m)] || {});
                     subtotalGrupo += suelto * up; _sL += suelto * up;
@@ -7456,14 +7437,15 @@ function tkRender() {
             totalGeneral += subtotalGrupo;
             totalItems   += countTotal;
 
-            const _pctCombo = tkPctDescuento(comboPrecio, _preciosGrupo0.etiqueta);
+            const _verC = unidades3 ? _c3 : comboPrecio;
+            const _pctCombo = tkPctDescuento(_verC, _preciosGrupo0.etiqueta);
             html += `<div style="background:#fff;border-radius:12px;padding:11px 13px;margin-bottom:8px;border-left:4px solid #E65100;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                     <div style="flex:1;min-width:0;">
                         <div style="font-family:'Barlow',sans-serif;font-weight:800;font-size:13px;color:#E65100;">🔗 ${nombreGrupo}</div>
                         <div style="margin-top:3px;">${filas}</div>
-                        ${tkAntesAhora(_preciosGrupo0.etiqueta, comboPrecio, ' c/u en combo')}
-                        <div style="font-size:11px;color:#555;margin-top:4px;">${unidadesCombo} en combo de ${tamano} (S/${comboPrecio.toFixed(2)} c/u)${detalleSueltos.length ? ' + ' + detalleSueltos.join(' + ') : ''}</div>
+                        ${tkAntesAhora(_preciosGrupo0.etiqueta, _verC, ' c/u en combo')}
+                        <div style="font-size:11px;color:#555;margin-top:4px;">${[unidades3 ? unidades3 + ' en lleva 3 (S/' + _c3.toFixed(2) + ' c/u)' : '', unidadesCombo - unidades3 ? (unidadesCombo - unidades3) + ' en combo de ' + tamano + ' (S/' + comboPrecio.toFixed(2) + ' c/u)' : ''].filter(Boolean).join(' + ')}${detalleSueltos.length ? ' + ' + detalleSueltos.join(' + ') : ''}</div>
                     </div>
                     <div style="text-align:right;flex-shrink:0;">
                         <div style="font-family:'Barlow',sans-serif;font-size:11px;color:#999;">x${countTotal}</div>
@@ -7575,7 +7557,7 @@ function abrirModalTkDel(modelo) {
     document.getElementById('tk-del-desc').textContent = desc;
     document.getElementById('tk-del-cod').textContent  = modelo;
     document.getElementById('tk-del-cant-inp').value   = ticketItems[modelo];
-    // v27.11: precio manual (solo en el simulador; no cambia la base de precios)
+    // v27.11: precio manual (solo en este ticket; no cambia la base de precios)
     const _man = tkPreciosManuales[modelo];
     const _pb = (csPreciosDB && csPreciosDB[tkModeloBase(modelo)]) || {};
     const _auto = tkEsPromoColor(modelo) && csPromoColorDB[modelo] ? csPromoColorDB[modelo].precio : tkPrecioUnidad(_pb);
@@ -7613,7 +7595,7 @@ function tkGuardarCantidad() {
         const _p = parseFloat(_pv);
         if (!(_p >= 0) || _p > 99999) { showToast('⚠️ Precio no válido', '#c62828'); return; }
         tkPreciosManuales[_tkModeloActual] = Math.round(_p * 100) / 100;
-        showToast('✏️ Precio corregido: S/' + tkPreciosManuales[_tkModeloActual].toFixed(2) + ' c/u (solo en el simulador)', '#E65100');
+        showToast('✏️ Precio corregido: S/' + tkPreciosManuales[_tkModeloActual].toFixed(2) + ' c/u (solo en este ticket)', '#E65100');
     }
     cerrarModalTkDel();
     tkRender();
@@ -7641,175 +7623,7 @@ function tkNuevoTicket() {
     );
 }
 
-// ══════════════════════════════════════════════════════
-//  VENTAS GUARDADAS (tickets), agrupadas por día
-// ══════════════════════════════════════════════════════
-let tkTickets = [];
 let tkLineasActual = [];
-
-function tkFechaHoy() {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-}
-function tkFechaLegible(fecha) {
-    if (fecha === tkFechaHoy()) return '📅 HOY';
-    const [y,m,d] = fecha.split('-');
-    return '📅 ' + d + '/' + m + '/' + y;
-}
-function tkCargarTickets() {
-    try { tkTickets = JSON.parse(localStorage.getItem('tk_tickets_v1') || '[]'); } catch(e) { tkTickets = []; }
-}
-function tkGuardarEnStorage() {
-    try { localStorage.setItem('tk_tickets_v1', JSON.stringify(tkTickets)); } catch(e) { showToast('⚠️ Error al guardar', '#c62828'); }
-}
-
-function tkActualizarResumenHoy() {
-    const el = document.getElementById('tk-hoy-resumen');
-    if (!el) return;
-    const hoy = tkFechaHoy();
-    const deHoy = tkTickets.filter(t => t.fecha === hoy);
-    const total = deHoy.reduce((a,t) => a + t.total, 0);
-    el.textContent = '📊 Hoy: S/' + total.toFixed(2) + ' en ' + deHoy.length + ' ticket' + (deHoy.length !== 1 ? 's' : '') + ' · toca para ver';
-}
-
-function tkGuardarTicket() {
-    if (!Object.keys(ticketItems).length) {
-        showToast('⚠️ El ticket está vacío', '#c62828');
-        return;
-    }
-    document.getElementById('tk-obs-total').textContent = document.getElementById('tk-total').textContent;
-    document.getElementById('tk-obs-cant').textContent  = document.getElementById('tk-total-items').textContent + ' prenda(s)';
-    document.getElementById('tk-obs-inp').value = '';
-    document.getElementById('modalTkObs').style.display = 'flex';
-    setTimeout(() => { const i = document.getElementById('tk-obs-inp'); if (i) i.focus(); }, 150);
-}
-function cerrarModalTkObs() {
-    document.getElementById('modalTkObs').style.display = 'none';
-}
-function tkConfirmarGuardar() {
-    const total    = parseFloat(document.getElementById('tk-total').textContent) || 0;
-    const cantidad = parseInt(document.getElementById('tk-total-items').textContent, 10) || 0;
-    const obs = (document.getElementById('tk-obs-inp').value || '').trim();
-    const ahora = new Date();
-    tkTickets.push({
-        id: Date.now(),
-        fecha: tkFechaHoy(),
-        hora: ahora.toLocaleTimeString('es-PE', {hour:'2-digit', minute:'2-digit'}),
-        items: JSON.parse(JSON.stringify(ticketItems)),
-        precios: Object.keys(tkPreciosManuales).length ? JSON.parse(JSON.stringify(tkPreciosManuales)) : undefined,
-        usuario: (typeof pUsuarioActual === 'function' ? pUsuarioActual() : ''),
-        uid: (typeof syActivo === 'function' && syActivo()) ? sySes.id : undefined,
-        lineas: tkLineasActual.slice(),
-        total, cantidad, obs
-    });
-    tkGuardarEnStorage();
-    if (typeof tkNubeSincronizar === 'function') tkNubeSincronizar();
-    cerrarModalTkObs();
-    showToast('✅ Venta guardada: S/' + total.toFixed(2), '#2E7D32');
-    try { beep(1200, 0.08); } catch(e) {}
-    ticketItems = {}; tkPreciosManuales = {};
-    tkRender();
-}
-
-function abrirModalTkVentas() {
-    tkRenderVentas();
-    document.getElementById('modalTkVentas').style.display = 'flex';
-}
-function cerrarModalTkVentas() {
-    document.getElementById('modalTkVentas').style.display = 'none';
-}
-function tkRenderVentas() {
-    const cont = document.getElementById('tk-ventas-lista');
-    if (!cont) return;
-    if (!tkTickets.length) {
-        cont.innerHTML = '<div style="text-align:center;padding:40px 15px;color:#777;font-size:13px;">Aún no hay ventas guardadas.<br>Guarda un ticket para verlo aquí.</div>';
-        return;
-    }
-    const porDia = {};
-    tkTickets.forEach(t => { (porDia[t.fecha] = porDia[t.fecha] || []).push(t); });
-    const fechas = Object.keys(porDia).sort().reverse();
-    let html = '';
-    fechas.forEach(fecha => {
-        const ticketsDia = porDia[fecha];
-        const totalDia   = ticketsDia.reduce((a,t) => a + t.total, 0);
-        const prendasDia = ticketsDia.reduce((a,t) => a + t.cantidad, 0);
-        html += `<div style="margin-bottom:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;padding:6px 4px;border-bottom:2px solid #2E7D32;margin-bottom:6px;flex-wrap:wrap;gap:4px;">
-                <span style="font-family:'Barlow',sans-serif;font-weight:900;font-size:14px;color:#111;">${tkFechaLegible(fecha)}</span>
-                <span style="font-family:'Barlow',sans-serif;font-weight:900;font-size:15px;color:#2E7D32;">S/${totalDia.toFixed(2)} · ${ticketsDia.length} tkt · ${prendasDia} prenda(s)</span>
-            </div>`;
-        ticketsDia.slice().reverse().forEach(t => {
-            html += `<div onclick="tkVerDetalleTicket(${t.id})" style="background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:12px;color:#555;">🕐 ${t.hora} — ${t.cantidad} prenda${t.cantidad>1?'s':''}${t.usuario ? ' · 👤 ' + t.usuario : ''}</span>
-                    <span style="font-family:'Barlow',sans-serif;font-weight:800;font-size:15px;color:#2E7D32;">S/${t.total.toFixed(2)}</span>
-                </div>
-                ${t.obs ? `<div style="font-size:11px;color:#1565C0;margin-top:3px;">📝 ${t.obs}</div>` : ''}
-            </div>`;
-        });
-        html += '</div>';
-    });
-    cont.innerHTML = html;
-}
-
-let _tkTicketVerActual = null;
-function tkVerDetalleTicket(id) {
-    const t = tkTickets.find(x => x.id === id);
-    if (!t) return;
-    _tkTicketVerActual = id;
-    document.getElementById('tk-detalle-titulo').textContent = tkFechaLegible(t.fecha) + ' — ' + t.hora + (t.usuario ? ' · 👤 ' + t.usuario : '') + (t.obs ? ' · 📝 ' + t.obs : '');
-    const cont = document.getElementById('tk-detalle-items');
-    let html = '';
-    Object.keys(t.items).forEach(k => {
-        const desc = tkDescripcionItem(k);
-        html += `<div style="padding:6px 0;border-bottom:1px solid #eee;font-size:12px;color:#333;">${desc} <span style="color:#999;font-size:10px;">(${k})</span> — x${t.items[k]}</div>`;
-    });
-    cont.innerHTML = html;
-    document.getElementById('tk-detalle-total').textContent = 'Total: S/' + t.total.toFixed(2);
-    document.getElementById('modalTkDetalle').style.display = 'flex';
-}
-function cerrarModalTkDetalle() {
-    document.getElementById('modalTkDetalle').style.display = 'none';
-    _tkTicketVerActual = null;
-}
-function tkEditarTicketGuardado() {
-    if (_tkTicketVerActual === null) return;
-    const t = tkTickets.find(x => x.id === _tkTicketVerActual);
-    if (!t) return;
-    const idT = t.id;
-    mostrarConfirmDoble('¿Editar este ticket?',
-        Object.keys(ticketItems).length
-            ? 'Se cargará de vuelta al editor para que lo corrijas y lo vuelvas a guardar. El ticket que tienes ahora en curso (sin guardar) se perderá.'
-            : 'Se cargará de vuelta al editor para que lo corrijas y lo vuelvas a guardar.',
-        '✏️ SÍ, EDITAR', () => {
-            ticketItems = JSON.parse(JSON.stringify(t.items));
-            tkPreciosManuales = t.precios ? JSON.parse(JSON.stringify(t.precios)) : {};
-            if (typeof tkNubeBorrar === 'function') tkNubeBorrar(t);
-            tkTickets = tkTickets.filter(x => x.id !== idT); // se re-guarda al terminar de editar
-            tkGuardarEnStorage();
-            cerrarModalTkDetalle();
-            cerrarModalTkVentas();
-            tkRender();
-            showToast('✏️ Ticket cargado — ajústalo y presiona Guardar venta', '#1565C0');
-        },
-        'Cancelar', () => {}
-    );
-}
-function tkEliminarTicketGuardado() {
-    if (_tkTicketVerActual === null) return;
-    const idT = _tkTicketVerActual;
-    mostrarConfirmDoble('¿Eliminar este ticket?', 'Esta acción no se puede deshacer.',
-        '🗑️ SÍ, ELIMINAR', () => {
-            if (typeof tkNubeBorrar === 'function') tkNubeBorrar(tkTickets.find(x => x.id === idT));
-            tkTickets = tkTickets.filter(x => x.id !== idT);
-            tkGuardarEnStorage();
-            cerrarModalTkDetalle();
-            tkRenderVentas();
-            tkActualizarResumenHoy();
-        },
-        'Cancelar', () => {}
-    );
-}
 
 function csInit() {
     // Si ya hay datos en memoria no hace falta recargar
@@ -10464,7 +10278,7 @@ function syVistaPanel() {
             + '<div class="sy-p" style="font-size:10.5px;">⚠️ Este código da acceso a los datos de tu tienda: compártelo solo con tu equipo.</div></div>';
         // v27.53: cuadro módulo × cargo (toca una casilla para mostrar/ocultar)
         const ROLC = SY_ROLES_BASICOS, ROLA = { vendedor:'Vend.', cajera:'Caja', reponedor:'Repo.', vigilante:'Vigil.' };
-        const MODS = [['stock','📦 Consultar'], ['ticket','🧾 Simulador'], ['afi','🎁 Afiliar'], ['asis','⏰ Asistencia'], ['comp','📋 Inventario'], ['alm','🏪 Almacén']];
+        const MODS = [['stock','📦 Consultar'], ['ticket','🧾 Tickets'], ['afi','🎁 Afiliar'], ['asis','⏰ Asistencia'], ['comp','📋 Inventario'], ['alm','🏪 Almacén'], ['rec','💵 Recibos'], ['ventas','📊 Ventas']];
         const celda = (rol, k) => { const on = pRolPuede(rol, k); return '<td style="padding:3px;"><button onclick="syRolMod(\'' + rol + '\',\'' + k + '\',' + (!on) + ')" style="width:100%;min-width:34px;height:38px;border-radius:10px;padding:0;border:2px solid ' + (on ? '#2E7D32' : '#DDD') + ';background:' + (on ? '#E8F5E9' : '#FAFAFA') + ';font-size:18px;cursor:pointer;">' + (on ? '✅' : '🚫') + '</button></td>'; };
         // v27.64: cuadro USUARIO × módulo (toca una casilla para mostrar/ocultar)
         const MODU = MODS.filter(([k]) => k !== 'asis' || document.querySelector('#pantalla-modo .btn-asis-mod'));
@@ -10472,10 +10286,10 @@ function syVistaPanel() {
         const celdaU = (uid, k) => { const on = pUsrPuede(uid, k); return '<td style="padding:2px;"><button onclick="syUsrMod(\'' + uid + '\',\'' + k + '\',' + (!on) + ')" style="width:100%;min-width:30px;height:36px;border-radius:9px;padding:0;border:2px solid ' + (on ? '#2E7D32' : '#DDD') + ';background:' + (on ? '#E8F5E9' : '#FAFAFA') + ';font-size:16px;cursor:pointer;">' + (on ? '✅' : '🚫') + '</button></td>'; };
         h += '<div class="sy-card"><div class="sy-h">🧩 Módulos por usuario</div>'
             + '<div class="sy-p">Toca una casilla para elegir qué ve cada persona (✅ ve · 🚫 no ve), incluido el supervisor. Tú (administrador) siempre ves todo.</div>'
-            + '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font:800 12px Inter,sans-serif;">'
-            + '<tr><th style="text-align:left;padding:4px 2px;"></th>' + MODU.map(([k, t]) => '<th style="padding:3px 1px;font-size:9.5px;line-height:1.15;text-transform:none;letter-spacing:0;">' + t.split(' ')[0] + '<br>' + ({stock:'Consul.',ticket:'Simul.',afi:'Afiliar',asis:'Asist.',comp:'Invent.',alm:'Almac.'})[k] + '</th>').join('') + '</tr>'
-            + (USB.length ? USB.map(([uid, u]) => '<tr><td style="padding:4px 4px 4px 2px;font-size:11.5px;line-height:1.15;max-width:110px;">' + syEsc(u.n) + '<div style="font-size:10px;color:#777;font-weight:700;">' + (SY_ROLES[u.r] || u.r) + '</div></td>' + MODU.map(([k]) => celdaU(uid, k)).join('') + '</tr>').join('')
-                : '<tr><td colspan="7" style="padding:8px;color:#777;">Aún no hay usuarios. Agrégalos abajo y aparecerán aquí.</td></tr>')
+            + '<div style="overflow-x:auto;"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font:800 12px Inter,sans-serif;">'
+            + '<tr>' + MODU.map(([k, t]) => '<th style="padding:4px 0 !important;font:700 10px/1.25 Inter,sans-serif !important;text-align:center !important;text-transform:none !important;letter-spacing:-.2px !important;">' + t.split(' ')[0] + '<br>' + ({stock:'Consul.',ticket:'Ticket',afi:'Afiliar',asis:'Asist.',comp:'Invent.',alm:'Almac.',rec:'Recibo',ventas:'Ventas'})[k] + '</th>').join('') + '</tr>'
+            + (USB.length ? USB.map(([uid, u]) => '<tr><td colspan="' + MODU.length + '" style="padding:9px 2px 2px;border-bottom:0 !important;font-size:13.5px;text-align:left;">' + syEsc(u.n) + ' <span style="font-size:12px;color:#666;font-weight:600;">· ' + (SY_ROLES[u.r] || u.r) + '</span></td></tr><tr>' + MODU.map(([k]) => celdaU(uid, k)).join('') + '</tr>').join('')
+                : '<tr><td colspan="8" style="padding:8px;color:#777;">Aún no hay usuarios. Agrégalos abajo y aparecerán aquí.</td></tr>')
             + '</table></div></div>';
         h += '<div class="sy-card"><div class="sy-h">👥 Usuarios</div>' + us.map(([id, u]) =>
             '<div class="sy-urow"><div class="sy-uname"><b>' + syEsc(u.n) + '</b>' + (id === sySes.id ? ' <span class="sy-tag">tú</span>' : '') + (u.dev ? '<br><span style="font-size:10.5px;color:#666;font-weight:700;">📱 ' + syEsc(u.devN || 'celular') + '</span>' : '') + '</div>'
@@ -11692,176 +11506,6 @@ function pResumenLectores(l) {
 })();
 
 
-// ══ v27.20 — TICKETS SIMULADOS EN LA NUBE (admin descarga por vendedor) ══
-// Cada ticket guardado con sesión iniciada se sube a  tickets/{uid}/{id}
-function tkNubeSincronizar() {
-    try {
-        if (typeof syActivo !== 'function' || !syActivo()) return;
-        let cambio = false;
-        tkTickets.forEach(t => {
-            if (t.nube) return;
-            if (!t.uid) t.uid = sySes.id;
-            if (!t.usuario) t.usuario = sySes.n;
-            if (t.uid !== sySes.id) return; // de otro usuario de este celular: lo sube él
-            syEncolar('PUT', 'tickets/' + t.uid + '/' + t.id, t);
-            t.nube = 1; cambio = true;
-        });
-        if (cambio) tkGuardarEnStorage();
-    } catch(e) {}
-}
-function tkNubeBorrar(t) {
-    try { if (t && t.nube && t.uid && typeof syActivo === 'function' && syActivo()) syEncolar('DELETE', 'tickets/' + t.uid + '/' + t.id); } catch(e) {}
-}
-(function() {
-    const envolver = n => { const o = window[n]; if (typeof o !== 'function') return; window[n] = async function() { const r = await o.apply(this, arguments); try { setTimeout(tkNubeSincronizar, 300); } catch(e) {} return r; }; };
-    envolver('syLogin'); envolver('syCrearTienda');
-    const a = window.abrirModalTkVentas; if (typeof a === 'function') window.abrirModalTkVentas = function() { tkNubeSincronizar(); return a.apply(this, arguments); };
-    setTimeout(tkNubeSincronizar, 1500);
-})();
-
-let _tkvDatos = null, _tkvDesde = '', _tkvHasta = '';
-function _tkvF(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
-function tkAbrirVendedores() {
-    if (!syActivo() || sySes.r !== 'admin') { showToast('🔒 Solo el administrador puede ver los tickets de los vendedores', '#B71C1C', 3000); return; }
-    if (!_tkvDesde) { const h = new Date(); _tkvHasta = _tkvF(h); _tkvDesde = _tkvF(new Date(h.getFullYear(), h.getMonth(), 1)); }
-    syModal('tkvend', '<div class="sy-p">⏳ Trayendo tickets de la nube…</div>');
-    tkVendCargar();
-}
-async function tkVendCargar() {
-    tkNubeSincronizar();
-    try { await syFlush(); } catch(e) {}
-    try { _tkvDatos = (await syReq('GET', 'tickets')) || {}; }
-    catch(e) { syModal('tkvend', '<div class="sy-p">⚠️ Sin conexión. No se pudieron traer los tickets.</div><button class="sy-btn" onclick="tkVendCargar()">🔄 Reintentar</button>'); return; }
-    tkVendVista();
-}
-function tkVendRango(tipo) {
-    const h = new Date();
-    if (tipo === 'hoy') { _tkvDesde = _tkvHasta = _tkvF(h); }
-    else if (tipo === '7') { _tkvHasta = _tkvF(h); _tkvDesde = _tkvF(new Date(h.getTime() - 6 * 864e5)); }
-    else if (tipo === 'mes') { _tkvHasta = _tkvF(h); _tkvDesde = _tkvF(new Date(h.getFullYear(), h.getMonth(), 1)); }
-    else if (tipo === 'todo') { _tkvDesde = ''; _tkvHasta = ''; }
-    tkVendVista();
-}
-// Agrupa los tickets del rango por vendedor: { uid: { n, tickets:[...] } }
-function tkVendAgrupar() {
-    const out = {};
-    Object.entries(_tkvDatos || {}).forEach(([uid, m]) => {
-        Object.values(m || {}).forEach(t => {
-            if (!t || !t.fecha) return;
-            if (_tkvDesde && t.fecha < _tkvDesde) return;
-            if (_tkvHasta && t.fecha > _tkvHasta) return;
-            const n = t.usuario || (syUsuarios[uid] && syUsuarios[uid].n) || '(sin nombre)';
-            (out[uid] = out[uid] || { n, tickets: [] }).tickets.push(t);
-        });
-    });
-    Object.values(out).forEach(v => v.tickets.sort((a, b) => (a.fecha + a.hora + a.id).localeCompare(b.fecha + b.hora + b.id)));
-    return out;
-}
-function tkVendVista() {
-    const g = tkVendAgrupar();
-    const lista = Object.entries(g).sort((a, b) => b[1].tickets.reduce((x, t) => x + (+t.total || 0), 0) - a[1].tickets.reduce((x, t) => x + (+t.total || 0), 0));
-    const totG = lista.reduce((a, [, v]) => a + v.tickets.reduce((x, t) => x + (+t.total || 0), 0), 0);
-    const nG = lista.reduce((a, [, v]) => a + v.tickets.length, 0);
-    const chip = (t, l) => '<button class="sy-btn sy-sec sy-mini" onclick="tkVendRango(\'' + t + '\')">' + l + '</button>';
-    let h = '<div class="sy-card"><div class="sy-h">📅 Rango de fechas</div>'
-        + '<div class="sy-grid2"><input type="date" class="sy-in" id="tkv-d" value="' + _tkvDesde + '" onchange="_tkvDesde=this.value;tkVendVista()"><input type="date" class="sy-in" id="tkv-h" value="' + _tkvHasta + '" onchange="_tkvHasta=this.value;tkVendVista()"></div>'
-        + '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + chip('hoy','Hoy') + chip('7','7 días') + chip('mes','Este mes') + chip('todo','Todo') + '<button class="sy-btn sy-sec sy-mini" onclick="tkVendCargar()">🔄</button></div></div>';
-    h += '<div class="sy-kpis" style="margin-bottom:10px;"><div><b>' + lista.length + '</b>vendedores</div><div><b>' + nG + '</b>tickets</div><div><b>' + totG.toFixed(0) + '</b>S/ total</div></div>';
-    if (!lista.length) h += '<div class="sy-p" style="text-align:center;padding:16px 0;">No hay tickets en este rango.<br>Los vendedores deben tener su sesión iniciada al guardar sus tickets.</div>';
-    else {
-        h += '<button class="sy-btn" onclick="tkVendExcel()">📥 EXCEL DE TODOS</button><div class="sy-card" style="margin-top:10px;">';
-        lista.forEach(([uid, v]) => {
-            const tot = v.tickets.reduce((x, t) => x + (+t.total || 0), 0), pr = v.tickets.reduce((x, t) => x + (+t.cantidad || 0), 0);
-            h += '<div class="sy-urow"><div class="sy-uname" style="cursor:pointer;" onclick="tkVendVer(\'' + uid + '\')"><b>👤 ' + syEsc(v.n) + '</b><br><span style="font-size:11px;color:#555;">' + v.tickets.length + ' ticket' + (v.tickets.length !== 1 ? 's' : '') + ' · ' + pr + ' prenda(s) · <b style="color:#2E7D32;">S/' + tot.toFixed(2) + '</b></span></div>'
-                + '<button class="sy-btn sy-mini sy-dark" onclick="tkVendVer(\'' + uid + '\')">👁️ Ver</button>'
-                + '<button class="sy-btn sy-mini" style="background:#2E7D32;" onclick="tkVendExcel(\'' + uid + '\')">📥 Excel</button></div>';
-        });
-        h += '</div>';
-    }
-    syModal('tkvend', h);
-}
-function tkVendExcel(uidSolo) {
-    const g = tkVendAgrupar();
-    const uids = uidSolo ? [uidSolo].filter(u => g[u]) : Object.keys(g).sort((a, b) => g[a].n.localeCompare(g[b].n));
-    if (!uids.length) { showToast('No hay tickets para exportar', '#c62828'); return; }
-    const rango = (_tkvDesde || _tkvHasta) ? ('Del ' + (_tkvDesde || 'inicio').split('-').reverse().join('/') + ' al ' + (_tkvHasta || 'hoy').split('-').reverse().join('/')) : 'Todas las fechas';
-    const fFecha = f => f ? f.split('-').reverse().join('/') : '';
-    const MON = '"S/ "#,##0.00';
-    // Hoja TICKETS (uno por fila) y DETALLE (una prenda por fila)
-    const tks = [], det = [];
-    uids.forEach(uid => g[uid].tickets.forEach(t => tks.push({ t, n: g[uid].n })));
-    tks.sort((a, b) => (a.t.fecha + a.t.hora).localeCompare(b.t.fecha + b.t.hora));
-    tks.forEach((x, i) => {
-        const t = x.t, num = i + 1;
-        const lin = (Array.isArray(t.lineas) && t.lineas.length) ? t.lineas : Object.keys(t.items || {}).map(k => ({ k, d: (typeof tkDescripcionItem === 'function' ? tkDescripcionItem(k) : k), c: t.items[k], s: null, p: '' }));
-        lin.forEach(l => det.push({ num, t, n: x.n, l }));
-    });
-    const r0 = 4;
-    const rT0 = r0, rTf = r0 + Math.max(tks.length, 1) - 1;
-    const hT = {
-        name:'TICKETS', tab:'2E7D32', titulo:'Tickets simulados', sub: rango + ' · un ticket por fila', filter:true,
-        widths:[8,12,10,22,10,14,40], header:['N°','FECHA','HORA','VENDEDOR','PRENDAS','TOTAL S/','OBSERVACIÓN'], hstyle:['h','hr','h','hr','h','h','hr'],
-        rows: tks.map((x, i) => [ {v:i+1,s:'c'}, {v:fFecha(x.t.fecha),s:'c'}, {v:x.t.hora||'',s:'c'}, {v:x.n,s:'est'}, {v:+x.t.cantidad||0,s:'n0'}, {v:+x.t.total||0,s:'n',n:MON}, {v:x.t.obs||'',s:'obs'} ]),
-        total:['TOTAL','','','', {v:tks.reduce((a,x)=>a+(+x.t.cantidad||0),0), f:`SUBTOTAL(109,E${rT0}:E${rTf})`, s:'tot'}, {v:tks.reduce((a,x)=>a+(+x.t.total||0),0), f:`SUBTOTAL(109,F${rT0}:F${rTf})`, s:'tot', n:MON}, '']
-    };
-    const rDf = r0 + Math.max(det.length, 1) - 1;
-    const hD = {
-        name:'DETALLE', tab:'1565C0', titulo:'Detalle de prendas por ticket', sub: rango + ' · una línea por prenda', filter:true,
-        widths:[8,12,10,22,18,48,8,13,13,26], header:['N° TICKET','FECHA','HORA','VENDEDOR','CÓDIGO','DESCRIPCIÓN','CANT.','P. UNIT. S/','SUBTOTAL S/','PROMO'], hstyle:['h','hr','h','hr','hr','hr','h','h','h','hr'],
-        rows: det.map((x, i) => { const r = r0 + i, c = +x.l.c || 0, sb = x.l.s; return [ {v:x.num,s:'c'}, {v:fFecha(x.t.fecha),s:'c'}, {v:x.t.hora||'',s:'c'}, {v:x.n,s:'est'}, {v:x.l.k,s:'cod'}, {v:x.l.d||'',s:'t'}, {v:c,s:'n0'},
-            (sb === null || sb === undefined) ? {v:'',s:'c'} : {v: c ? sb / c : 0, f:`IF(G${r}=0,0,I${r}/G${r})`, s:'n', n:MON},
-            (sb === null || sb === undefined) ? {v:'',s:'c'} : {v:sb, s:'n', n:MON}, {v:x.l.p||'',s:'obs'} ]; }),
-        total:['TOTAL','','','','','', {v:det.reduce((a,x)=>a+(+x.l.c||0),0), f:`SUBTOTAL(109,G${r0}:G${rDf})`, s:'tot'}, '', {v:det.reduce((a,x)=>a+(+x.l.s||0),0), f:`SUBTOTAL(109,I${r0}:I${rDf})`, s:'tot', n:MON}, '']
-    };
-    // Hoja RESUMEN por vendedor (con fórmulas sobre TICKETS)
-    const V = `TICKETS!D${rT0}:D${rTf}`, P = `TICKETS!E${rT0}:E${rTf}`, T = `TICKETS!F${rT0}:F${rTf}`;
-    const nU = uids.length, rUf = r0 + nU - 1;
-    const hR = {
-        name:'RESUMEN', tab:'C62828', titulo: uidSolo ? ('Tickets de ' + g[uidSolo].n) : 'Tickets por vendedor', sub: rango, zebra:false,
-        widths:[26,12,12,16,18,14], header:['VENDEDOR','TICKETS','PRENDAS','TOTAL S/','TICKET PROMEDIO S/','% DEL TOTAL'], hstyle:['hr','h','h','h','h','h'],
-        rows: uids.map((u, i) => { const r = r0 + i, v = g[u], tot = v.tickets.reduce((a,t)=>a+(+t.total||0),0), pr = v.tickets.reduce((a,t)=>a+(+t.cantidad||0),0), totG = tks.reduce((a,x)=>a+(+x.t.total||0),0);
-            return [ {v:v.n,s:'k'}, {v:v.tickets.length, f:`COUNTIF(${V},A${r})`, s:'n0'}, {v:pr, f:`SUMIF(${V},A${r},${P})`, s:'n0'}, {v:tot, f:`SUMIF(${V},A${r},${T})`, s:'n', n:MON},
-                {v: v.tickets.length ? tot / v.tickets.length : 0, f:`IF(B${r}=0,0,D${r}/B${r})`, s:'n', n:MON}, {v: totG ? tot / totG : 0, f:`IF(SUM(D$${r0}:D$${rUf})=0,0,D${r}/SUM(D$${r0}:D$${rUf}))`, s:'pct'} ]; }),
-        total:['TOTAL', {v:tks.length, f:`SUBTOTAL(109,B${r0}:B${rUf})`, s:'tot'}, {v:tks.reduce((a,x)=>a+(+x.t.cantidad||0),0), f:`SUBTOTAL(109,C${r0}:C${rUf})`, s:'tot'}, {v:tks.reduce((a,x)=>a+(+x.t.total||0),0), f:`SUBTOTAL(109,D${r0}:D${rUf})`, s:'tot', n:MON}, {v: tks.length ? tks.reduce((a,x)=>a+(+x.t.total||0),0) / tks.length : 0, f:`IF(B${rUf+1}=0,0,D${rUf+1}/B${rUf+1})`, s:'tot', n:MON}, '']
-    };
-    const nom = 'TICKETS_' + (uidSolo ? g[uidSolo].n.replace(/[^\w]+/g, '_').toUpperCase() : 'VENDEDORES') + '_' + (_tkvDesde || 'inicio') + '_a_' + (_tkvHasta || 'hoy');
-    const totG = tks.reduce((a,x)=>a+(+x.t.total||0),0);
-    const res = '🧾 TICKETS ' + (uidSolo ? 'de ' + g[uidSolo].n : 'por vendedor') + '\n• ' + rango + '\n• Tickets: ' + tks.length + ' | Prendas: ' + det.reduce((a,x)=>a+(+x.l.c||0),0) + '\n• Total: S/' + totG.toFixed(2);
-    xlExportar({ hojas: [hR, hT, hD] }, nom, res);
-}
-
-
-// ══ v27.21 — VER LAS VENTAS DE UN VENDEDOR (sin descargar Excel) ══
-function tkVendVer(uid) {
-    const g = tkVendAgrupar(), v = g[uid];
-    if (!v) { tkVendVista(); return; }
-    const tot = v.tickets.reduce((a, t) => a + (+t.total || 0), 0), pr = v.tickets.reduce((a, t) => a + (+t.cantidad || 0), 0);
-    const rango = (_tkvDesde || _tkvHasta) ? ((_tkvDesde || 'inicio').split('-').reverse().join('/') + ' al ' + (_tkvHasta || 'hoy').split('-').reverse().join('/')) : 'Todas las fechas';
-    let h = '<div class="sy-row" style="margin-bottom:8px;"><button class="sy-btn sy-sec sy-mini" onclick="tkVendVista()">← Volver</button>'
-        + '<button class="sy-btn sy-mini" style="background:#2E7D32;" onclick="tkVendExcel(\'' + uid + '\')">📥 Excel</button></div>'
-        + '<div class="sy-h" style="font-size:16px;">👤 ' + syEsc(v.n) + '</div><div class="sy-p">📅 ' + rango + '</div>'
-        + '<div class="sy-kpis" style="margin-bottom:10px;"><div><b>' + v.tickets.length + '</b>tickets</div><div><b>' + pr + '</b>prendas</div><div><b>' + tot.toFixed(0) + '</b>S/ total</div></div>'
-        + '<div class="sy-p" style="text-align:center;">Ticket promedio: <b>S/' + (v.tickets.length ? tot / v.tickets.length : 0).toFixed(2) + '</b></div>';
-    const porDia = {};
-    v.tickets.forEach(t => (porDia[t.fecha] = porDia[t.fecha] || []).push(t));
-    Object.keys(porDia).sort().reverse().forEach(f => {
-        const ts = porDia[f], td = ts.reduce((a, t) => a + (+t.total || 0), 0);
-        h += '<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #2E7D32;padding:6px 2px;margin:12px 0 6px;font-family:Barlow,sans-serif;font-weight:900;">'
-            + '<span>' + tkFechaLegible(f) + '</span><span style="color:#2E7D32;">S/' + td.toFixed(2) + ' · ' + ts.length + ' tkt</span></div>';
-        ts.slice().reverse().forEach(t => {
-            const lin = (Array.isArray(t.lineas) && t.lineas.length) ? t.lineas : Object.keys(t.items || {}).map(k => ({ k, d: tkDescripcionItem(k), c: t.items[k], s: null }));
-            h += '<details class="sy-card" style="padding:9px 11px;margin-bottom:6px;"><summary style="display:flex;justify-content:space-between;gap:8px;list-style:none;">'
-                + '<span style="font-size:12px;color:#555;">🕐 ' + syEsc(t.hora || '') + ' — ' + (+t.cantidad || 0) + ' prenda(s)' + (t.obs ? '<br><span style="color:#1565C0;">📝 ' + syEsc(t.obs) + '</span>' : '') + '</span>'
-                + '<b style="color:#2E7D32;font-family:Barlow,sans-serif;font-size:15px;white-space:nowrap;">S/' + (+t.total || 0).toFixed(2) + '</b></summary><div style="margin-top:6px;">'
-                + lin.map(l => '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #E3E5EA;font-size:12px;"><span>' + syEsc(l.d || '') + ' <span style="color:#999;font-size:10px;">(' + syEsc(l.k) + ')</span> — x' + l.c + (l.p ? '<br><span style="color:#E65100;font-size:10px;font-weight:700;">' + syEsc(l.p) + '</span>' : '') + '</span>'
-                    + '<b style="white-space:nowrap;">' + (l.s === null || l.s === undefined ? '' : 'S/' + (+l.s).toFixed(2)) + '</b></div>').join('')
-                + '</div></details>';
-        });
-    });
-    syModal('tkvend', h);
-}
-
-
 // ══ v27.22 — BASES GRANDES: si no entran en la memoria rápida, se guardan en IndexedDB ══
 // Antes: si stock + memorándum pasaban el límite (~5 MB), el memorándum NO se guardaba
 // y por eso tampoco se enviaba a los otros celulares (solo llegaba el stock).
@@ -11916,8 +11560,8 @@ function lsGrandeEsperar() { const p = _lsGPend.splice(0); return Promise.all(p)
 // Vendedor: siempre Consultar Precio y Simulador. Inventario y Almacén quedan ocultos
 // hasta que el ADMINISTRADOR los muestre desde ☁️ Nube (meta/vendMods).
 // v27.50: el ADMINISTRADOR decide la visibilidad de TODOS los módulos para vendedores.
-const P_VEND_DEF = { stock:true, ticket:true, asis:true, afi:true, comp:false, alm:false };   // valor si el admin aún no lo cambió
-const P_VEND_NOM = { stock:'Consultar Precio', ticket:'Simulador de Ticket', asis:'Asistencia', afi:'Afiliar clientes', comp:'Inventario', alm:'Almacén' };
+const P_VEND_DEF = { stock:true, ticket:true, asis:true, afi:true, comp:false, alm:false, rec:false, ventas:false };   // valor si el admin aún no lo cambió
+const P_VEND_NOM = { stock:'Consultar Precio', ticket:'Tickets y contratos', asis:'Asistencia', afi:'Afiliar clientes', comp:'Inventario', alm:'Almacén', rec:'Recibos', ventas:'Reporte de ventas' };
 function pEsVendedor() { return typeof syActivo === 'function' && syActivo() && SY_ROLES_BASICOS.includes(sySes.r); }
 // v27.53: el administrador elige qué módulos ve CADA CARGO (meta/rolMods/{cargo}/{módulo})
 function _pModsGuardados() {
@@ -11934,6 +11578,7 @@ function pUsrPuede(uid, mod) {
     const { um } = _pModsGuardados(), x = um[uid] || {};
     if (x[mod] !== undefined) return !!x[mod];
     const u = (syUsuarios || {})[uid];
+    if ((mod === 'rec' || mod === 'ventas') && u && !SY_ROLES_BASICOS.includes(u.r)) return u.r === 'admin';   // v28.47
     if (u && !SY_ROLES_BASICOS.includes(u.r)) return true;   // supervisor: por defecto ve todo (v27.67)
     return pRolPuede(u ? u.r : 'vendedor', mod);
 }
@@ -11973,10 +11618,10 @@ function syVendMod(mod, on) {
     syVistaPanel();
 }
 function pModulosRol() {
-    const BTN = { comp:'.btn-comp', alm:'.btn-alm', stock:'.btn-stock-mod', ticket:'.btn-ticket-mod', asis:'.btn-asis-mod', afi:'.btn-afi-mod' };
+    const BTN = { comp:'.btn-comp', alm:'.btn-alm', stock:'.btn-stock-mod', ticket:'.btn-ticket-mod', asis:'.btn-asis-mod', afi:'.btn-afi-mod', rec:'.btn-rec-mod', ventas:'.btn-ventas-mod' };
     Object.keys(BTN).forEach(k => { const b = document.querySelector('#pantalla-modo ' + BTN[k]); if (b) b.style.display = pVendPuede(k) ? '' : 'none'; });
     // Módulos en ventana propia (Afiliar, Asistencia): si el admin lo oculta mientras el vendedor está dentro, lo cierra
-    [['afi','modulo-afiliar'], ['asis','modulo-asistencia']].forEach(([k, id]) => {
+    [['afi','modulo-afiliar'], ['asis','modulo-asistencia'], ['rec','pv-recibos'], ['ventas','pv-ventas'], ['ticket','pv-tkts'], ['ticket','pv-tkt']].forEach(([k, id]) => {
         if (pVendPuede(k)) return;
         const m = document.getElementById(id);
         if (m && m.style.display && m.style.display !== 'none') { m.style.display = 'none'; showToast('🔒 El administrador ocultó ' + P_VEND_NOM[k], '#B71C1C', 3000); }
@@ -12234,8 +11879,7 @@ function pModulosRol() {
 (function() {
     const CIERRES = {
         'modal-pin': () => cerrarPIN(), 'sy-modal': () => syCerrarModal(),
-        'modalTkDel': () => cerrarModalTkDel(), 'modalTkDetalle': () => cerrarModalTkDetalle(), 'modalTkObs': () => cerrarModalTkObs(),
-        'modalTkVentas': () => cerrarModalTkVentas(), 'modal-confirm': () => cerrarConfirm()
+        'modalTkDel': () => cerrarModalTkDel(), 'modal-confirm': () => cerrarConfirm()
     };
     const visible = el => { if (!el || !el.isConnected) return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     // Ventanas abiertas a pantalla completa (fixed, que cubren buena parte de la pantalla)
@@ -14807,7 +14451,7 @@ function _pModuloActual() {
     const af = document.getElementById('modulo-afiliar'); if (af && af.style.display !== 'none' && af.style.display !== '') return 'Afiliar clientes';
     const app = document.getElementById('app-principal');
     if (!app || app.classList.contains('hidden') || typeof modoActual === 'undefined' || !modoActual) return 'Inicio';
-    return { comp:'Inventario', alm:'Almacén', stock:'Consultar precio', ticket:'Simulador' }[modoActual] || 'Inicio';
+    return { comp:'Inventario', alm:'Almacén', stock:'Consultar precio', ticket:'Tickets' }[modoActual] || 'Inicio';
 }
 function _pPresKey() { return sySes ? (sySes.id + '_' + _pDevId()) : null; }
 async function pPresenciaLatido(visible) {
@@ -18895,6 +18539,7 @@ async function pvListaTexto() {
         tienda:'<path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>',
         etiqueta:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1"/>',
         ticket:'<path d="M5 3h14v18l-2.5-1.7L14 21l-2-1.7L10 21l-2.5-1.7L5 21zM9 8h6M9 12h6"/>',
+        billete:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/><path d="M6 9.500v.01M18 14.500v.01"/>',
         reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         regalo:'<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.500 3 8 3a2 2 0 0 0 0 4zM12 7s1.500-4 4-4a2 2 0 0 1 0 4z"/>',
         nube:'<path d="M7 19a5 5 0 0 1-.5-10A6 6 0 0 1 18 10a4.500 4.500 0 0 1-.5 9z"/>',
@@ -18915,7 +18560,7 @@ async function pvListaTexto() {
         candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         personas:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/>'
     };
-    const EMO = { '📋':'lista', '🏪':'tienda', '📦':'etiqueta', '🧾':'ticket', '⏰':'reloj', '🎁':'regalo', '☁️':'nube', '📂':'carpeta', '📁':'carpeta', '📥':'bajar',
+    const EMO = { '📋':'lista', '🏪':'tienda', '📦':'etiqueta', '🧾':'ticket', '💵':'billete', '⏰':'reloj', '🎁':'regalo', '☁️':'nube', '📂':'carpeta', '📁':'carpeta', '📥':'bajar',
         '💾':'guardar', '🔁':'repetir', '🔄':'repetir', '↩️':'volver', '🛟':'ayuda', '🗑️':'basura', '🔍':'lupa', '−':'menos', '📊':'barras', '⚠️':'alerta', '📚':'libro',
         '🔔':'campana', '⚙️':'ajustes', '🔐':'candado', '🏷️':'etiqueta', '👥':'personas' };
     const svg = n => '<svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>';
@@ -18967,7 +18612,7 @@ async function pvListaTexto() {
     document.head.appendChild(st);
 
     // ── Inicio por grupos ──
-    const GR = [['Precios, stock y conteo', ['.btn-stock-mod', '#pv-act-stock', '.pv-junto', '.btn-comp', '.btn-alm']], ['Atender clientes', ['.btn-ticket-mod', '.btn-afi-mod']], ['Equipo y datos', ['.btn-asis-mod', '#p-nube-home']]];
+    const GR = [['Precios, stock y conteo', ['.btn-stock-mod', '#pv-act-stock', '.pv-junto', '.btn-comp', '.btn-alm']], ['Atender clientes', ['.btn-ticket-mod', '.btn-rec-mod', '.btn-afi-mod']], ['Equipo y datos', ['.btn-ventas-mod', '.btn-asis-mod', '#p-nube-home']]];
     const pm = document.getElementById('pantalla-modo'), pie = pm && (document.getElementById('btn-instalar-app') || pm.querySelector('.logo-v'));
     // Atajo para lo que se hace todos los días: actualizar el stock (solo quien puede cargar bases)
     if (pie) {
@@ -20064,4 +19709,455 @@ async function pvRepararLleva3() {
     return true;
 }
 setTimeout(pvRepararLleva3, 2500);
+
+// ════════════════ 42. TICKETS, CONTRATOS, RECIBOS Y REPORTE DE VENTAS (v28.47) ════════════════
+// TICKETS reemplaza al simulador: se escanea igual (mismos precios y combos) y se guarda como
+// SEPARACIÓN (con adelanto y saldo) o CONTRATO (pedido grande). Es un control interno: no es boleta.
+const PV_COL = { sep: { k: 'pv_sep_v1', p: 'separaciones' }, rec: { k: 'pv_rec_v1', p: 'recibos' } };
+function pvColLeer(c) { try { const l = JSON.parse(localStorage.getItem(PV_COL[c].k)); return Array.isArray(l) ? l : []; } catch(e) { return []; } }
+function pvColEscribir(c, l) { try { localStorage.setItem(PV_COL[c].k, JSON.stringify(l)); return true; } catch(e) { showToast('❌ No se pudo guardar: memoria del celular llena', '#B71C1C', 4000); return false; } }
+function pvColPoner(c, x) {
+    x.mod = Date.now(); const nube = syActivo(); if (nube) x.nube = 1;
+    const l = pvColLeer(c).filter(y => y.id !== x.id); l.push(x); if (!pvColEscribir(c, l)) return false;
+    if (nube) syEncolar('PUT', PV_COL[c].p + '/' + x.id, x);
+    return true;
+}
+function pvColQuitar(c, id) { pvColEscribir(c, pvColLeer(c).filter(x => x.id !== id)); if (syActivo()) syEncolar('DELETE', PV_COL[c].p + '/' + id); }
+// Junta lo de este celular con lo de los demás (gana lo más reciente)
+async function pvColTraer(c) {
+    if (!syActivo()) return false;
+    try {
+        pvColLeer(c).filter(x => !x.nube).forEach(x => pvColPoner(c, x));
+        await syFlush(); if (syCola.length) return false;   // hay cambios sin enviar: no se pisa nada
+        const n = await syReq('GET', PV_COL[c].p) || {}, m = {};
+        Object.values(n).forEach(x => { if (x && x.id) m[x.id] = x; });
+        pvColLeer(c).forEach(x => { if (!x.nube || (m[x.id] && (x.mod || 0) > (m[x.id].mod || 0))) m[x.id] = x; });
+        return pvColEscribir(c, Object.values(m));
+    } catch(e) { return false; }
+}
+function pvColNum(c) { return pvColLeer(c).reduce((a, x) => Math.max(a, +x.n || 0), 0) + 1; }
+const _pvNum = n => 'N° ' + String(n).padStart(4, '0'), _pvS = v => 'S/ ' + (+v || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const _pvR2 = v => Math.round((+v || 0) * 100) / 100;
+const _pvFh = ts => { const d = new Date(ts), z = x => String(x).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(); };
+const _pvHr = ts => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const _pvIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const _pvDmy = s => s ? s.split('-').reverse().join('/') : '';
+const _pvV = id => String((document.getElementById(id) || {}).value || '').trim();
+const PV_PAGOS = ['EFECTIVO', 'YAPE', 'PLIN', 'TARJETA', 'TRANSFERENCIA'];
+function _pvPuedeBorrar(x) { return !syActivo() || sySes.r === 'admin' || x.uid === sySes.id; }
+
+// ── Combos con precio de "lleva 3" (igual que en Consultar precio): se reparte en grupos de 3 y de 2 al menor total ──
+function tkRepartoCombo(n, c2, c3, u) {
+    let mejor = null;
+    for (let t = 0; t * 3 <= n; t++) for (let d = 0; t * 3 + d * 2 <= n; d++) { const s = n - t * 3 - d * 2, tot = t * 3 * c3 + d * 2 * c2 + s * u; if (!mejor || tot < mejor.tot - 0.001) mejor = { t, d, tot }; }
+    return mejor;
+}
+
+// ── Pantalla de Tickets ──
+let pvTk = { tipo: 'sep', ed: null }, _pvTkVer = null, _pvImp = null;
+const _pvTkFirma = () => JSON.stringify([ticketItems, tkPreciosManuales, tk50OffActivo]);
+function pvTkTipo(t) {
+    pvTk.tipo = t; const v = document.getElementById('vista-ticket'); if (!v) return;
+    v.classList.toggle('tkt-con', t === 'con');
+    v.querySelectorAll('.tkt-tipos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
+    pvTkTotales(); if (modoActual === 'ticket') setTimeout(pvTkFoco, 250);
+}
+// Total, cantidad y líneas del ticket abierto. Al editar sin cambiar prendas se respeta el precio ya acordado con el cliente.
+function pvTkDatos() {
+    if (pvTk.tipo === 'con') return { tot: _pvR2(_pvV('tkt-monto')), cant: parseInt(_pvV('tkt-cant'), 10) || 0, lineas: [] };
+    if (pvTk.ed && pvTk.ed.tipo === 'sep' && pvTk.firma === _pvTkFirma()) return { tot: pvTk.ed.tot, cant: pvTk.ed.cant, lineas: pvTk.ed.lineas, fijo: true };
+    const l = Object.keys(ticketItems).length ? tkLineasActual : [];
+    return { tot: _pvR2(l.reduce((a, x) => a + x.s, 0)), cant: l.reduce((a, x) => a + x.c, 0), lineas: l };
+}
+function pvTkTotales() {
+    const d = pvTkDatos(), t = document.getElementById('tk-total'), n = document.getElementById('tk-total-items'); if (!t) return;
+    t.textContent = d.tot.toFixed(2); n.textContent = d.cant;
+    const e = document.getElementById('tkt-edit'); e.style.display = pvTk.ed ? '' : 'none';
+    if (pvTk.ed) e.firstElementChild.textContent = 'Editando ' + _pvNum(pvTk.ed.n) + (d.fijo ? ' · se respeta el precio acordado' : '');
+    pvTkSaldo();
+}
+{ const _r = tkRender; tkRender = function() { const r = _r.apply(this, arguments); if (!Object.keys(ticketItems).length) tkLineasActual = []; pvTkTotales(); return r; }; }
+// Avisa si se separa más de lo que figura en el stock (no lo impide: el stock puede estar atrasado)
+{
+    const _a = tkAgregar;
+    tkAgregar = function(key) {
+        const r = _a.apply(this, arguments);
+        try { const n = ticketItems[key], d = key.length === 13 && csStockDB[tkModeloBase(key)], c = d && (d.colors || []).find(x => x.code === key.substring(8, 11));
+            if (n && d) { const st = c ? +c.total || 0 : 0; if (n > st) showToast(st ? '⚠️ En stock solo figuran ' + st + ' de este color' : '⚠️ Este color figura sin stock', '#E65100', 3000); } } catch(e) {}
+        return r;
+    };
+}
+function pvTkLimpiar() {
+    ticketItems = {}; tkPreciosManuales = {}; pvTk.ed = null; pvTk.firma = '';
+    ['tkt-cant', 'tkt-det', 'tkt-monto', 'tkt-cli', 'tkt-dni', 'tkt-cel', 'tkt-hasta', 'tkt-deja'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+    const p = document.getElementById('tkt-pago'); if (p) p.value = 'EFECTIVO';
+    tkRender();
+}
+tkNuevoTicket = function() {
+    if (!pvTk.ed && !Object.keys(ticketItems).length && !_pvV('tkt-cant') && !_pvV('tkt-det') && !_pvV('tkt-monto')) return;
+    mostrarConfirmDoble(pvTk.ed ? '¿Dejar de editar?' : '¿Borrar lo escaneado?', pvTk.ed ? 'El ticket guardado queda como estaba.' : 'Este ticket todavía no está guardado.', pvTk.ed ? 'SÍ, SALIR' : '🗑️ SÍ, BORRAR', pvTkLimpiar, 'Cancelar', () => {});
+};
+function _pvTkCampos() {
+    const f = (id, l, x) => '<label class="tkt-f"><span>' + l + '</span><input id="' + id + '" autocomplete="off" ' + (x || '') + '></label>';
+    return '<div class="tkt-2">' + f('tkt-dni', 'DNI', 'inputmode="numeric" maxlength="11" oninput="pvTkDni()"') + f('tkt-cel', 'Celular', 'inputmode="tel" maxlength="15"') + '</div>'
+        + f('tkt-cli', 'Cliente', 'maxlength="80"') + '<div id="tkt-dnitx" class="tkt-ay" aria-live="polite"></div>'
+        + '<div class="tkt-2">' + f('tkt-vend', 'Vendedor', 'maxlength="40" list="tkt-vends"') + f('tkt-caja', 'Caja (opcional)', 'maxlength="10"') + '</div><datalist id="tkt-vends"></datalist>'
+        + f('tkt-hasta', '<b id="tkt-hastal"></b>', 'type="date"') + '<div class="tkt-dias">' + [7, 15, 30].map(d => '<button type="button" onclick="pvTkDias(' + d + ')">' + d + ' días</button>').join('') + '</div>'
+        + '<div class="tkt-2">' + f('tkt-deja', 'Adelanto S/', 'type="number" min="0" step="0.01" inputmode="decimal" oninput="pvTkSaldo()"')
+        + '<label class="tkt-f"><span>Forma de pago</span><select id="tkt-pago">' + PV_PAGOS.map(p => '<option>' + p + '</option>').join('') + '</select></label></div>'
+        + '<div id="tkt-saldo"></div><button type="button" class="tkt-ok" onclick="pvTkGuardar()">GUARDAR TICKET</button>';
+}
+function pvTkContinuar() {
+    const d = pvTkDatos();
+    if (pvTk.tipo === 'con') {
+        if (!(d.cant > 0) || !_pvV('tkt-det')) return showToast('⚠️ Escribe la cantidad de prendas y el detalle del pedido', '#B71C1C', 3000);
+        if (!(d.tot > 0)) return showToast('⚠️ Escribe el monto total del pedido', '#B71C1C', 3000);
+    } else {
+        if (!d.lineas.length) return showToast('⚠️ Escanea o busca al menos una prenda', '#B71C1C', 3000);
+        if (d.lineas.some(x => !(x.s > 0))) return showToast('⚠️ Hay una prenda sin precio: tócala y escribe el precio', '#B71C1C', 3500);
+    }
+    const b = pvPantalla('pv-tkt', '', '#E53935'), e = pvTk.ed;
+    if (!b.querySelector('#tkt-cli')) b.innerHTML = '<div class="tkt-hoja">' + _pvTkCampos() + '</div>';
+    document.querySelector('#pv-tkt .pv-tit').textContent = pvTk.tipo === 'con' ? 'DATOS DEL CONTRATO' : 'DATOS DE LA SEPARACIÓN';
+    document.getElementById('tkt-hastal').textContent = pvTk.tipo === 'con' ? 'Fecha de entrega' : 'Separado hasta';
+    const v = document.getElementById('tkt-vend'); if (!v.value) v.value = (e && e.v) || pUsuarioActual() || '';
+    document.getElementById('tkt-vends').innerHTML = Object.values(syUsuarios || {}).filter(u => u && u.n).map(u => '<option value="' + syEsc(u.n) + '">').join('');
+    pvTkSaldo();
+}
+function pvTkDias(n) { const d = new Date(); d.setDate(d.getDate() + n); document.getElementById('tkt-hasta').value = _pvIso(d); }
+function pvTkSaldo() {
+    const e = document.getElementById('tkt-saldo'); if (!e) return;
+    const t = pvTkDatos().tot, a = _pvR2(_pvV('tkt-deja')), s = _pvR2(t - a);
+    e.innerHTML = '<div><span>Total</span><b>' + _pvS(t) + '</b></div><div class="' + (s > 0 ? 'debe' : 'ok') + '"><span>' + (s < 0 ? 'Vuelto' : s > 0 ? 'Saldo' : 'Pagado') + '</span><b>' + _pvS(Math.abs(s)) + '</b></div>';
+}
+function pvTkDni() {
+    const d = _pvV('tkt-dni'), t = document.getElementById('tkt-dnitx'); t.textContent = ''; if (d.length < 8) return;
+    const x = pvColLeer('sep').filter(y => y.dni === d).sort((a, b) => b.ts - a.ts)[0]; if (!x) return;
+    if (x.cli) document.getElementById('tkt-cli').value = x.cli; if (x.cel) document.getElementById('tkt-cel').value = x.cel;
+    t.textContent = 'Cliente conocido: ya se llenaron sus datos';
+}
+let _pvTkGuardando = false;
+async function pvTkGuardar() {
+    if (_pvTkGuardando) return;
+    const d = pvTkDatos(), deja = _pvR2(_pvV('tkt-deja')), e = pvTk.ed;
+    if (!_pvV('tkt-cli')) return showToast('⚠️ Escribe el nombre del cliente', '#B71C1C', 3000);
+    if (deja < 0) return showToast('⚠️ El adelanto no puede ser negativo', '#B71C1C', 3000);
+    if (deja > d.tot) return showToast('⚠️ El adelanto es mayor que el total (' + _pvS(d.tot) + ')', '#B71C1C', 3500);
+    if (!_pvV('tkt-hasta')) return showToast('⚠️ Elige la fecha', '#B71C1C', 3000);
+    _pvTkGuardando = true;
+    try {
+        if (!e && syActivo() && navigator.onLine) await Promise.race([pvColTraer('sep'), new Promise(r => setTimeout(r, 3000))]);   // para que el número no se repita entre celulares
+        const x = { id: e ? e.id : syId('s'), n: e ? e.n : pvColNum('sep'), tipo: pvTk.tipo, ts: e ? e.ts : Date.now(), v: _pvV('tkt-vend'), caja: _pvV('tkt-caja'), cli: _pvV('tkt-cli').toUpperCase(), dni: _pvV('tkt-dni'), cel: _pvV('tkt-cel'),
+            hasta: _pvV('tkt-hasta'), pago: _pvV('tkt-pago'), deja, tot: d.tot, cant: d.cant, lineas: JSON.parse(JSON.stringify(d.lineas)),
+            items: pvTk.tipo === 'con' ? {} : Object.assign({}, ticketItems), man: Object.assign({}, tkPreciosManuales), det: pvTk.tipo === 'con' ? _pvV('tkt-det') : '',
+            uid: e ? e.uid || '' : syActivo() ? sySes.id : '' };
+        if (!pvColPoner('sep', x)) return;
+        pvCerrar('pv-tkt'); pvTkLimpiar(); showToast('✅ Ticket ' + _pvNum(x.n) + ' guardado', '#2E7D32'); pvImpAbrir('sep', x); if (document.activeElement) document.activeElement.blur();
+    } finally { _pvTkGuardando = false; }
+}
+document.addEventListener('keydown', e => {   // Ctrl + G: continuar / guardar
+    if (!e.ctrlKey || e.altKey || String(e.key).toLowerCase() !== 'g' || modoActual !== 'ticket') return; e.preventDefault();
+    const a = id => { const m = document.getElementById(id); return m && m.style.display === 'flex'; };
+    if (a('pv-imp') || a('pv-tkts')) return; if (a('pv-tkt')) pvTkGuardar(); else pvTkContinuar();
+});
+
+// Como en la app anterior: se pistolea en el mismo buscador; Enter pasa al siguiente campo, y en la vista previa imprime
+const _pvTkCod = v => { v = String(v || '').trim().toUpperCase(); return /^[A-Z0-9]{13,}$/.test(v) && (csStockDB[v.substring(1, 8)] || csPreciosDB[v.substring(1, 8)] || csPromoColorDB[v.substring(0, 11)]) ? v.substring(0, 13) : ''; };
+function pvTkFoco() { const i = document.getElementById('tk-name-search'); if (i && pvTk.tipo === 'sep' && matchMedia('(pointer:fine)').matches && !(document.getElementById('tk-scan-wrap') || {}).offsetParent) i.focus(); }
+let _pvTkPist = null;
+function _pvTkLeer(i) { clearTimeout(_pvTkPist); const c = _pvTkCod(i.value); if (!c) return false; i.value = ''; tkBuscarPorNombre(''); tkAgregar(csPromoColorDB[c.substring(0, 11)] ? c.substring(0, 11) : c); i.focus(); return true; }
+document.addEventListener('input', e => { if (e.target.id !== 'tk-name-search') return; clearTimeout(_pvTkPist); if (_pvTkCod(e.target.value)) _pvTkPist = setTimeout(() => _pvTkLeer(e.target), 120); });
+document.addEventListener('keydown', e => {
+    const t = e.target, abierta = i => { const m = document.getElementById(i); return m && m.style.display === 'flex'; };
+    if (e.key === 'F3' && modoActual === 'ticket' && !abierta('pv-tkt') && !abierta('pv-tkts') && !abierta('pv-imp')) { e.preventDefault(); const i = document.getElementById('tk-name-search'); if (pvTk.tipo === 'sep') i.focus(); return; }
+    if (e.key !== 'Enter' || e.repeat) return;
+    if (abierta('pv-imp')) { if (t.tagName !== 'BUTTON' && !abierta('modal-pedir-texto')) { e.preventDefault(); pvImprimir(); } return; }
+    if (t.id === 'tk-name-search') {
+        e.preventDefault(); if (_pvTkLeer(t)) return; const q = t.value.trim().toUpperCase(); if (!q) return;
+        if (/^[A-Z0-9]{13,}$/.test(q)) { t.value = ''; tkBuscarPorNombre(''); return showToast('⚠️ Código no encontrado: ' + q, '#c62828', 3000); }
+        const L = csStockDB[q] || csPreciosDB[q] ? [q] : Object.keys(csStockDB).filter(c => c.includes(q) || String(csStockDB[c].desc || '').toUpperCase().includes(q));
+        if (L.length === 1) { t.value = ''; tkBuscarPorNombre(''); tkAgregar(L[0]); t.focus(); } return;
+    }
+    if (t.closest && t.closest('#pv-tkt, #pv-recibos') && /^(INPUT|SELECT)$/.test(t.tagName) && t.id !== 'rec-q') { e.preventDefault(); const C = [...t.closest('.tkt-hoja').querySelectorAll('input:not(#rec-q), select, textarea, .tkt-ok')], n = C[C.indexOf(t) + 1]; if (n) n.focus(); }
+});
+
+// ── Tickets guardados ──
+let _pvTkQ = '', _pvTkF = 'debe';
+const _pvSaldo = x => _pvR2(x.tot - x.deja), _pvVence = x => _pvSaldo(x) > 0 && x.hasta && x.hasta < _pvIso(new Date());
+function pvTkLista() {
+    if (!pVendPuede('ticket')) return syDenegar();
+    const b = pvPantalla('pv-tkts', 'TICKETS GUARDADOS', '#E53935');
+    b.innerHTML = '<div class="tkt-hoja"><div class="tkt-tipos">' + [['debe', 'Con saldo'], ['vence', 'Vencidos'], ['todo', 'Todos']].map(([k, t]) => '<button type="button" data-t="' + k + '" onclick="_pvTkF=\'' + k + '\';pvTkListaPintar()">' + t + '</button>').join('') + '</div>'
+        + '<input id="tkt-q" class="tkt-q" placeholder="Buscar por cliente, DNI o número" autocomplete="off" oninput="_pvTkQ=this.value;pvTkListaPintar()"><div id="tkt-l"></div></div>';
+    document.getElementById('tkt-q').value = _pvTkQ; pvTkListaPintar();
+    return pvColTraer('sep').then(ok => { if (ok) pvTkListaPintar(); });
+}
+function pvTkListaPintar() {
+    const c = document.getElementById('tkt-l'); if (!c) return;
+    document.querySelectorAll('#pv-tkts .tkt-tipos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === _pvTkF ? 'true' : 'false'));
+    const q = _pvTkQ.trim().toUpperCase(), L = pvColLeer('sep').filter(x => (_pvTkF === 'todo' || (_pvTkF === 'vence' ? _pvVence(x) : _pvSaldo(x) > 0)) && (!q || [x.cli, x.dni, x.cel, x.n].some(v => String(v || '').toUpperCase().includes(q)))).sort((a, b) => b.ts - a.ts);
+    c.innerHTML = (L.length ? '<div class="tkt-ay">' + L.length + (L.length === 1 ? ' ticket' : ' tickets') + ' · por cobrar ' + _pvS(L.reduce((a, x) => a + Math.max(0, _pvSaldo(x)), 0)) + '</div>' : '<div class="tkt-v">No hay tickets aquí.</div>')
+        + L.slice(0, 200).map(x => { const s = _pvSaldo(x), v = _pvVence(x); return '<div class="tkt-c"><div class="tkt-cab"><b>' + syEsc(x.cli) + '</b><span class="tkt-e ' + (s <= 0 ? 'ok' : v ? 'mal' : '') + '">' + (s <= 0 ? 'Pagado' : v ? 'Vencido' : x.tipo === 'con' ? 'Contrato' : 'Separado') + '</span></div>'
+            + '<div class="tkt-s">' + _pvNum(x.n) + (x.tipo === 'con' ? ' · Contrato' : '') + ' · ' + _pvFh(x.ts) + ' · ' + x.cant + (x.cant === 1 ? ' prenda' : ' prendas') + (x.v ? ' · ' + syEsc(x.v) : '') + '<br>' + (x.tipo === 'con' ? 'Entrega: ' : 'Hasta: ') + _pvDmy(x.hasta) + (x.cel ? ' · ' + syEsc(x.cel) : '') + '</div>'
+            + '<div class="tkt-m"><span>Total <b>' + _pvS(x.tot) + '</b></span><span>Dejó <b>' + _pvS(x.deja) + '</b></span><span>Saldo <b>' + _pvS(Math.max(0, s)) + '</b></span></div>'
+            + '<div class="tkt-b"><button type="button" onclick="pvTkVer(\'' + x.id + '\')">Ver</button>' + (s > 0 ? '<button type="button" class="p" onclick="pvTkPago(\'' + x.id + '\')">Registrar pago</button>' : '') + '<button type="button" onclick="pvTkEditar(\'' + x.id + '\')">Editar</button>' + (_pvPuedeBorrar(x) ? '<button type="button" class="d" onclick="pvTkBorrar(\'' + x.id + '\')">Eliminar</button>' : '') + '</div></div>'; }).join('');
+}
+const _pvTkDe = id => pvColLeer('sep').find(x => x.id === id);
+function pvTkVer(id) { const x = _pvTkDe(id); if (x) pvImpAbrir('sep', x); }
+function pvTkPago(id) {
+    const x = _pvTkDe(id); if (!x) return; const s = _pvSaldo(x);
+    pPedirTexto('Registrar pago', x.cli + ' · saldo ' + _pvS(s) + '. ¿Cuánto paga ahora?', s.toFixed(2), v => {
+        if (v === null) return; const m = _pvR2(String(v).replace(',', '.')), y = _pvTkDe(id); if (!y) return;
+        if (!(m > 0) || m > _pvSaldo(y)) return showToast('⚠️ El pago debe ser mayor que 0 y no pasar del saldo', '#B71C1C', 3500);
+        y.deja = _pvR2(y.deja + m); (y.pagos = y.pagos || []).push({ ts: Date.now(), m, u: pUsuarioActual() || '' }); if (!pvColPoner('sep', y)) return;
+        showToast(_pvSaldo(y) > 0 ? '✅ Pago registrado. Queda ' + _pvS(_pvSaldo(y)) : '✅ Pagado completo', '#2E7D32'); pvTkListaPintar(); pvImpAbrir('sep', y);
+    });
+}
+function pvTkEditar(id) {
+    const x = _pvTkDe(id); if (!x) return;
+    const ir = () => {
+        pvTkLimpiar(); pvCerrar('pv-tkts'); ticketItems = Object.assign({}, x.items || {}); tkPreciosManuales = Object.assign({}, x.man || {});
+        pvTk.ed = x; pvTk.firma = _pvTkFirma(); pvTkTipo(x.tipo); const p = (i, v) => { document.getElementById(i).value = v || ''; };
+        if (x.tipo === 'con') { p('tkt-cant', x.cant); p('tkt-det', x.det); p('tkt-monto', x.tot); }
+        tkRender(); pvTkContinuar();
+        p('tkt-cli', x.cli); p('tkt-dni', x.dni); p('tkt-cel', x.cel); p('tkt-vend', x.v); p('tkt-caja', x.caja); p('tkt-hasta', x.hasta); p('tkt-deja', x.deja); p('tkt-pago', x.pago || 'EFECTIVO'); pvTkSaldo();
+    };
+    if (!pvTk.ed && Object.keys(ticketItems).length) mostrarConfirm('Editar ' + _pvNum(x.n), 'Lo que escaneaste ahora y no guardaste se perderá. ¿Continuar?', ir); else ir();
+}
+function pvTkBorrar(id) { const x = _pvTkDe(id); if (!x) return; mostrarConfirm('¿Eliminar ' + _pvNum(x.n) + '?', x.cli + ' · ' + _pvS(x.tot) + '. No se puede deshacer.', () => { if (pvTk.ed && pvTk.ed.id === id) pvTkLimpiar(); pvColQuitar('sep', id); pvTkListaPintar(); }); }
+
+// ── Papel (80 mm): arriba solo dice TICKET ──
+function pvTkPapel(x) {
+    const f = (a, b, c) => '<div class="i-f' + (c ? ' ' + c : '') + '"><span>' + a + '</span><span>' + b + '</span></div>', l = '<div class="i-l"></div>', con = x.tipo === 'con', s = _pvSaldo(x);
+    return '<div class="i-t">TICKET</div><div class="i-c">' + _pvNum(x.n) + '</div>' + l + f('Fecha', _pvFh(x.ts) + ' ' + _pvHr(x.ts)) + (x.v ? f('Atendió', syEsc(x.v)) : '') + (x.caja ? f('Caja', syEsc(x.caja)) : '') + l
+        + f('Cliente', syEsc(x.cli)) + (x.dni ? f('DNI', syEsc(x.dni)) : '') + (x.cel ? f('Celular', syEsc(x.cel)) : '') + l
+        + (con ? '<div class="i-d"><b>Pedido: ' + x.cant + (x.cant === 1 ? ' prenda' : ' prendas') + '</b><br>' + syEsc(x.det).replace(/\n/g, '<br>') + '</div>'
+            : (x.lineas || []).map(i => '<div class="i-d">' + syEsc(i.d) + '<br>' + syEsc(i.k) + '</div>' + f(Math.abs(_pvR2(i.s / i.c) * i.c - i.s) < 0.005 ? i.c + ' x ' + (i.s / i.c).toFixed(2) : i.c + ' prendas (promo)', i.s.toFixed(2))).join('') + f('Prendas', x.cant)) + l
+        + f('TOTAL', _pvS(x.tot), 'i-g') + f('Adelanto', _pvS(x.deja)) + (s > 0 ? f('SALDO', _pvS(s), 'i-g') : f('PAGADO', '', 'i-g')) + f('Pago', syEsc(x.pago || 'EFECTIVO')) + l
+        + (x.hasta ? '<div class="i-c i-g">' + (con ? 'ENTREGA' : 'SEPARADO HASTA') + ': ' + _pvDmy(x.hasta) + '</div>' : '')
+        + '<div class="i-c">' + (con ? 'El adelanto no es reembolsable. El saldo se cancela contra entrega del pedido.' : 'No se aceptan cambios de prendas separadas. Si pasa la fecha acordada, la prenda será puesta a la venta.') + '</div>'
+        + l + '<div class="i-c i-p">Control interno. No es comprobante de pago.</div>';
+}
+function pvImpAbrir(c, x) {
+    _pvImp = { c, x }; const b = pvPantalla('pv-imp', (c === 'rec' ? 'RECIBO ' : 'TICKET ') + _pvNum(x.n), '#E53935');
+    document.getElementById('pv-imp').style.zIndex = 9060;   // siempre encima de la lista desde donde se abre
+    b.innerHTML = '<div class="tkt-hoja"><div class="tkt-b"><button type="button" class="p" onclick="pvImprimir()">Imprimir</button><button type="button" onclick="pvPdf(this)">PDF / compartir</button></div><div class="pv-papel">' + (c === 'rec' ? pvRecPapel(x) : pvTkPapel(x)) + '</div></div>'; b.scrollTop = 0;
+}
+function pvImpLimpiar() { document.body.classList.remove('pv-imprimiendo'); ['pv-print', 'pv-print-st'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); }
+window.addEventListener('afterprint', pvImpLimpiar);
+function pvImprimir() {
+    if (!_pvImp) return; pvImpLimpiar();
+    const d = document.createElement('div'); d.id = 'pv-print'; d.className = 'pv-papel'; d.innerHTML = document.querySelector('#pv-imp .pv-papel').innerHTML; document.body.appendChild(d);
+    const s = document.createElement('style'); s.id = 'pv-print-st'; s.textContent = '@page{size:80mm auto;margin:2mm}@media print{html,html body{background:#fff !important;height:auto !important;min-height:0 !important;overflow:visible !important;position:static !important;display:block !important;margin:0 !important;padding:0 !important}html body.pv-imprimiendo > *:not(#pv-print){display:none !important}html body #pv-print{display:block !important;width:74mm;margin:0;padding:0;border:0;box-shadow:none}}'; document.head.appendChild(s);
+    document.body.classList.add('pv-imprimiendo'); setTimeout(() => window.print(), 150);
+}
+function _pvLib(url, ok) { return ok() ? Promise.resolve() : new Promise((r, j) => { const s = document.createElement('script'); s.src = url; s.onload = () => ok() ? r() : j(new Error('lib')); s.onerror = () => { s.remove(); j(new Error('lib')); }; document.head.appendChild(s); }); }
+async function pvPdf(b) {
+    if (!_pvImp || b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
+    try {
+        const U = 'https://cdnjs.cloudflare.com/ajax/libs/';
+        await Promise.all([_pvLib(U + 'html2canvas/1.4.1/html2canvas.min.js', () => window.html2canvas), _pvLib(U + 'jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf)]);
+        const cv = await html2canvas(document.querySelector('#pv-imp .pv-papel'), { scale: 2, backgroundColor: '#ffffff' }), w = 80, h = cv.height * w / cv.width;
+        const pdf = new jspdf.jsPDF({ unit: 'mm', format: [w, Math.max(h, w + 1)] }); pdf.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, w, h);
+        const n = (_pvImp.c === 'rec' ? 'RECIBO_' : 'TICKET_') + String(_pvImp.x.n).padStart(4, '0') + '.pdf', f = new File([pdf.output('blob')], n, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [f], title: n }); } catch(e) { if (e.name !== 'AbortError') pdf.save(n); } } else pdf.save(n);
+    } catch(e) { showToast(e.message === 'lib' ? '⚠️ Para hacer el PDF la primera vez necesitas internet. También puedes usar Imprimir.' : '❌ No se pudo hacer el PDF: ' + e.message, '#B71C1C', 4500); }
+    b.disabled = false; b.textContent = t;
+}
+
+// ── RECIBOS ──
+function pvLetras(v) {
+    const U = ['', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ', 'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE', 'VEINTE', 'VEINTIUNO', 'VEINTIDÓS', 'VEINTITRÉS', 'VEINTICUATRO', 'VEINTICINCO', 'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE'],
+        D = ['', '', '', 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'], C = ['', 'CIENTO', 'DOSCIENTOS', 'TRESCIENTOS', 'CUATROCIENTOS', 'QUINIENTOS', 'SEISCIENTOS', 'SETECIENTOS', 'OCHOCIENTOS', 'NOVECIENTOS'];
+    const cen = n => n < 30 ? U[n] : n < 100 ? D[n / 10 | 0] + (n % 10 ? ' Y ' + U[n % 10] : '') : n === 100 ? 'CIEN' : (C[n / 100 | 0] + ' ' + cen(n % 100)).trim();
+    const ap = s => s.replace(/VEINTIUNO$/, 'VEINTIÚN').replace(/UNO$/, 'UN');
+    const c = Math.round((+v || 0) * 100), e = Math.floor(c / 100), M = e / 1e6 | 0, m = (e % 1e6) / 1000 | 0, r = e % 1000;
+    const t = [M ? (M === 1 ? 'UN MILLÓN' : ap(cen(M)) + ' MILLONES') : '', m ? (m === 1 ? 'MIL' : ap(cen(m)) + ' MIL') : '', cen(r)].filter(Boolean).join(' ') || 'CERO';
+    return t + ' CON ' + String(c % 100).padStart(2, '0') + '/100 SOLES';
+}
+let _pvRecEd = null, _pvRecQ = '';
+function pvRecAbrir() {
+    if (!pVendPuede('rec')) return syDenegar();
+    const f = (id, l, x) => '<label class="tkt-f"><span>' + l + '</span><input id="' + id + '" autocomplete="off" ' + (x || '') + '></label>';
+    const b = pvPantalla('pv-recibos', 'RECIBOS', '#E53935');
+    b.innerHTML = '<div class="tkt-hoja"><div class="tkt-c"><div class="tkt-cab"><b id="rec-tit"></b></div>' + f('rec-de', 'Recibí de', 'maxlength="100" list="rec-ps" onchange="pvRecPersona(this,\'\')"') + f('rec-monto', 'Monto S/', 'type="number" min="0" step="0.01" inputmode="decimal" oninput="pvRecLetras()"') + '<div id="rec-letras" class="tkt-ay" aria-live="polite"></div>'
+        + '<label class="tkt-f"><span>Concepto</span><textarea id="rec-con" rows="2" maxlength="300"></textarea></label>' + f('rec-firma', 'Firma: nombre completo', 'maxlength="100" list="rec-ps" onchange="pvRecPersona(this,\'rec-dni\')"') + '<div class="tkt-2">' + f('rec-dni', 'DNI o RUC', 'inputmode="numeric" maxlength="11"') + f('rec-fecha', 'Fecha', 'type="date"') + '</div>'
+        + '<label class="tkt-f"><span>Forma de pago</span><select id="rec-pago">' + ['EFECTIVO', 'TRANSFERENCIA', 'YAPE/PLIN', 'CHEQUE', 'DEPÓSITO'].map(p => '<option>' + p + '</option>').join('') + '</select></label><datalist id="rec-ps"></datalist>'
+        + '<button type="button" class="tkt-ok" onclick="pvRecGuardar()">GUARDAR RECIBO</button><div class="tkt-b"><button type="button" onclick="pvRecNuevo()">Limpiar</button></div></div>'
+        + '<input id="rec-q" class="tkt-q" placeholder="Buscar recibo por nombre, concepto o número" autocomplete="off" oninput="_pvRecQ=this.value;pvRecPintar()"><div id="rec-l"></div></div>';
+    _pvRecQ = ''; pvRecNuevo(); return pvColTraer('rec').then(ok => { if (ok) { pvRecPintar(); if (!_pvRecEd) pvRecTit(); } });
+}
+function pvRecTit() { document.getElementById('rec-tit').textContent = _pvRecEd ? 'Editando recibo ' + _pvNum(_pvRecEd.n) : 'Nuevo recibo ' + _pvNum(pvColNum('rec')); }
+function pvRecLetras() { const v = +_pvV('rec-monto'); document.getElementById('rec-letras').textContent = v > 0 ? pvLetras(v) : ''; }
+function pvRecPoner(x) { [['rec-de', x.de], ['rec-monto', x.monto], ['rec-con', x.con], ['rec-firma', x.firma], ['rec-dni', x.dni], ['rec-fecha', x.fecha], ['rec-pago', x.pago || 'EFECTIVO']].forEach(([i, v]) => { document.getElementById(i).value = v || ''; }); pvRecLetras(); pvRecTit(); pvRecPintar(); }
+function pvRecNuevo() { _pvRecEd = null; const u = pvColLeer('rec').sort((a, b) => b.ts - a.ts)[0]; pvRecPoner({ de: u ? u.de : '', fecha: _pvIso(new Date()) }); }
+function _pvRecPersonas() { const m = {}; pvColLeer('rec').sort((a, b) => a.ts - b.ts).forEach(x => { if (x.de && !m[x.de]) m[x.de] = ''; if (x.firma) m[x.firma] = x.dni || ''; }); return m; }
+function pvRecPersona(i, d) { i.value = i.value.trim().toUpperCase(); const x = _pvRecPersonas()[i.value]; if (d && x) document.getElementById(d).value = x; }
+function pvRecPintar() {
+    const c = document.getElementById('rec-l'); if (!c) return; const T = pvColLeer('rec'), q = _pvRecQ.trim().toUpperCase();
+    document.getElementById('rec-ps').innerHTML = Object.keys(_pvRecPersonas()).map(n => '<option value="' + syEsc(n) + '">').join('');
+    const L = T.filter(x => !q || [x.de, x.firma, x.con, x.n].some(v => String(v || '').toUpperCase().includes(q))).sort((a, b) => b.ts - a.ts);
+    c.innerHTML = (L.length ? '<div class="tkt-ay">' + L.length + (L.length === 1 ? ' recibo' : ' recibos') + ' · ' + _pvS(L.reduce((a, x) => a + (+x.monto || 0), 0)) + '</div>' : '<div class="tkt-v">' + (q ? 'Ningún recibo coincide.' : 'Aún no hay recibos guardados.') + '</div>')
+        + L.slice(0, 200).map(x => '<div class="tkt-c"><div class="tkt-cab"><b>' + syEsc(x.firma) + '</b><b>' + _pvS(x.monto) + '</b></div><div class="tkt-s">' + _pvNum(x.n) + ' · ' + _pvDmy(x.fecha) + ' · ' + syEsc(x.pago) + '<br>De: ' + syEsc(x.de) + '<br>' + syEsc(x.con) + '</div><div class="tkt-b"><button type="button" onclick="pvRecVer(\'' + x.id + '\')">Ver</button><button type="button" onclick="pvRecEditar(\'' + x.id + '\')">Editar</button>' + (_pvPuedeBorrar(x) ? '<button type="button" class="d" onclick="pvRecBorrar(\'' + x.id + '\')">Eliminar</button>' : '') + '</div></div>').join('');
+}
+const _pvRecDe = id => pvColLeer('rec').find(x => x.id === id);
+function pvRecVer(id) { const x = _pvRecDe(id); if (x) pvImpAbrir('rec', x); }
+function pvRecEditar(id) { const x = _pvRecDe(id); if (!x) return; _pvRecEd = x; pvRecPoner(x); document.querySelector('#pv-recibos .pv-body').scrollTop = 0; }
+function pvRecBorrar(id) { const x = _pvRecDe(id); if (!x) return; mostrarConfirm('¿Eliminar recibo ' + _pvNum(x.n) + '?', x.firma + ' · ' + _pvS(x.monto) + '. No se puede deshacer.', () => { if (_pvRecEd && _pvRecEd.id === id) pvRecNuevo(); pvColQuitar('rec', id); pvRecPintar(); pvRecTit(); }); }
+let _pvRecG = false;
+async function pvRecGuardar() {
+    if (_pvRecG) return; const m = _pvR2(_pvV('rec-monto')), e = _pvRecEd;
+    const falta = [['rec-de', 'de quién se recibe'], ['rec-con', 'el concepto'], ['rec-firma', 'el nombre de quien firma'], ['rec-dni', 'el DNI o RUC'], ['rec-fecha', 'la fecha']].find(([i]) => !_pvV(i));
+    if (!(m > 0)) return showToast('⚠️ Escribe el monto', '#B71C1C', 3000); if (falta) return showToast('⚠️ Falta ' + falta[1], '#B71C1C', 3000);
+    _pvRecG = true;
+    try {
+        const M = i => _pvV(i).toUpperCase(), x = { de: M('rec-de'), monto: m, con: M('rec-con'), firma: M('rec-firma'), dni: _pvV('rec-dni'), fecha: _pvV('rec-fecha'), pago: _pvV('rec-pago') };
+        if (!e && syActivo() && navigator.onLine) await Promise.race([pvColTraer('rec'), new Promise(r => setTimeout(r, 3000))]);
+        Object.assign(x, { id: e ? e.id : syId('r'), n: e ? e.n : pvColNum('rec'), ts: e ? e.ts : Date.now(), uid: e ? e.uid || '' : syActivo() ? sySes.id : '' });
+        if (!pvColPoner('rec', x)) return; pvRecNuevo(); showToast('✅ Recibo ' + _pvNum(x.n) + ' guardado', '#2E7D32'); pvImpAbrir('rec', x);
+    } finally { _pvRecG = false; }
+}
+function pvRecPapel(x) {
+    const l = '<div class="i-l"></div>', f = (a, b, c) => '<div class="i-f' + (c ? ' ' + c : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
+    return '<div class="i-t">RECIBO DE PAGO</div><div class="i-c">' + _pvNum(x.n) + '</div>' + l + f('Fecha', _pvDmy(x.fecha)) + l + '<div class="i-d">Recibí de:<br><b>' + syEsc(x.de) + '</b></div>' + l + f('MONTO', _pvS(x.monto), 'i-g') + '<div class="i-d">Son: ' + pvLetras(x.monto) + '</div>' + l
+        + '<div class="i-d">Concepto:<br><b>' + syEsc(x.con).replace(/\n/g, '<br>') + '</b></div>' + l + f('Forma de pago', syEsc(x.pago)) + '<div class="i-firma"></div><div class="i-c"><b>' + syEsc(x.firma) + '</b><br>DNI/RUC: ' + syEsc(x.dni) + '</div>';
+}
+
+// ── REPORTE DE VENTAS: Excel del sistema → ventas, boletas y prendas por vendedora y por día ──
+const PV_RV_PAL = [['FCE4D6', 'C55A11', '843C0C'], ['E2EFDA', '2E7D32', '1E7145'], ['DDEBF7', '1F4E78', '1F4E78'], ['E4DFEC', '7030A0', '4B2170'], ['FFE4EC', 'C2185B', '8E1B4B'], ['FFF2CC', '8A6100', '7F6000'], ['E0F7FA', '00727C', '006064'], ['EDE7F6', '5E35B1', '4527A0']];
+const PV_MES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SETIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+let _pvRv = null;
+function _pvRvCorto(full) { const s = String(full).trim().toUpperCase().replace(/\s+/g, ' '); if (s.includes(',')) return s.split(',')[1].trim().split(' ')[0] || s; const w = s.split(' '); return w.length >= 3 ? w[2] : w[w.length - 1]; }
+function _pvRvFecha(v) {   // {y, m (0-11), d}
+    if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.floor(v) * 864e5 - 2209161600000); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; }
+    if (v instanceof Date && !isNaN(v)) { const d = new Date(v.getTime() + 60000); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; }
+    const x = String(v || '').trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/); return x ? { y: +x[3], m: +x[2] - 1, d: +x[1] } : null;
+}
+function pvRvCalcular(rows) {
+    const h = rows.findIndex(r => r && r.some(c => String(c).trim().toUpperCase() === 'VENDEDOR')); if (h < 0) throw new Error('No encontré la columna VENDEDOR en el archivo.');
+    const H = Array.from(rows[h], c => String(c == null ? '' : c).trim().toUpperCase()), [cF, cQ, cI, cV] = ['FECHA', 'CANTIDAD', 'IMPORTE', 'VENDEDOR'].map(k => H.indexOf(k));
+    if ([cF, cQ, cI, cV].some(i => i < 0)) throw new Error('Faltan columnas: se necesitan FECHA, CANTIDAD, IMPORTE y VENDEDOR.');
+    const num = v => typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')) || 0;
+    const F = rows.slice(h + 1).map(r => { const f = r && _pvRvFecha(r[cF]), v = r && String(r[cV] || '').trim().toUpperCase().replace(/\s+/g, ' '); return f && v ? { f, v, i: num(r[cI]), q: num(r[cQ]) } : null; }).filter(Boolean);
+    if (!F.length) throw new Error('No encontré ventas con fecha y vendedora.');
+    // Dos personas con el mismo nombre no se juntan: se les agrega el apellido
+    const nom = {}, rep = {}; [...new Set(F.map(x => x.v))].forEach(v => { nom[v] = _pvRvCorto(v); (rep[nom[v]] = rep[nom[v]] || []).push(v); });
+    Object.values(rep).filter(l => l.length > 1).forEach(l => l.forEach(v => { nom[v] += ' ' + v.split(' ')[0].replace(',', ''); }));
+    const data = {}, meses = new Set(); let total = 0;
+    F.forEach(x => { const mk = x.f.y + '-' + x.f.m, k = mk + '|' + x.f.d + '|' + nom[x.v], o = data[k] = data[k] || { v: 0, b: 0, p: 0 }; meses.add(mk); o.v += x.i; o.p += x.q; if (x.i > 0) o.b++; total += x.i; });
+    let ord = []; try { ord = JSON.parse(localStorage.getItem('pieers_rv_orden')) || []; } catch(e) {}
+    const S = [...new Set(Object.values(nom))].sort((a, b) => (ord.indexOf(a) < 0 ? 999 : ord.indexOf(a)) - (ord.indexOf(b) < 0 ? 999 : ord.indexOf(b)) || a.localeCompare(b));
+    return { data, sellers: S, months: [...meses].map(m => m.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]), total, count: F.length };
+}
+const _pvRvG = (R, y, m, d, s) => R.data[y + '-' + m + '|' + d + '|' + s] || { v: 0, b: 0, p: 0 }, _pvRvC = i => PV_RV_PAL[i % PV_RV_PAL.length], _pvRvD = (y, m) => new Date(y, m + 1, 0).getDate();
+function pvRvAbrir() {
+    if (!pVendPuede('ventas')) return syDenegar();
+    const b = pvPantalla('pv-ventas', 'REPORTE DE VENTAS', '#E53935');
+    if (!b.querySelector('#rv-out')) b.innerHTML = '<div class="tkt-hoja rv-hoja"><div class="tkt-c"><div class="tkt-s" style="margin:0 0 10px">Sube el Excel de ventas que exportas de tu sistema (FECHA, CANTIDAD, IMPORTE, VENDEDOR). El archivo no sale de tu equipo.</div><button type="button" class="tkt-ok" style="margin:0" onclick="document.getElementById(\'rv-file\').click()">ELEGIR EXCEL</button><input type="file" id="rv-file" accept=".xlsx,.xls" style="display:none" onchange="pvRvLeer(this.files[0]);this.value=\'\'"><div id="rv-msg" class="tkt-ay" aria-live="polite"></div></div><div id="rv-out"></div></div>';
+    try { pXlsxCargar(); } catch(e) {}
+}
+async function pvRvLeer(f) {
+    if (!f) return; const m = document.getElementById('rv-msg'); m.textContent = 'Leyendo ' + f.name + '…';
+    try {
+        try { pXlsxCargar(); } catch(e) {}
+        for (let i = 0; i < 60 && !window.XLSX; i++) await new Promise(r => setTimeout(r, 250)); if (!window.XLSX) throw new Error('No cargó el lector de Excel. Revisa tu internet y vuelve a elegir el archivo.');
+        const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); _pvRv = pvRvCalcular(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }));
+        m.textContent = 'Listo: ' + f.name; pvRvPintar();
+    } catch(e) { _pvRv = null; document.getElementById('rv-out').innerHTML = ''; m.textContent = '⚠️ ' + (e.message || 'No pude leer el archivo.'); }
+}
+function pvRvMover(i) { const S = _pvRv.sellers; if (!(i > 0)) return; [S[i - 1], S[i]] = [S[i], S[i - 1]]; try { localStorage.setItem('pieers_rv_orden', JSON.stringify(S)); } catch(e) {} pvRvPintar(); }
+function pvRvPintar() {
+    const R = _pvRv, tot = s => { const t = { v: 0, b: 0, p: 0 }; R.months.forEach(([y, m]) => { for (let d = 1; d <= 31; d++) { const o = _pvRvG(R, y, m, d, s); t.v += o.v; t.b += o.b; t.p += o.p; } }); return t; };
+    const T = R.sellers.map(tot), pr = T.reduce((a, t) => a + t.p, 0), n = x => x.v || x.b || x.p, td = o => n(o) ? '<td>' + o.v.toFixed(2) + '</td><td>' + o.b + '</td><td>' + o.p + '</td>' : '<td></td><td></td><td></td>';
+    document.getElementById('rv-out').innerHTML = '<div class="tkt-m rv-tot"><span>Venta total <b>' + _pvS(R.total) + '</b></span><span>Prendas <b>' + pr.toLocaleString('es-PE') + '</b></span><span>Comprobantes <b>' + R.count.toLocaleString('es-PE') + '</b></span></div><button type="button" class="tkt-ok" onclick="pvRvExcel()">DESCARGAR EXCEL</button>'
+        + '<div class="rv-sum">' + R.sellers.map((s, i) => '<div class="tkt-c" style="border-left:5px solid #' + _pvRvC(i)[1] + '"><div class="tkt-cab"><b>' + syEsc(s) + '</b>' + (i ? '<button type="button" class="rv-mv" aria-label="Mover ' + syEsc(s) + ' antes" onclick="pvRvMover(' + i + ')">←</button>' : '') + '</div><div class="rv-v">' + _pvS(T[i].v) + '</div><div class="tkt-s">' + T[i].b + ' boletas · ' + T[i].p + ' prendas</div></div>').join('') + '</div>'
+        + R.months.slice().reverse().map(([y, m]) => { const F = R.sellers.map(() => ({ v: 0, b: 0, p: 0 })), G = { v: 0, b: 0, p: 0 }, ac = (a, o) => { a.v += o.v; a.b += o.b; a.p += o.p; }; let c = '';
+            for (let d = 1; d <= _pvRvD(y, m); d++) { const t = { v: 0, b: 0, p: 0 }; c += '<tr><th>' + d + '</th>' + R.sellers.map((s, i) => { const o = _pvRvG(R, y, m, d, s); ac(F[i], o); ac(t, o); return td(o); }).join('') + td(t) + '</tr>'; ac(G, t); }
+            return '<h3 class="rv-h">' + PV_MES[m] + ' ' + y + '</h3><div class="rv-sc"><table class="rv-t"><thead><tr><th rowspan="2">DÍA</th>' + R.sellers.map((s, i) => '<th colspan="3" style="background:#' + _pvRvC(i)[0] + ' !important;color:#' + _pvRvC(i)[2] + ' !important">' + syEsc(s) + '</th>').join('') + '<th colspan="3">TOTAL</th></tr><tr>' + [...R.sellers, ''].map(() => '<th>VENTA</th><th>BOL</th><th>PREND</th>').join('') + '</tr></thead><tbody>' + c + '</tbody><tfoot><tr><th>Total</th>' + [...F, G].map(o => '<td>' + o.v.toFixed(2) + '</td><td>' + o.b + '</td><td>' + o.p + '</td>').join('') + '</tr></tfoot></table></div>'; }).join('')
+        + '<div class="tkt-ay">Las notas de crédito se restan de la venta y de las prendas. BOL cuenta boletas y facturas. Con ← cambias el orden de las columnas.</div>';
+}
+async function pvRvLibro(R) {
+    const wb = new ExcelJS.Workbook(), t = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: t, left: t, bottom: t, right: t }, fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } }), N = R.sellers.length, W = 2 + (N + 1) * 3;
+    R.months.forEach(([y, m]) => {
+        const ws = wb.addWorksheet(PV_MES[m] + ' ' + y, { views: [{ state: 'frozen', xSplit: 2, ySplit: 2 }] }), dias = _pvRvD(y, m), cab = (c, v, bg, fg, z) => { if (v !== null) c.value = v; c.fill = fill(bg); c.font = { bold: true, color: { argb: 'FF' + fg }, size: z || 10 }; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = B; };
+        ws.getColumn(1).width = 6; ws.getColumn(2).width = 12; ws.mergeCells(1, 1, 1, 2); cab(ws.getCell(1, 1), 'DÍA DEL MES', '1F3864', 'FFFFFF'); cab(ws.getCell(2, 1), 'DÍA', '1F3864', 'FFFFFF'); cab(ws.getCell(2, 2), 'FECHA', '1F3864', 'FFFFFF');
+        [...R.sellers, null].forEach((s, i) => { const c0 = 3 + i * 3, [lt, tx, dk] = s === null ? ['D9D9D9', '1F3864', '1F3864'] : _pvRvC(i); ws.mergeCells(1, c0, 1, c0 + 2); cab(ws.getCell(1, c0), s === null ? 'TOTAL DEL DÍA' : s, lt, tx, 11); ['VENTA (S/.)', 'BOL', 'PREND'].forEach((l, k) => { cab(ws.getCell(2, c0 + k), l, dk, 'FFFFFF'); ws.getColumn(c0 + k).width = k ? 8 : 12; }); });
+        ws.getRow(1).height = 22; ws.getRow(2).height = 20;
+        for (let d = 1; d <= dias; d++) {
+            const r = ws.getRow(2 + d), T = { v: 0, b: 0, p: 0 }, pon = (c0, o) => { if (o.v || o.b || o.p) { r.getCell(c0).value = _pvR2(o.v); r.getCell(c0 + 1).value = o.b; r.getCell(c0 + 2).value = o.p; } };
+            r.getCell(1).value = d; r.getCell(2).value = new Date(Date.UTC(y, m, d)); r.getCell(2).numFmt = 'dd/mm/yyyy';
+            R.sellers.forEach((s, i) => { const o = _pvRvG(R, y, m, d, s); pon(3 + i * 3, o); T.v += o.v; T.b += o.b; T.p += o.p; }); pon(3 + N * 3, T);
+            for (let c = 1; c <= W; c++) { const x = r.getCell(c), z = c >= 3 + N * 3; x.border = B; x.font = { size: 10, bold: c === 1 || z }; x.alignment = { horizontal: c <= 2 ? 'center' : 'right' }; if (c > 2) { x.fill = fill(z ? 'EDEDED' : _pvRvC((c - 3) / 3 | 0)[0]); if ((c - 3) % 3 === 0) x.numFmt = '#,##0.00'; } }
+        }
+        const tr = 3 + dias, r = ws.getRow(tr); ws.mergeCells(tr, 1, tr, 2); r.getCell(1).value = 'TOTAL MES';
+        for (let c = 1; c <= W; c++) { const x = r.getCell(c); if (c > 2) { const L = ws.getColumn(c).letter; let s = 0; for (let q = 3; q < tr; q++) s += +ws.getCell(q, c).value || 0; x.value = { formula: 'SUM(' + L + '3:' + L + (tr - 1) + ')', result: _pvR2(s) }; if ((c - 3) % 3 === 0) x.numFmt = '#,##0.00'; } x.fill = fill('1F3864'); x.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; x.border = B; x.alignment = { horizontal: c <= 2 ? 'center' : 'right' }; }
+    });
+    return wb.xlsx.writeBuffer();
+}
+async function pvRvExcel() {
+    if (!_pvRv) return; showToast('⏳ Preparando Excel…', '#111');
+    if (!(await xlCargarExcelJS())) return showToast('⚠️ No se pudo preparar el Excel: revisa tu internet', '#B71C1C', 3500);
+    try { const [y, m] = _pvRv.months[_pvRv.months.length - 1]; descargarExcel({ _bytes: await pvRvLibro(_pvRv) }, 'REPORTE_VENTAS_' + PV_MES[m] + '_' + y, 'Reporte de ventas ' + PV_MES[m] + ' ' + y + ': ' + _pvS(_pvRv.total)); } catch(e) { showToast('❌ No se pudo hacer el Excel: ' + e.message, '#B71C1C', 3500); }
+}
+
+(function() {
+    const st = document.createElement('style'); st.id = 'v2847-tickets';
+    st.textContent = `
+    html body #vista-ticket { background:var(--d-fondo) !important; }
+    html body #vista-ticket > #tkt-top { background:var(--d-carta) !important; border-bottom:1px solid var(--d-linea) !important; padding:8px 10px !important; display:flex; gap:8px; }
+    .tkt-tipos { display:flex; gap:6px; flex:1; min-width:0; }
+    .tkt-tipos button, #tkt-top > button { flex:1; min-height:44px; padding:4px 8px; border:1.5px solid var(--d-linea); border-radius:10px; background:var(--d-carta); color:var(--d-tinta); font:800 13.5px Inter,sans-serif; cursor:pointer; }
+    #tkt-top > button { flex:0 0 auto; }
+    .tkt-tipos button[aria-pressed="true"] { background:#D32F2F; border-color:#D32F2F; color:#fff; }
+    #tkt-edit { display:flex; align-items:center; gap:8px; background:#FFF0DC; color:#7A2E00; font:700 13px Inter,sans-serif; padding:8px 12px; }
+    #tkt-con { display:none; padding:12px; overflow-y:auto; flex:1; }
+    #vista-ticket.tkt-con #tkt-con { display:block; }
+    #vista-ticket.tkt-con :is(#tk-search-wrap, #tk-scan-wrap, #tk-lista, #tk-btn-50off) { display:none !important; }
+    html body #tk-search-wrap, html body #tk-scan-wrap { background:var(--d-carta) !important; }
+    html body #tk-search-wrap #tk-name-search, html body #tk-scan-wrap #tk-inp-codbar { border-color:#141414 !important; color:var(--d-tinta) !important; }
+    html body.modo-oscuro #tk-search-wrap #tk-name-search, html body.modo-oscuro #tk-scan-wrap #tk-inp-codbar { border-color:#6b707a !important; background:#24262B !important; }
+    html body #vista-ticket > #tkt-pie { background:var(--d-carta) !important; border-top:1px solid var(--d-linea) !important; border-radius:0 !important; box-shadow:none !important; padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px)); flex-shrink:0; }
+    #tkt-pie .tkt-t { display:flex; justify-content:space-between; align-items:center; font:700 14px Inter,sans-serif; color:var(--d-tinta2); }
+    html body #tkt-pie .tkt-t b { font:800 28px Inter,sans-serif; color:var(--d-tinta); font-variant-numeric:tabular-nums; }  html body #tk-total { font:inherit; letter-spacing:0; }
+    #tkt-pie .tkt-bs { display:flex; gap:8px; margin-top:6px; }
+    html body #tkt-pie .tkt-bs button { min-height:48px; border-radius:10px !important; font:800 15px Inter,sans-serif !important; cursor:pointer; border:1.5px solid var(--d-linea); background:var(--d-carta); color:var(--d-tinta); padding:0 14px; }
+    html body #tkt-pie .tkt-bs button.p { flex:1; background:#D32F2F; border-color:#D32F2F; color:#fff; }
+    .tkt-hoja { max-width:560px; margin:0 auto; }  .rv-hoja { max-width:1200px; }
+    .tkt-2 { display:flex; gap:10px; }  .tkt-2 > * { flex:1; min-width:0; }
+    .tkt-f { display:block; margin-bottom:11px; }  .tkt-f > span, .tkt-f > span b { display:block; font:700 13px Inter,sans-serif; color:var(--d-tinta2); margin-bottom:4px; }
+    html body .tkt-f :is(input, select, textarea), html body .tkt-q { width:100%; box-sizing:border-box; min-height:48px; padding:10px 12px; border:1.5px solid #8b8f98; border-radius:10px; background:var(--d-carta) !important; color:var(--d-tinta) !important; font:600 16px Inter,sans-serif; -webkit-text-fill-color:currentColor; }
+    html body.modo-oscuro .tkt-f :is(input, select, textarea), html body.modo-oscuro .tkt-q { border-color:#6b707a; color-scheme:dark; }
+    html body #tkt-deja, html body #rec-monto { font-size:22px; font-weight:800; text-align:right; }
+    .tkt-ay { font:600 13px Inter,sans-serif; color:var(--d-tinta2); margin:0 0 10px; min-height:0; }  .tkt-ay:empty { display:none; }
+    .tkt-dias { display:flex; gap:6px; margin:-3px 0 12px; }  .tkt-dias button, .tkt-b button { min-height:44px; flex:1; padding:4px 8px; border-radius:10px; border:1.5px solid var(--d-linea); background:var(--d-carta); color:var(--d-tinta); font:700 13.5px Inter,sans-serif; cursor:pointer; }
+    #tkt-saldo { display:flex; gap:10px; margin:2px 0 12px; }  #tkt-saldo > div { flex:1; background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:10px 12px; color:var(--d-tinta); }
+    #tkt-saldo span { display:block; font:700 13px Inter,sans-serif; }  #tkt-saldo b { font:800 22px Inter,sans-serif; font-variant-numeric:tabular-nums; }
+    #tkt-saldo .debe b { color:#C62828; }  #tkt-saldo .ok b { color:#1B5E20; }  html body.modo-oscuro #tkt-saldo .debe b { color:#FF8A80 !important; }  html body.modo-oscuro #tkt-saldo .ok b { color:#81C784 !important; }
+    .tkt-ok { display:block; width:100%; min-height:52px; margin:4px 0 10px; border:0; border-radius:12px; background:#D32F2F; color:#fff; font:800 16px Inter,sans-serif; cursor:pointer; }
+    .tkt-q { margin:10px 0; }
+    .tkt-c { background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:12px; margin-bottom:10px; color:var(--d-tinta); font-family:Inter,sans-serif; }
+    .tkt-cab { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; font-size:16px; overflow-wrap:anywhere; }  #rec-tit { margin-bottom:10px; }
+    .tkt-e { flex:0 0 auto; font-size:12.5px; font-weight:700; padding:3px 9px; border-radius:8px; background:#ECEDEF; color:#333; }  .tkt-e.ok { background:#DDF3DE; color:#14501A; }  .tkt-e.mal { background:#FDE1DF; color:#8E1414; }
+    .tkt-s { font-size:13px; font-weight:500; color:var(--d-tinta2); line-height:1.5; margin-top:4px; overflow-wrap:anywhere; }
+    .tkt-m { display:flex; gap:8px; margin:9px 0; font:600 12.5px Inter,sans-serif; color:var(--d-tinta2); }  .tkt-m span { flex:1; min-width:0; }  .tkt-m b { display:block; font-size:15px; color:var(--d-tinta); font-variant-numeric:tabular-nums; }
+    .tkt-b { display:flex; flex-wrap:wrap; gap:6px; }  .tkt-b button.p { background:#141414; border-color:#141414; color:#fff; }  .tkt-b button.d { color:#B71C1C; }  html body.modo-oscuro .tkt-b button.p { background:#F3F4F6 !important; color:#141414 !important; -webkit-text-fill-color:#141414; }  html body.modo-oscuro .tkt-b button.d { color:#FF8A80 !important; }
+    html body.modo-oscuro .tkt-e { color:#333 !important; }  html body.modo-oscuro .tkt-e.ok { color:#14501A !important; }  html body.modo-oscuro .tkt-e.mal { color:#8E1414 !important; }  html body.modo-oscuro #tkt-edit span { color:#7A2E00 !important; }
+    .tkt-v { text-align:center; color:var(--d-tinta2); font:600 14.5px Inter,sans-serif; padding:32px 14px; }
+    html body.modo-oscuro :is(#pv-tkt, #pv-tkts, #pv-imp, #pv-recibos, #pv-ventas) { background:#17181B !important; }
+    html body .pv-papel, html body .pv-papel * { color:#000 !important; -webkit-text-fill-color:#000; font-family:'Courier New',monospace; }
+    .pv-papel { box-sizing:border-box; width:302px; max-width:100%; margin:14px auto; padding:16px 12px; background:#fff !important; border:1px solid #cfd1d6; font-size:13px; font-weight:700; line-height:1.35; }
+    .pv-papel .i-t { font-size:24px; font-weight:700; text-align:center; letter-spacing:2px; }  .pv-papel .i-c { text-align:center; margin:3px 0; }  .pv-papel .i-l { border-top:1px dashed #000; margin:7px 0; }
+    .pv-papel .i-f { display:flex; justify-content:space-between; gap:8px; }  .pv-papel .i-f span:last-child { text-align:right; overflow-wrap:anywhere; }  .pv-papel .i-f span:first-child { flex:0 0 auto; }  .pv-papel .i-g, .pv-papel .i-g span { font-size:16px; }
+    .pv-papel .i-d { margin:4px 0 1px; overflow-wrap:anywhere; }  .pv-papel .i-p { font-size:12px; }  .pv-papel .i-firma { border-bottom:1px solid #000; height:64px; margin:0 18px 5px; }
+    .rv-tot { background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:12px; }  .rv-sum { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }  .rv-sum .tkt-c { margin:0; }  .rv-v { font:800 19px Inter,sans-serif; margin-top:3px; font-variant-numeric:tabular-nums; }
+    .rv-mv { flex:0 0 auto; width:44px; height:44px; margin:-10px -10px -8px 0; border:0; background:none; color:var(--d-tinta2); font-size:19px; cursor:pointer; }
+    .rv-h { font:400 22px 'Bebas Neue',Barlow,sans-serif; letter-spacing:.7px; color:var(--d-tinta); margin:18px 0 6px; }  .rv-sc { overflow-x:auto; border:1px solid var(--d-linea); border-radius:10px; margin-bottom:10px; }
+    html body .rv-t { border-collapse:collapse; table-layout:auto !important; width:max-content !important; min-width:100% !important; font:500 12.5px Inter,sans-serif; background:var(--d-carta); color:var(--d-tinta); }
+    html body .rv-t td, html body .rv-t th { padding:6px 8px !important; border:1px solid var(--d-linea) !important; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; font-size:12.5px !important; color:var(--d-tinta) !important; background:var(--d-carta) !important; position:static !important; }
+    html body .rv-t thead th { background:#141414 !important; color:#fff !important; text-align:center; }  html body .rv-t tbody th, html body .rv-t tfoot th { position:sticky !important; left:0; text-align:center; font-weight:700; }  html body .rv-t tfoot :is(td, th) { font-weight:800; background:var(--d-fondo) !important; }`;
+    document.head.appendChild(st);
+    { const o = window.pvCerrar; window.pvCerrar = function(id) { const r = o.apply(this, arguments); if (modoActual === 'ticket' && /^pv-(imp|tkt|tkts)$/.test(id)) setTimeout(pvTkFoco, 100); return r; }; const m = window.seleccionarModo; window.seleccionarModo = function(x) { const r = m.apply(this, arguments); if (x === 'ticket') setTimeout(pvTkFoco, 400); return r; }; }
+    pvTkTipo('sep');
+    ['syLogin', 'syCrearTienda'].forEach(n => { const o = window[n]; if (typeof o === 'function') window[n] = async function() { const r = await o.apply(this, arguments); setTimeout(() => pvColTraer('sep'), 1500); return r; }; });
+})();
 </script>
