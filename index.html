@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.48 — 29/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.49 — 29/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2111,7 +2111,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.48 — 29/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.49 — 29/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -4486,7 +4486,7 @@ function resetearApp() {
             // Consultar Stock: base de artículos, precios (Memorandum), precios por mayor
             CS_STORAGE_KEY, CS_PRECIOS_KEY, CS_MAYOR_KEY,
             // Ticket: ventas guardadas y estado del "día 50%"
-            'tk_tickets_v1', 'tk_50off_v1', 'pv_sep_v1', 'pv_rec_v1',
+            'tk_tickets_v1', 'tk_50off_v1', 'pv_sep_v1', 'pv_rec_v1', 'pv_vend_v1', 'pieers_data', 'pieers_contactos', 'n_recibo',
             // Nube: lista y memoria de archivos descargados (v26.95)
             'pieers_drive_lista', 'pieers_cache_keys',
             // Cambios de precio entre libros (v27.04)
@@ -16562,6 +16562,532 @@ setInterval(pvRevisarAsis, 2000);
 window.addEventListener('beforeunload', e => { if (_pvAsisPend() && !window._pvSinAvisoSalir) { e.preventDefault(); e.returnValue = 'Tu asistencia aún no se envía'; return e.returnValue; } });
 </script>
 
+<script type="text/plain" id="pv-rec-src"><!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>RECIBOS</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+/* ══════════════════════════════════════════════
+   GLOBAL RESET
+══════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;-webkit-tap-highlight-color:transparent}
+body{background:#a8b8c8;color:#111111;font-family:'Segoe UI',system-ui,sans-serif;font-size:14px}
+
+/* ══════════════════════════════════════════════
+   BACK BUTTON (shared)
+══════════════════════════════════════════════ */
+.back-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(204,0,0,.08);border:1px solid rgba(204,0,0,.2);color:#cc0000;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s;font-family:'IBM Plex Mono',monospace;letter-spacing:.5px;flex-shrink:0;white-space:nowrap}
+.back-btn:hover{background:rgba(204,0,0,.15)}
+.back-btn:active{transform:scale(.97)}
+
+/* ══════════════════════════════════════════════
+   RECIBOS MODULE
+══════════════════════════════════════════════ */
+#mod-recibos{display:none;height:100vh;overflow:hidden;
+  --bg:#ffffff;--surface:#bccad6;--border:#8090a0;--accent:#cc0000;
+  --accent2:#2e2e2e;--text:#111111;--muted:#445566;--danger:#cc0000;
+  --success:#007700;--radius:6px;
+}
+#mod-recibos .r-header{display:flex;align-items:center;gap:10px;border-bottom:2px solid #cc0000;padding:7px 14px;flex-wrap:wrap;background:#ffffff}
+#mod-recibos .logo-mark{width:32px;height:32px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:10px;color:#000;letter-spacing:-1px;flex-shrink:0}
+#mod-recibos .r-titles h1{font-size:15px;font-weight:800;letter-spacing:-0.5px;color:var(--text)}
+#mod-recibos .r-titles p{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+#mod-recibos .receipt-counter{margin-left:auto;text-align:right}
+#mod-recibos .receipt-counter .label{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+#mod-recibos .receipt-counter .value{font-size:20px;font-weight:800;color:var(--accent);font-family:'IBM Plex Mono',monospace;letter-spacing:-1px;cursor:pointer}
+#mod-recibos .main-grid{display:flex;align-items:flex-start;justify-content:center;padding:10px;height:calc(100vh - 52px);overflow:hidden}
+#mod-recibos .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;width:100%;max-width:520px}
+#mod-recibos .card-title{font-size:10px;font-family:'IBM Plex Mono',monospace;font-weight:700;letter-spacing:2px;color:var(--muted);margin-bottom:10px;text-transform:uppercase}
+#mod-recibos .field{margin-bottom:7px}
+#mod-recibos .field label{display:block;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:3px;text-transform:uppercase}
+#mod-recibos .field input,#mod-recibos .field textarea,#mod-recibos .field select{width:100%;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;transition:border-color .2s;outline:none;resize:none}
+#mod-recibos .field input:focus,#mod-recibos .field textarea:focus,#mod-recibos .field select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(204,0,0,.1)}
+#mod-recibos .field input.error{border-color:var(--danger)}
+#mod-recibos .field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mod-recibos .monto-wrap{position:relative}
+#mod-recibos .monto-wrap .currency{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;color:var(--accent)}
+#mod-recibos .monto-wrap input{padding-left:28px!important;font-size:16px!important;font-weight:700!important}
+#mod-recibos #letras-preview{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-top:2px;min-height:12px;letter-spacing:.5px;text-transform:uppercase}
+#mod-recibos .btn-primary{width:100%;padding:9px;background:var(--accent);color:#000;border:none;border-radius:var(--radius);font-family:'Syne',sans-serif;font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px;transition:.15s}
+#mod-recibos .btn-primary:hover{background:#ff3333}
+#mod-recibos .btn-primary:active{transform:scale(.98)}
+#mod-recibos .divider{border:none;border-top:1px solid var(--border);margin:8px 0}
+#mod-recibos .search-box{width:100%;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;margin-bottom:8px;outline:none}
+#mod-recibos .search-box:focus{border-color:var(--accent2)}
+#mod-recibos .history-list{overflow:visible}
+#mod-recibos .history-list::-webkit-scrollbar{width:4px}
+#mod-recibos .history-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+#mod-recibos .hist-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:var(--radius);border:1px solid transparent;margin-bottom:5px;transition:all .2s}
+#mod-recibos .hist-item:hover{background:rgba(255,255,255,.03);border-color:var(--border)}
+#mod-recibos .hist-num{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--accent);min-width:34px}
+#mod-recibos .hist-info{flex:1;min-width:0}
+#mod-recibos .hist-info .concepto{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'IBM Plex Mono',monospace}
+#mod-recibos .hist-info .recibi{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mod-recibos .hist-monto{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;color:var(--success);white-space:nowrap}
+#mod-recibos .btn-reprint{background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 9px;border-radius:5px;font-size:11px;cursor:pointer;transition:all .2s;white-space:nowrap}
+#mod-recibos .btn-reprint:hover{border-color:var(--accent2);color:var(--accent2)}
+#mod-recibos .btn-delete{background:transparent;border:1px solid transparent;color:var(--muted);padding:4px 7px;border-radius:5px;font-size:11px;cursor:pointer;transition:all .2s}
+#mod-recibos .btn-delete:hover{color:var(--danger);border-color:var(--danger)}
+#mod-recibos .btn-edit{background:transparent;border:1px solid transparent;color:var(--muted);padding:4px 7px;border-radius:5px;font-size:12px;cursor:pointer;transition:all .2s}
+#mod-recibos .btn-edit:hover{color:var(--accent2);border-color:var(--accent2)}
+#mod-recibos .empty-state{text-align:center;padding:36px 20px;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:12px}
+#mod-recibos .empty-state .icon{font-size:28px;margin-bottom:8px}
+#mod-recibos .stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+#mod-recibos .stat-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 13px}
+#mod-recibos .stat-box .s-label{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:1px}
+#mod-recibos .stat-box .s-val{font-size:17px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--text)}
+#mod-recibos .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:1000;backdrop-filter:blur(4px)}
+#mod-recibos .modal-overlay.open{display:flex}
+#mod-recibos .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;width:360px;max-width:95vw}
+#mod-recibos .modal h3{font-size:15px;font-weight:800;margin-bottom:14px}
+#mod-recibos .modal-preview{background:white;color:#000;border-radius:6px;padding:14px;font-family:'Courier New',monospace;font-size:12px;line-height:1.7;margin-bottom:14px;white-space:pre-wrap}
+#mod-recibos .modal-actions{display:flex;gap:10px}
+#mod-recibos .modal-actions button{flex:1;padding:10px;border-radius:var(--radius);font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;border:none}
+#mod-recibos .btn-cancel{background:var(--bg);color:var(--text);border:1px solid var(--border)!important}
+#mod-recibos .btn-confirm{background:var(--accent);color:#000}
+#mod-recibos .autocomplete-wrap{position:relative}
+#mod-recibos .autocomplete-list{position:absolute;top:100%;left:0;right:0;background:#c4d0dc;border:1px solid var(--accent);border-radius:var(--radius);z-index:500;max-height:160px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+#mod-recibos .autocomplete-list.open{display:block}
+#mod-recibos .ac-item{display:flex;align-items:center;justify-content:space-between;padding:8px 13px;cursor:pointer;border-bottom:1px solid var(--border);gap:8px}
+#mod-recibos .ac-item:last-child{border-bottom:none}
+#mod-recibos .ac-item:hover{background:rgba(204,0,0,.1)}
+#mod-recibos .ac-name{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;flex:1}
+#mod-recibos .ac-dni{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
+#mod-recibos .ac-del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:13px;padding:2px 5px;border-radius:4px}
+#mod-recibos .contact-chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:3px 11px;font-family:'IBM Plex Mono',monospace;font-size:11px;margin:3px;cursor:pointer}
+#mod-recibos .contact-chip:hover{border-color:var(--accent);color:var(--accent)}
+#mod-recibos .chip-del{color:var(--danger);font-size:11px;margin-left:2px;font-weight:700}
+
+#toast{position:fixed;bottom:24px;right:24px;background:#007700;color:#000;padding:11px 18px;border-radius:8px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;z-index:9999}
+#toast.show{opacity:1;transform:translateY(0)}
+/* ══════════════════════════════════════════════
+   PRINT
+══════════════════════════════════════════════ */
+#r-ticket-wrapper{display:none}
+#r-ticket{display:none}
+.sep-print-area{display:none}
+
+@media print{
+  #home,#mod-recibos,#mod-sep,#toast{display:none!important}
+  body,html{background:#c4d0dc!important;margin:0;padding:0;width:80mm}
+  @page{size:80mm auto;margin:2mm 1mm 4mm 1mm}
+}
+body.p-rec #r-ticket-wrapper{display:flex!important;justify-content:center}
+body.p-rec #r-ticket{display:block!important;width:76mm;padding:4mm;margin:0 auto;color:black}
+body.p-rec #r-ticket *{font-family:'Courier New',Courier,monospace!important;font-size:14px;font-weight:700!important;text-transform:uppercase;line-height:1.6}
+body.p-sep .sep-print-area{display:block!important;width:76mm;margin:0}
+.t-center{text-align:center}.t-right{text-align:right}
+.t-line{border-top:1px dashed black;margin:6px 0}
+.t-double{border-top:3px double black;margin:6px 0}
+.t-bold{font-weight:900!important}.t-big{font-size:20px!important;font-weight:900!important}
+.t-huge{font-size:26px!important;font-weight:900!important}.t-small{font-size:11px!important}
+.t-between{display:flex;justify-content:space-between}
+/* pantallas bajas o de celular: se puede bajar hasta el botón */
+@media (max-height:640px),(max-width:600px){#mod-recibos .main-grid{height:calc(100dvh - 52px);overflow-y:auto}#mod-recibos{height:100dvh}#r-hist-panel{max-width:100vw}}
+</style></head><body>
+<div id="mod-recibos">
+  <div class="r-header">
+    <button class="back-btn" onclick="goHome()">&#8592; M&oacute;dulos</button>
+    <div class="logo-mark">PRS</div>
+    <div class="r-titles">
+      <h1>RECIBOS</h1>
+      <p>CORPORACION WAMA S.A.C. &middot; RUC 20374343964 &middot; <span class="app-version-badge"></span></p>
+    </div>
+    <div class="receipt-counter">
+      <div class="label">PR&Oacute;X. RECIBO <span onclick="editarNumero()" style="cursor:pointer;color:#111111;font-size:10px;margin-left:4px;">&#9998;</span></div>
+      <div class="value" id="next-num" onclick="editarNumero()" title="Click para editar">&mdash;</div>
+    </div>
+    <button onclick="rToggleHistorial()" id="r-hist-btn" style="background:#e8f1fa;border:1px solid #8090a0;color:#274253;padding:5px 12px;border-radius:5px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;cursor:pointer">&#8862; Historial</button>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <div class="card-title">&#10022; Emitir Nuevo Recibo</div>
+      <div class="field">
+        <label>Recib&iacute; de</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="in-recibi" value="CORPORACION WAMA S.A.C" placeholder="Nombre o raz&oacute;n social" autocomplete="off" oninput="filtrarContactos('recibi')" onfocus="filtrarContactos('recibi')" onblur="setTimeout(()=>cerrarAC('recibi'),200)"/>
+          <div class="autocomplete-list" id="ac-recibi"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Monto (S/)</label>
+        <div class="monto-wrap">
+          <span class="currency">S/</span>
+          <input type="number" id="in-monto" step="0.01" min="0" placeholder="0.00" oninput="actualizarLetras()"/>
+        </div>
+        <div id="letras-preview"></div>
+      </div>
+      <div class="field">
+        <label>Concepto / Descripci&oacute;n</label>
+        <textarea id="in-concepto" rows="2" placeholder="Descripci&oacute;n del pago o servicio..."></textarea>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Firma &mdash; Nombre Completo</label>
+          <div class="autocomplete-wrap">
+            <input type="text" id="in-firma-nom" placeholder="Ej: Juan P&eacute;rez Quispe" autocomplete="off" oninput="filtrarContactos('firma')" onfocus="filtrarContactos('firma')" onblur="setTimeout(()=>cerrarAC('firma'),200)"/>
+            <div class="autocomplete-list" id="ac-firma"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>DNI / RUC</label>
+          <input type="text" id="in-firma-dni" placeholder="00000000" maxlength="11"/>
+        </div>
+      </div>
+      <div id="contacts-panel" style="margin-bottom:8px;display:none">
+        <div style="font-size:10px;color:#445566;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;">&#128100; Contactos Guardados</div>
+        <div id="contacts-chips" style="max-height:70px;overflow-y:auto;line-height:2;border:1px solid #c0ccd8;border-radius:5px;padding:4px 6px;background:#f4f7fb"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Tipo de Pago</label>
+          <select id="in-pago">
+            <option value="EFECTIVO">Efectivo</option>
+            <option value="TRANSFERENCIA">Transferencia Bancaria</option>
+            <option value="YAPE/PLIN">Yape / Plin</option>
+            <option value="CHEQUE">Cheque</option>
+            <option value="DEPOSITO">Dep&oacute;sito Bancario</option>
+          </select>
+        </div>
+        <div class="field"><label>Fecha</label><input type="text" id="in-fecha" placeholder="DD/MM/AAAA"/></div>
+      </div>
+      <hr class="divider"/>
+      <button class="btn-primary" onclick="abrirPreview()">IMPRIMIR RECIBO</button>
+      <button class="btn-primary" style="background:transparent;color:#445566;border:1px solid #8090a0;margin-top:5px;" onclick="limpiarFormulario()">LIMPIAR FORMULARIO</button>
+    </div>
+  </div>
+
+  <!-- HISTORIAL panel lateral (slide-in desde header) -->
+  <div id="r-hist-panel" style="display:none;position:fixed;top:0;right:0;width:380px;height:100vh;background:#bccad6;border-left:2px solid #8090a0;z-index:400;overflow-y:auto;box-shadow:-4px 0 20px rgba(0,0,0,.3)">
+    <div style="background:#274253;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #cc0000;position:sticky;top:0;z-index:5">
+      <span style="font-family:'IBM Plex Mono',monospace;font-weight:700;color:#e8f1fa;font-size:13px">&#8862; HISTORIAL DE RECIBOS</span>
+      <button onclick="rToggleHistorial()" style="background:transparent;border:1px solid #4a6478;color:#a8c4d8;padding:3px 10px;border-radius:4px;cursor:pointer;font-size:12px">&#10005;</button>
+    </div>
+    <div style="padding:12px">
+      <div class="stat-row" style="margin-bottom:10px">
+        <div class="stat-box"><div class="s-label">Total Emitidos</div><div class="s-val" id="stat-total">0</div></div>
+        <div class="stat-box"><div class="s-label">Total S/</div><div class="s-val" id="stat-monto">0.00</div></div>
+      </div>
+      <input class="search-box" type="text" id="search-input" placeholder="Buscar por nombre, concepto o N&deg;..." oninput="actualizarHistorial()"/>
+      <div class="history-list" id="historial-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW -->
+  <div class="modal-overlay" id="modal-r">
+    <div class="modal">
+      <h3>Vista Previa del Recibo</h3>
+      <div class="modal-preview" id="modal-content-r"></div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="cerrarModal()">CANCELAR</button>
+        <button class="btn-confirm" onclick="confirmarImpresion()">IMPRIMIR &#10003;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR -->
+  <div class="modal-overlay" id="modal-edit-r">
+    <div class="modal" style="width:420px">
+      <h3>&#9998; Editar Recibo <span id="edit-num-title" style="color:#cc0000"></span></h3>
+      <input type="hidden" id="edit-index"/>
+      <div class="field" style="margin-top:14px"><label>Recib&iacute; de</label><input type="text" id="edit-recibi"/></div>
+      <div class="field"><label>Monto (S/)</label><input type="number" id="edit-monto" step="0.01" min="0" oninput="actualizarLetrasEdit()"/><div id="edit-letras" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#cc0000;margin-top:4px;text-transform:uppercase"></div></div>
+      <div class="field"><label>Concepto</label><textarea id="edit-concepto" rows="2"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Firma &mdash; Nombre</label><input type="text" id="edit-firma-nom"/></div>
+        <div class="field"><label>DNI / RUC</label><input type="text" id="edit-firma-dni" maxlength="11"/></div>
+      </div>
+      <div class="field"><label>Tipo de Pago</label>
+        <select id="edit-pago">
+          <option value="EFECTIVO">Efectivo</option>
+          <option value="TRANSFERENCIA">Transferencia Bancaria</option>
+          <option value="YAPE/PLIN">Yape / Plin</option>
+          <option value="CHEQUE">Cheque</option>
+          <option value="DEPOSITO">Dep&oacute;sito Bancario</option>
+        </select>
+      </div>
+      <div class="field"><label>Fecha</label><input type="text" id="edit-fecha" placeholder="DD/MM/AAAA"/></div>
+      <div class="modal-actions" style="margin-top:14px">
+        <button class="btn-cancel" onclick="cerrarEditModal()">CANCELAR</button>
+        <button class="btn-confirm" onclick="guardarEdicion()" style="background:#9aaabb">GUARDAR &#10003;</button>
+        <button class="btn-confirm" onclick="guardarEImprimir()">GUARDAR E IMPRIMIR</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="r-ticket-wrapper">
+  <div id="r-ticket">
+    <div class="t-center"><div class="t-huge t-bold">PIEERS</div></div>
+    <div class="t-double"></div>
+    <div class="t-center t-bold">RECIBO DE PAGO</div>
+    <div class="t-double"></div>
+    <div class="t-between t-bold"><span>FECHA: <span id="t-fecha"></span></span><span>N&deg; <span id="t-numero"></span></span></div>
+    <div class="t-line"></div>
+    <div class="t-bold">RECIBI DE:</div>
+    <div class="t-bold" id="t-recibi"></div>
+    <div class="t-line"></div>
+    <div class="t-between t-bold" style="align-items:center"><span>MONTO:</span><span style="border:2px solid black;padding:2px 10px">S/ <span id="t-monto"></span></span></div>
+    <div class="t-bold" style="margin-top:6px">SON: &nbsp;<span id="t-letras"></span></div>
+    <div class="t-line"></div>
+    <div class="t-bold">CONCEPTO:</div>
+    <div class="t-bold" id="t-concepto"></div>
+    <div class="t-line"></div>
+    <div class="t-between t-bold"><span>TIPO DE PAGO:</span><span id="t-pago"></span></div>
+    <div class="t-double"></div>
+    <div class="t-center" style="margin-top:60px">
+      <div>________________________________</div>
+      <div class="t-bold" id="t-firma-nom"></div>
+      <div class="t-bold">DNI/RUC: <span id="t-firma-dni"></span></div>
+    </div>
+    <div class="t-double"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+function dsSave(){}
+function goHome(){parent.pvCerrar('pv-recibos');}
+if (!localStorage.getItem('n_recibo')) localStorage.setItem('n_recibo', 1);
+var pendingData = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+  actualizarContador();
+  actualizarHistorial();
+  renderContactsPanel();
+});
+
+function actualizarContador() {
+  document.getElementById('next-num').textContent = localStorage.getItem('n_recibo');
+}
+
+function numeroALetras(n) {
+  const num = parseFloat(n);
+  if (isNaN(num)) return '';
+  const entero = Math.floor(num);
+  const centavos = Math.round((num - entero) * 100);
+  return convertirEntero(entero) + ' CON ' + String(centavos).padStart(2,'0') + '/100 SOLES';
+}
+function convertirEntero(n) {
+  if (n===0) return 'CERO';
+  const U=['','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE','DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECISÉIS','DIECISIETE','DIECIOCHO','DIECINUEVE','VEINTE','VEINTIUNO','VEINTIDÓS','VEINTITRÉS','VEINTICUATRO','VEINTICINCO','VEINTISÉIS','VEINTISIETE','VEINTIOCHO','VEINTINUEVE'];
+  const D=['','','VEINTE','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
+  const C=['','CIEN','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS','SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
+  if (n<30) return U[n];
+  if (n<100) { var d=Math.floor(n/10),u=n%10; return u===0?D[d]:D[d]+' Y '+U[u]; }
+  if (n===100) return 'CIEN';
+  if (n<1000) { var c=Math.floor(n/100),r=n%100; return r===0?C[c]:C[c]+' '+convertirEntero(r); }
+  if (n<2000) { var r=n%1000; return r===0?'MIL':'MIL '+convertirEntero(r); }
+  if (n<1000000) { var m=Math.floor(n/1000),r=n%1000; return r===0?convertirEntero(m)+' MIL':convertirEntero(m)+' MIL '+convertirEntero(r); }
+  return n.toString();
+}
+function actualizarLetras() {
+  var v=document.getElementById('in-monto').value;
+  var el=document.getElementById('letras-preview');
+  if(!v||parseFloat(v)<=0){el.textContent='';return;}
+  el.textContent=numeroALetras(v);
+}
+function validar() {
+  var ok=true;
+  ['in-recibi','in-monto','in-concepto','in-firma-nom','in-firma-dni'].forEach(function(id){
+    var el=document.getElementById(id); el.classList.remove('error');
+    if(!el.value.trim()||(id==='in-monto'&&parseFloat(el.value)<=0)){el.classList.add('error');ok=false;}
+  });
+  return ok;
+}
+function abrirPreview() {
+  if(!validar()){mostrarToast('⚠ Complete todos los campos','#cc0000');return;}
+  var n=localStorage.getItem('n_recibo');
+  var monto=parseFloat(document.getElementById('in-monto').value).toFixed(2);
+  var recibi=document.getElementById('in-recibi').value.toUpperCase();
+  var concepto=document.getElementById('in-concepto').value.toUpperCase();
+  var firma=document.getElementById('in-firma-nom').value.toUpperCase();
+  var dni=document.getElementById('in-firma-dni').value;
+  var pago=document.getElementById('in-pago').value;
+  var fecha=document.getElementById('in-fecha').value.trim()||new Date().toLocaleDateString('es-PE');
+  pendingData={n,monto,recibi,concepto,firma,dni,pago,fecha};
+  document.getElementById('modal-content-r').textContent=
+'PIEERS — CORPORACION WAMA S.A.C.\nRUC: 20374343964\n================================\nRECIBO DE PAGO\nFECHA: '+fecha+'          N° '+n+'\n--------------------------------\nRECIBI DE: '+recibi+'\n--------------------------------\nMONTO: S/ '+monto+'\nEN LETRAS: '+numeroALetras(monto)+'\n--------------------------------\nCONCEPTO: '+concepto+'\nTIPO PAGO: '+pago+'\n--------------------------------\nFIRMA: '+firma+'\nDNI/RUC: '+dni+'\n================================';
+  document.getElementById('modal-r').classList.add('open');
+}
+function cerrarModal() { document.getElementById('modal-r').classList.remove('open'); pendingData=null; }
+function confirmarImpresion() {
+  if(!pendingData) return;
+  var data=pendingData; cerrarModal();
+  var hist=JSON.parse(localStorage.getItem('pieers_data')||'[]');
+  hist.push(data); localStorage.setItem('pieers_data',JSON.stringify(hist));
+  guardarContacto(data.recibi,''); guardarContacto(data.firma,data.dni);
+  lanzarTicket(data);
+  localStorage.setItem('n_recibo',parseInt(data.n)+1);
+  actualizarContador(); actualizarHistorial(); renderContactsPanel();
+  mostrarToast('✓ Recibo N° '+data.n+' impreso');
+  dsSave();
+}
+function lanzarTicket(data) {
+  document.getElementById('t-fecha').textContent=data.fecha;
+  document.getElementById('t-numero').textContent=data.n;
+  document.getElementById('t-monto').textContent=parseFloat(data.monto).toFixed(2);
+  document.getElementById('t-recibi').textContent=data.recibi;
+  document.getElementById('t-concepto').textContent=data.concepto;
+  document.getElementById('t-letras').textContent=numeroALetras(data.monto);
+  document.getElementById('t-firma-nom').textContent=data.firma;
+  document.getElementById('t-firma-dni').textContent=data.dni;
+  document.getElementById('t-pago').textContent=data.pago||'EFECTIVO';
+  document.body.classList.add('p-rec');
+  window.print();
+}
+function reimprimir(index) {
+  var hist=JSON.parse(localStorage.getItem('pieers_data')||'[]');
+  if(hist[index]) lanzarTicket(hist[index]);
+}
+function rToggleHistorial(){
+  var p=document.getElementById('r-hist-panel');
+  var btn=document.getElementById('r-hist-btn');
+  if(!p) return;
+  var open=p.style.display==='none';
+  p.style.display=open?'block':'none';
+  if(btn) btn.style.background=open?'#cc0000':' #e8f1fa';
+  if(btn) btn.style.color=open?'#fff':'#274253';
+  if(open) actualizarHistorial();
+}
+function actualizarHistorial() {
+  var hist=JSON.parse(localStorage.getItem('pieers_data')||'[]');
+  var q=(document.getElementById('search-input')&&document.getElementById('search-input').value||'').toLowerCase();
+  var body=document.getElementById('historial-body');
+  var totalMonto=hist.reduce(function(s,r){return s+parseFloat(r.monto||0);},0);
+  document.getElementById('stat-total').textContent=hist.length;
+  document.getElementById('stat-monto').textContent=totalMonto.toFixed(2);
+  var filtrado=[...hist].reverse().filter(function(r){return !q||String(r.n).includes(q)||(r.recibi||'').toLowerCase().includes(q)||(r.concepto||'').toLowerCase().includes(q);});
+  if(!filtrado.length){body.innerHTML='<div class="empty-state"><div class="icon">📋</div>Sin registros aún</div>';return;}
+  body.innerHTML=filtrado.map(function(r){
+    var realIndex=hist.length-1-[...hist].reverse().indexOf(r);
+    return '<div class="hist-item"><div class="hist-num">#'+r.n+'</div><div class="hist-info"><div class="recibi">'+(r.recibi||'—')+'</div><div class="concepto">'+(r.concepto||'—')+' · '+(r.fecha||'')+'</div></div><div class="hist-monto">S/'+parseFloat(r.monto).toFixed(2)+'</div><button class="btn-reprint" onclick="reimprimir('+realIndex+')" title="Reimprimir">&#8635;</button><button class="btn-edit" onclick="editarRecibo('+realIndex+')" title="Editar">&#9998;</button><button class="btn-delete" onclick="eliminar('+realIndex+')" title="Eliminar">&#10005;</button></div>';
+  }).join('');
+}
+function eliminar(index) {
+  if(!confirm('¿Eliminar este recibo?')) return;
+  var hist=JSON.parse(localStorage.getItem('pieers_data')||'[]');
+  hist.splice(index,1); localStorage.setItem('pieers_data',JSON.stringify(hist));
+  actualizarHistorial(); mostrarToast('Recibo eliminado','#cc0000');
+}
+function limpiarFormulario() {
+  document.getElementById('in-monto').value='';
+  document.getElementById('in-concepto').value='';
+  document.getElementById('in-firma-nom').value='';
+  document.getElementById('in-firma-dni').value='';
+  document.getElementById('in-pago').value='EFECTIVO';
+  document.getElementById('in-fecha').value=new Date().toLocaleDateString('es-PE');
+  document.getElementById('letras-preview').textContent='';
+  ['in-recibi','in-monto','in-concepto','in-firma-nom','in-firma-dni'].forEach(function(id){document.getElementById(id).classList.remove('error');});
+}
+function mostrarToast(msg,color) {
+  color=color||'#007700';
+  var t=document.getElementById('toast');
+  t.textContent=msg; t.style.background=color;
+  t.style.color=color==='#cc0000'?'#fff':'#000';
+  t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},3000);
+}
+function getContactos(){return JSON.parse(localStorage.getItem('pieers_contactos')||'[]');}
+function saveContactos(arr){localStorage.setItem('pieers_contactos',JSON.stringify(arr));}
+function guardarContacto(nombre,dni) {
+  if(!nombre||nombre.trim()==='') return;
+  var arr=getContactos();
+  if(!arr.find(function(c){return c.nombre===nombre.toUpperCase();})) {
+    arr.push({nombre:nombre.toUpperCase(),dni:dni||''});
+    saveContactos(arr); renderContactsPanel();
+  }
+}
+function eliminarContacto(nombre) {
+  if(!confirm('¿Eliminar contacto '+nombre+'?')) return;
+  saveContactos(getContactos().filter(function(c){return c.nombre!==nombre;}));
+  renderContactsPanel(); filtrarContactos('recibi'); filtrarContactos('firma');
+  mostrarToast('Contacto eliminado','#cc0000');
+}
+function renderContactsPanel() {
+  var arr=getContactos();
+  var panel=document.getElementById('contacts-panel');
+  var chips=document.getElementById('contacts-chips');
+  if(!panel||!chips) return;
+  if(!arr.length){panel.style.display='none';return;}
+  panel.style.display='block';
+  chips.innerHTML=arr.map(function(c){return '<span class="contact-chip" onclick="seleccionarContacto(\''+c.nombre+'\',\''+c.dni+'\')">'+(c.nombre)+(c.dni?' · '+c.dni:'')+' <span class="chip-del" onclick="event.stopPropagation();eliminarContacto(\''+c.nombre+'\')">✕</span></span>';}).join('');
+}
+function seleccionarContacto(nombre,dni) {
+  var recibi=document.getElementById('in-recibi');
+  var firmaNom=document.getElementById('in-firma-nom');
+  var firmaDni=document.getElementById('in-firma-dni');
+  if(document.activeElement===recibi||recibi.value===''){recibi.value=nombre;}
+  else{firmaNom.value=nombre;if(dni)firmaDni.value=dni;}
+}
+function filtrarContactos(tipo) {
+  var input=document.getElementById(tipo==='recibi'?'in-recibi':'in-firma-nom');
+  var list=document.getElementById('ac-'+tipo);
+  if(!input||!list) return;
+  var q=input.value.toLowerCase();
+  var filtered=q?getContactos().filter(function(c){return c.nombre.toLowerCase().includes(q);}):getContactos();
+  if(!filtered.length){list.classList.remove('open');return;}
+  list.innerHTML=filtered.map(function(c){return '<div class="ac-item" onmousedown="elegirAC(\''+tipo+'\',\''+c.nombre+'\',\''+c.dni+'\')" ><span class="ac-name">'+c.nombre+'</span>'+(c.dni?'<span class="ac-dni">'+c.dni+'</span>':'')+'<button class="ac-del" onmousedown="event.stopPropagation();eliminarContacto(\''+c.nombre+'\')">✕</button></div>';}).join('');
+  list.classList.add('open');
+}
+function elegirAC(tipo,nombre,dni) {
+  if(tipo==='recibi'){document.getElementById('in-recibi').value=nombre;}
+  else{document.getElementById('in-firma-nom').value=nombre;if(dni)document.getElementById('in-firma-dni').value=dni;}
+  cerrarAC(tipo);
+}
+function cerrarAC(tipo){var list=document.getElementById('ac-'+tipo);if(list)list.classList.remove('open');}
+function editarRecibo(index) {
+  var hist=JSON.parse(localStorage.getItem('pieers_data')||'[]');
+  var r=hist[index]; if(!r) return;
+  document.getElementById('edit-index').value=index;
+  document.getElementById('edit-num-title').textContent='N° '+r.n;
+  document.getElementById('edit-recibi').value=r.recibi||'';
+  document.getElementById('edit-monto').value=r.monto||'';
+  document.getElementById('edit-concepto').value=r.concepto||'';
+  document.getElementById('edit-firma-nom').value=r.firma||'';
+  document.getElementById('edit-firma-dni').value=r.dni||'';
+  document.getElementById('edit-pago').value=r.pago||'EFECTIVO';
+  document.getElementById('edit-fecha').value=r.fecha||'';
+  actualizarLetrasEdit();
+  document.getElementById('modal-edit-r').classList.add('open');
+}
+function cerrarEditModal(){document.getElementById('modal-edit-r').classList.remove('open');}
+function actualizarLetrasEdit() {
+  var v=document.getElementById('edit-monto').value;
+  var el=document.getElementById('edit-letras');
+  if(!v||parseFloat(v)<=0){el.textContent='';return;}
+  el.textContent=numeroALetras(v);
+}
+function guardarEdicion(e_imprimir) {
+  var index=parseInt(document.getElementById('edit-index').value);
+  var hist=JSON.parse(localStorage.getItem('pieers_data')||'[]');
+  if(!hist[index]) return;
+  var r=hist[index];
+  r.recibi=document.getElementById('edit-recibi').value.toUpperCase();
+  r.monto=parseFloat(document.getElementById('edit-monto').value).toFixed(2);
+  r.concepto=document.getElementById('edit-concepto').value.toUpperCase();
+  r.firma=document.getElementById('edit-firma-nom').value.toUpperCase();
+  r.dni=document.getElementById('edit-firma-dni').value;
+  r.pago=document.getElementById('edit-pago').value;
+  r.fecha=document.getElementById('edit-fecha').value.trim()||r.fecha;
+  hist[index]=r; localStorage.setItem('pieers_data',JSON.stringify(hist));
+  cerrarEditModal(); actualizarHistorial();
+  mostrarToast('✓ Recibo N° '+r.n+' actualizado');
+  if(e_imprimir) lanzarTicket(r);
+}
+function guardarEImprimir(){guardarEdicion(true);}
+function editarNumero() {
+  var actual=localStorage.getItem('n_recibo')||'1';
+  var nuevo=prompt('Ingrese el número de recibo:',actual);
+  if(nuevo===null) return;
+  var n=parseInt(nuevo);
+  if(isNaN(n)||n<1){mostrarToast('Número inválido','#cc0000');return;}
+  localStorage.setItem('n_recibo',n); actualizarContador();
+  mostrarToast('✓ Número actualizado a '+n);
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){cerrarModal();cerrarEditModal();}});
+document.querySelectorAll('.app-version-badge').forEach(function(el){ el.textContent = 'v2.3'; });
+document.getElementById('mod-recibos').style.display='block';
+document.getElementById('in-fecha').value=new Date().toLocaleDateString('es-PE');
+window.addEventListener('afterprint',function(){document.body.classList.remove('p-rec');});
+<\/script></body></html></script>
 <script>
 // ══════════════════════════════════════════════════════════════════════════
 //  v27.90 — (1) Descripción de la última lectura abajo (modo inventario)
@@ -19713,7 +20239,7 @@ setTimeout(pvRepararLleva3, 2500);
 // ════════════════ 42. TICKETS, CONTRATOS, RECIBOS Y REPORTE DE VENTAS (v28.47) ════════════════
 // TICKETS reemplaza al simulador: se escanea igual (mismos precios y combos) y se guarda como
 // SEPARACIÓN (con adelanto y saldo) o CONTRATO (pedido grande). Es un control interno: no es boleta.
-const PV_COL = { sep: { k: 'pv_sep_v1', p: 'separaciones' }, rec: { k: 'pv_rec_v1', p: 'recibos' } };
+const PV_COL = { sep: { k: 'pv_sep_v1', p: 'separaciones' }, vend: { k: 'pv_vend_v1', p: 'vendedoras' } };
 function pvColLeer(c) { try { const l = JSON.parse(localStorage.getItem(PV_COL[c].k)); return Array.isArray(l) ? l : []; } catch(e) { return []; } }
 function pvColEscribir(c, l) { try { localStorage.setItem(PV_COL[c].k, JSON.stringify(l)); return true; } catch(e) { showToast('❌ No se pudo guardar: memoria del celular llena', '#B71C1C', 4000); return false; } }
 function pvColPoner(c, x) {
@@ -19789,7 +20315,7 @@ function pvTkTotales() {
 }
 function pvTkLimpiar() {
     ticketItems = {}; tkPreciosManuales = {}; pvTk.ed = null; pvTk.firma = '';
-    ['tkt-cant', 'tkt-det', 'tkt-monto', 'tkt-cli', 'tkt-dni', 'tkt-cel', 'tkt-hasta', 'tkt-deja'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+    ['tkt-cant', 'tkt-det', 'tkt-monto', 'tkt-vend', 'tkt-cli', 'tkt-dni', 'tkt-cel', 'tkt-hasta', 'tkt-deja'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
     const p = document.getElementById('tkt-pago'); if (p) p.value = 'EFECTIVO';
     tkRender();
 }
@@ -19801,11 +20327,11 @@ function _pvTkCampos() {
     const f = (id, l, x) => '<label class="tkt-f"><span>' + l + '</span><input id="' + id + '" autocomplete="off" ' + (x || '') + '></label>';
     return '<div class="tkt-2">' + f('tkt-dni', 'DNI', 'inputmode="numeric" maxlength="11" oninput="pvTkDni()"') + f('tkt-cel', 'Celular', 'inputmode="tel" maxlength="15"') + '</div>'
         + f('tkt-cli', 'Cliente', 'maxlength="80"') + '<div id="tkt-dnitx" class="tkt-ay" aria-live="polite"></div>'
-        + '<div class="tkt-2">' + f('tkt-vend', 'Vendedor', 'maxlength="40" list="tkt-vends"') + f('tkt-caja', 'Caja (opcional)', 'maxlength="10"') + '</div><datalist id="tkt-vends"></datalist>'
+        + '<div class="tkt-2">' + f('tkt-vend', 'Código de vendedora', 'maxlength="12" list="tkt-vends" autocapitalize="characters" oninput="pvVendUI()"') + f('tkt-caja', 'Caja (opcional)', 'maxlength="10"') + '</div><datalist id="tkt-vends"></datalist><div class="tkt-ven"><b id="tkt-vendn" aria-live="polite"></b><button type="button" onclick="pvVendAbrir()">Vendedoras</button></div>'
         + f('tkt-hasta', '<b id="tkt-hastal"></b>', 'type="date"') + '<div class="tkt-dias">' + [7, 15, 30].map(d => '<button type="button" onclick="pvTkDias(' + d + ')">' + d + ' días</button>').join('') + '</div>'
         + '<div class="tkt-2">' + f('tkt-deja', 'Adelanto S/', 'type="number" min="0" step="0.01" inputmode="decimal" oninput="pvTkSaldo()"')
         + '<label class="tkt-f"><span>Forma de pago</span><select id="tkt-pago">' + PV_PAGOS.map(p => '<option>' + p + '</option>').join('') + '</select></label></div>'
-        + '<div id="tkt-saldo"></div><button type="button" class="tkt-ok" onclick="pvTkGuardar()">GUARDAR TICKET</button>';
+        + '<div id="tkt-saldo"></div><div class="tkt-fin"><button type="button" class="tkt-vol" onclick="pvCerrar(\'pv-tkt\')"></button><button type="button" class="tkt-ok" onclick="pvTkGuardar()">GUARDAR TICKET</button></div>';
 }
 function pvTkContinuar() {
     const d = pvTkDatos();
@@ -19820,8 +20346,9 @@ function pvTkContinuar() {
     if (!b.querySelector('#tkt-cli')) b.innerHTML = '<div class="tkt-hoja">' + _pvTkCampos() + '</div>';
     document.querySelector('#pv-tkt .pv-tit').textContent = pvTk.tipo === 'con' ? 'DATOS DEL CONTRATO' : 'DATOS DE LA SEPARACIÓN';
     document.getElementById('tkt-hastal').textContent = pvTk.tipo === 'con' ? 'Fecha de entrega' : 'Separado hasta';
-    const v = document.getElementById('tkt-vend'); if (!v.value) v.value = (e && e.v) || pUsuarioActual() || '';
-    document.getElementById('tkt-vends').innerHTML = Object.values(syUsuarios || {}).filter(u => u && u.n).map(u => '<option value="' + syEsc(u.n) + '">').join('');
+    document.querySelector('#pv-tkt .tkt-vol').textContent = pvTk.tipo === 'con' ? '← Volver al pedido' : '← Agregar prendas';
+    const v = document.getElementById('tkt-vend'); if (!v.value && e) v.value = e.vc || e.v || '';
+    pvVendUI(); pvColTraer('vend').then(ok => { if (ok) pvVendUI(); });
     pvTkSaldo();
     // el cursor pasa a DNI (en celular solo se suelta el buscador, para no abrir el teclado)
     if (document.activeElement) document.activeElement.blur(); if (matchMedia('(pointer:fine)').matches) document.getElementById('tkt-dni').focus();
@@ -19838,6 +20365,34 @@ function pvTkDni() {
     if (x.cli) document.getElementById('tkt-cli').value = x.cli; if (x.cel) document.getElementById('tkt-cel').value = x.cel;
     t.textContent = 'Cliente conocido: ya se llenaron sus datos';
 }
+// ── Vendedoras: al escribir el código sale su nombre. La lista se comparte con todos los celulares de la tienda ──
+const _pvVendK = c => String(c || '').trim().toUpperCase(), pvVendNombre = c => (pvColLeer('vend').find(x => x.id === _pvVendK(c)) || {}).n || '';
+function pvVendTxt(c) { const n = pvVendNombre(c); return n ? _pvVendK(c) + ' (' + n + ')' : _pvVendK(c); }
+function pvVendUI() {
+    const o = document.getElementById('tkt-vendn'); if (!o) return; const c = _pvV('tkt-vend'), n = pvVendNombre(c);
+    o.textContent = n || (c.length >= 4 ? 'Código no registrado' : ''); o.className = n ? '' : 'mal';
+    document.getElementById('tkt-vends').innerHTML = pvColLeer('vend').map(x => '<option value="' + syEsc(x.id) + '">' + syEsc(x.n) + '</option>').join('');
+}
+function pvVendAbrir() {
+    const b = pvPantalla('pv-vend', 'VENDEDORAS', '#E53935'), c = _pvVendK(_pvV('tkt-vend')); document.getElementById('pv-vend').style.zIndex = 9060;
+    b.innerHTML = '<div class="tkt-hoja"><label class="tkt-f"><span>Código y nombre</span><textarea id="vend-in" rows="2" placeholder="Ejemplo: 5ABC ANA" autocapitalize="characters"></textarea></label><div class="tkt-ay">Para agregar varias, sepáralas con una coma.</div><button type="button" class="tkt-ok" onclick="pvVendAgregar()">AGREGAR</button><div id="vend-l"></div></div>';
+    const i = document.getElementById('vend-in'); if (c && !pvVendNombre(c)) i.value = c + ' '; if (matchMedia('(pointer:fine)').matches) i.focus();
+    pvVendPintar(); pvColTraer('vend').then(ok => { if (ok) pvVendPintar(); });
+}
+const _pvVendEdita = () => !syActivo() || sySes.r === 'admin';
+function pvVendPintar() {
+    const c = document.getElementById('vend-l'); if (!c) return; const L = pvColLeer('vend').sort((a, b) => a.n.localeCompare(b.n));
+    c.innerHTML = L.length ? L.map(x => '<div class="tkt-c vend-f"><b>' + syEsc(x.n) + '</b><span>' + syEsc(x.id) + '</span>' + (_pvVendEdita() ? '<button type="button" onclick="pvVendQuitar(\'' + x.id + '\')">Quitar</button>' : '') + '</div>').join('') : '<div class="tkt-v">Aún no hay vendedoras registradas.</div>';
+}
+function pvVendAgregar() {
+    const t = _pvV('vend-in'); if (!t) return showToast('⚠️ Escribe el código y el nombre', '#B71C1C', 3000);
+    const P = t.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).map(x => x.match(/^([A-Za-z0-9]{2,12})[\s:=\-]+(\S.*)$/));
+    if (P.some(m => !m)) return showToast('⚠️ Escribe primero el código, un espacio y el nombre. Ejemplo: 5ABC ANA', '#B71C1C', 4000);
+    const ya = P.find(m => pvVendNombre(m[1])); if (ya && !_pvVendEdita()) return showToast('🔒 El código ' + ya[1].toUpperCase() + ' ya existe. Solo el administrador lo cambia', '#B71C1C', 3500);
+    if (!P.every(m => pvColPoner('vend', { id: m[1].toUpperCase(), n: m[2].trim().toUpperCase().slice(0, 40) }))) return;
+    document.getElementById('vend-in').value = ''; pvVendPintar(); pvVendUI(); showToast(P.length === 1 ? '✅ Vendedora guardada' : '✅ ' + P.length + ' vendedoras guardadas', '#2E7D32');
+}
+function pvVendQuitar(id) { mostrarConfirm('¿Quitar a ' + pvVendNombre(id) + '?', 'Los tickets que ya hizo no cambian.', () => { pvColQuitar('vend', id); pvVendPintar(); pvVendUI(); }); }
 let _pvTkGuardando = false;
 async function pvTkGuardar() {
     if (_pvTkGuardando) return;
@@ -19849,7 +20404,7 @@ async function pvTkGuardar() {
     _pvTkGuardando = true;
     try {
         if (!e && syActivo() && navigator.onLine) await Promise.race([pvColTraer('sep'), new Promise(r => setTimeout(r, 3000))]);   // para que el número no se repita entre celulares
-        const x = { id: e ? e.id : syId('s'), n: e ? e.n : pvColNum('sep'), tipo: pvTk.tipo, ts: e ? e.ts : Date.now(), v: _pvV('tkt-vend'), caja: _pvV('tkt-caja'), cli: _pvV('tkt-cli').toUpperCase(), dni: _pvV('tkt-dni'), cel: _pvV('tkt-cel'),
+        const x = { id: e ? e.id : syId('s'), n: e ? e.n : pvColNum('sep'), tipo: pvTk.tipo, ts: e ? e.ts : Date.now(), vc: _pvV('tkt-vend').toUpperCase(), v: pvVendTxt(_pvV('tkt-vend')), caja: _pvV('tkt-caja'), cli: _pvV('tkt-cli').toUpperCase(), dni: _pvV('tkt-dni'), cel: _pvV('tkt-cel'),
             hasta: _pvV('tkt-hasta'), pago: _pvV('tkt-pago'), deja, tot: d.tot, cant: d.cant, lineas: JSON.parse(JSON.stringify(d.lineas)),
             items: pvTk.tipo === 'con' ? {} : Object.assign({}, ticketItems), man: Object.assign({}, tkPreciosManuales), det: pvTk.tipo === 'con' ? _pvV('tkt-det') : '',
             uid: e ? e.uid || '' : syActivo() ? sySes.id : '' };
@@ -19860,7 +20415,7 @@ async function pvTkGuardar() {
 document.addEventListener('keydown', e => {   // Ctrl + G: continuar / guardar
     if (!e.ctrlKey || e.altKey || String(e.key).toLowerCase() !== 'g' || modoActual !== 'ticket') return; e.preventDefault();
     const a = id => { const m = document.getElementById(id); return m && m.style.display === 'flex'; };
-    if (a('pv-imp') || a('pv-tkts')) return; if (a('pv-tkt')) pvTkGuardar(); else pvTkContinuar();
+    if (a('pv-imp') || a('pv-tkts') || a('pv-vend')) return; if (a('pv-tkt')) pvTkGuardar(); else pvTkContinuar();
 });
 
 // Como en la app anterior: se pistolea en el mismo buscador; Enter pasa al siguiente campo, y en la vista previa imprime
@@ -19880,7 +20435,7 @@ document.addEventListener('keydown', e => {
         const L = csStockDB[q] || csPreciosDB[q] ? [q] : Object.keys(csStockDB).filter(c => c.includes(q) || String(csStockDB[c].desc || '').toUpperCase().includes(q));
         if (L.length === 1) { t.value = ''; tkBuscarPorNombre(''); tkAgregar(L[0]); t.focus(); } return;
     }
-    if (t.closest && t.closest('#pv-tkt, #pv-recibos') && /^(INPUT|SELECT)$/.test(t.tagName) && t.id !== 'rec-q') { e.preventDefault(); const C = [...t.closest('.tkt-hoja').querySelectorAll('input:not(#rec-q), select, textarea, .tkt-ok')], n = C[C.indexOf(t) + 1]; if (n) n.focus(); }
+    if (t.closest && t.closest('#pv-tkt') && /^(INPUT|SELECT)$/.test(t.tagName)) { e.preventDefault(); const C = [...t.closest('.tkt-hoja').querySelectorAll('input, select, textarea, .tkt-ok')], n = C[C.indexOf(t) + 1]; if (n) n.focus(); }
 });
 
 // ── Tickets guardados ──
@@ -19922,7 +20477,7 @@ function pvTkEditar(id) {
         pvTk.ed = x; pvTk.firma = _pvTkFirma(); pvTkTipo(x.tipo); const p = (i, v) => { document.getElementById(i).value = v || ''; };
         if (x.tipo === 'con') { p('tkt-cant', x.cant); p('tkt-det', x.det); p('tkt-monto', x.tot); }
         tkRender(); pvTkContinuar();
-        p('tkt-cli', x.cli); p('tkt-dni', x.dni); p('tkt-cel', x.cel); p('tkt-vend', x.v); p('tkt-caja', x.caja); p('tkt-hasta', x.hasta); p('tkt-deja', x.deja); p('tkt-pago', x.pago || 'EFECTIVO'); pvTkSaldo();
+        p('tkt-cli', x.cli); p('tkt-dni', x.dni); p('tkt-cel', x.cel); p('tkt-vend', x.vc || x.v); pvVendUI(); p('tkt-caja', x.caja); p('tkt-hasta', x.hasta); p('tkt-deja', x.deja); p('tkt-pago', x.pago || 'EFECTIVO'); pvTkSaldo();
     };
     if (!pvTk.ed && Object.keys(ticketItems).length) mostrarConfirm('Editar ' + _pvNum(x.n), 'Lo que escaneaste ahora y no guardaste se perderá. ¿Continuar?', ir); else ir();
 }
@@ -19941,9 +20496,9 @@ function pvTkPapel(x) {
         + l + '<div class="i-c i-p">Control interno. No es comprobante de pago.</div>';
 }
 function pvImpAbrir(c, x) {
-    _pvImp = { c, x }; const b = pvPantalla('pv-imp', (c === 'rec' ? 'RECIBO ' : 'TICKET ') + _pvNum(x.n), '#E53935');
+    _pvImp = { c, x }; const b = pvPantalla('pv-imp', 'TICKET ' + _pvNum(x.n), '#E53935');
     document.getElementById('pv-imp').style.zIndex = 9060;   // siempre encima de la lista desde donde se abre
-    b.innerHTML = '<div class="tkt-hoja"><div class="tkt-b"><button type="button" class="p" onclick="pvImprimir()">Imprimir</button><button type="button" onclick="pvPdf(this)">PDF / compartir</button></div><div class="pv-papel">' + (c === 'rec' ? pvRecPapel(x) : pvTkPapel(x)) + '</div></div>'; b.scrollTop = 0;
+    b.innerHTML = '<div class="tkt-hoja"><div class="tkt-b"><button type="button" class="p" onclick="pvImprimir()">Imprimir</button><button type="button" onclick="pvPdf(this)">PDF / compartir</button></div><div class="pv-papel">' + pvTkPapel(x) + '</div></div>'; b.scrollTop = 0;
 }
 function pvImpLimpiar() { document.body.classList.remove('pv-imprimiendo'); ['pv-print', 'pv-print-st'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); }
 window.addEventListener('afterprint', pvImpLimpiar);
@@ -19961,68 +20516,28 @@ async function pvPdf(b) {
         await Promise.all([_pvLib(U + 'html2canvas/1.4.1/html2canvas.min.js', () => window.html2canvas), _pvLib(U + 'jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf)]);
         const cv = await html2canvas(document.querySelector('#pv-imp .pv-papel'), { scale: 2, backgroundColor: '#ffffff' }), w = 80, h = cv.height * w / cv.width;
         const pdf = new jspdf.jsPDF({ unit: 'mm', format: [w, Math.max(h, w + 1)] }); pdf.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, w, h);
-        const n = (_pvImp.c === 'rec' ? 'RECIBO_' : 'TICKET_') + String(_pvImp.x.n).padStart(4, '0') + '.pdf', f = new File([pdf.output('blob')], n, { type: 'application/pdf' });
+        const n = 'TICKET_' + String(_pvImp.x.n).padStart(4, '0') + '.pdf', f = new File([pdf.output('blob')], n, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [f], title: n }); } catch(e) { if (e.name !== 'AbortError') pdf.save(n); } } else pdf.save(n);
     } catch(e) { showToast(e.message === 'lib' ? '⚠️ Para hacer el PDF la primera vez necesitas internet. También puedes usar Imprimir.' : '❌ No se pudo hacer el PDF: ' + e.message, '#B71C1C', 4500); }
     b.disabled = false; b.textContent = t;
 }
 
-// ── RECIBOS ──
-function pvLetras(v) {
-    const U = ['', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ', 'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE', 'VEINTE', 'VEINTIUNO', 'VEINTIDÓS', 'VEINTITRÉS', 'VEINTICUATRO', 'VEINTICINCO', 'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE'],
-        D = ['', '', '', 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'], C = ['', 'CIENTO', 'DOSCIENTOS', 'TRESCIENTOS', 'CUATROCIENTOS', 'QUINIENTOS', 'SEISCIENTOS', 'SETECIENTOS', 'OCHOCIENTOS', 'NOVECIENTOS'];
-    const cen = n => n < 30 ? U[n] : n < 100 ? D[n / 10 | 0] + (n % 10 ? ' Y ' + U[n % 10] : '') : n === 100 ? 'CIEN' : (C[n / 100 | 0] + ' ' + cen(n % 100)).trim();
-    const ap = s => s.replace(/VEINTIUNO$/, 'VEINTIÚN').replace(/UNO$/, 'UN');
-    const c = Math.round((+v || 0) * 100), e = Math.floor(c / 100), M = e / 1e6 | 0, m = (e % 1e6) / 1000 | 0, r = e % 1000;
-    const t = [M ? (M === 1 ? 'UN MILLÓN' : ap(cen(M)) + ' MILLONES') : '', m ? (m === 1 ? 'MIL' : ap(cen(m)) + ' MIL') : '', cen(r)].filter(Boolean).join(' ') || 'CERO';
-    return t + ' CON ' + String(c % 100).padStart(2, '0') + '/100 SOLES';
-}
-let _pvRecEd = null, _pvRecQ = '';
+// ── RECIBOS: es la app original del usuario, sin cambios, dentro de un marco aparte (#pv-rec-src). Usa sus mismas claves: pieers_data, pieers_contactos y n_recibo ──
 function pvRecAbrir() {
     if (!pVendPuede('rec')) return syDenegar();
-    const f = (id, l, x) => '<label class="tkt-f"><span>' + l + '</span><input id="' + id + '" autocomplete="off" ' + (x || '') + '></label>';
-    const b = pvPantalla('pv-recibos', 'RECIBOS', '#E53935');
-    b.innerHTML = '<div class="tkt-hoja"><div class="tkt-c"><div class="tkt-cab"><b id="rec-tit"></b></div>' + f('rec-de', 'Recibí de', 'maxlength="100" list="rec-ps" onchange="pvRecPersona(this,\'\')"') + f('rec-monto', 'Monto S/', 'type="number" min="0" step="0.01" inputmode="decimal" oninput="pvRecLetras()"') + '<div id="rec-letras" class="tkt-ay" aria-live="polite"></div>'
-        + '<label class="tkt-f"><span>Concepto</span><textarea id="rec-con" rows="2" maxlength="300"></textarea></label>' + f('rec-firma', 'Firma: nombre completo', 'maxlength="100" list="rec-ps" onchange="pvRecPersona(this,\'rec-dni\')"') + '<div class="tkt-2">' + f('rec-dni', 'DNI o RUC', 'inputmode="numeric" maxlength="11"') + f('rec-fecha', 'Fecha', 'type="date"') + '</div>'
-        + '<label class="tkt-f"><span>Forma de pago</span><select id="rec-pago">' + ['EFECTIVO', 'TRANSFERENCIA', 'YAPE/PLIN', 'CHEQUE', 'DEPÓSITO'].map(p => '<option>' + p + '</option>').join('') + '</select></label><datalist id="rec-ps"></datalist>'
-        + '<button type="button" class="tkt-ok" onclick="pvRecGuardar()">GUARDAR RECIBO</button><div class="tkt-b"><button type="button" onclick="pvRecNuevo()">Limpiar</button></div></div>'
-        + '<input id="rec-q" class="tkt-q" placeholder="Buscar recibo por nombre, concepto o número" autocomplete="off" oninput="_pvRecQ=this.value;pvRecPintar()"><div id="rec-l"></div></div>';
-    _pvRecQ = ''; pvRecNuevo(); return pvColTraer('rec').then(ok => { if (ok) { pvRecPintar(); if (!_pvRecEd) pvRecTit(); } });
+    let m = document.getElementById('pv-recibos');
+    if (!m) { m = document.createElement('div'); m.id = 'pv-recibos'; m.style.cssText = 'display:none;position:fixed;inset:0;z-index:9050;background:#a8b8c8;'; m.innerHTML = '<iframe title="Recibos" style="display:block;width:100%;height:100%;border:0"></iframe>'; document.body.appendChild(m); }
+    pvRecPasar(); m.style.display = 'flex';
+    m.firstElementChild.srcdoc = document.getElementById('pv-rec-src').textContent.replace(/<\\\/script>/g, '<' + '/script>');
 }
-function pvRecTit() { document.getElementById('rec-tit').textContent = _pvRecEd ? 'Editando recibo ' + _pvNum(_pvRecEd.n) : 'Nuevo recibo ' + _pvNum(pvColNum('rec')); }
-function pvRecLetras() { const v = +_pvV('rec-monto'); document.getElementById('rec-letras').textContent = v > 0 ? pvLetras(v) : ''; }
-function pvRecPoner(x) { [['rec-de', x.de], ['rec-monto', x.monto], ['rec-con', x.con], ['rec-firma', x.firma], ['rec-dni', x.dni], ['rec-fecha', x.fecha], ['rec-pago', x.pago || 'EFECTIVO']].forEach(([i, v]) => { document.getElementById(i).value = v || ''; }); pvRecLetras(); pvRecTit(); pvRecPintar(); }
-function pvRecNuevo() { _pvRecEd = null; const u = pvColLeer('rec').sort((a, b) => b.ts - a.ts)[0]; pvRecPoner({ de: u ? u.de : '', fecha: _pvIso(new Date()) }); }
-function _pvRecPersonas() { const m = {}; pvColLeer('rec').sort((a, b) => a.ts - b.ts).forEach(x => { if (x.de && !m[x.de]) m[x.de] = ''; if (x.firma) m[x.firma] = x.dni || ''; }); return m; }
-function pvRecPersona(i, d) { i.value = i.value.trim().toUpperCase(); const x = _pvRecPersonas()[i.value]; if (d && x) document.getElementById(d).value = x; }
-function pvRecPintar() {
-    const c = document.getElementById('rec-l'); if (!c) return; const T = pvColLeer('rec'), q = _pvRecQ.trim().toUpperCase();
-    document.getElementById('rec-ps').innerHTML = Object.keys(_pvRecPersonas()).map(n => '<option value="' + syEsc(n) + '">').join('');
-    const L = T.filter(x => !q || [x.de, x.firma, x.con, x.n].some(v => String(v || '').toUpperCase().includes(q))).sort((a, b) => b.ts - a.ts);
-    c.innerHTML = (L.length ? '<div class="tkt-ay">' + L.length + (L.length === 1 ? ' recibo' : ' recibos') + ' · ' + _pvS(L.reduce((a, x) => a + (+x.monto || 0), 0)) + '</div>' : '<div class="tkt-v">' + (q ? 'Ningún recibo coincide.' : 'Aún no hay recibos guardados.') + '</div>')
-        + L.slice(0, 200).map(x => '<div class="tkt-c"><div class="tkt-cab"><b>' + syEsc(x.firma) + '</b><b>' + _pvS(x.monto) + '</b></div><div class="tkt-s">' + _pvNum(x.n) + ' · ' + _pvDmy(x.fecha) + ' · ' + syEsc(x.pago) + '<br>De: ' + syEsc(x.de) + '<br>' + syEsc(x.con) + '</div><div class="tkt-b"><button type="button" onclick="pvRecVer(\'' + x.id + '\')">Ver</button><button type="button" onclick="pvRecEditar(\'' + x.id + '\')">Editar</button>' + (_pvPuedeBorrar(x) ? '<button type="button" class="d" onclick="pvRecBorrar(\'' + x.id + '\')">Eliminar</button>' : '') + '</div></div>').join('');
-}
-const _pvRecDe = id => pvColLeer('rec').find(x => x.id === id);
-function pvRecVer(id) { const x = _pvRecDe(id); if (x) pvImpAbrir('rec', x); }
-function pvRecEditar(id) { const x = _pvRecDe(id); if (!x) return; _pvRecEd = x; pvRecPoner(x); document.querySelector('#pv-recibos .pv-body').scrollTop = 0; }
-function pvRecBorrar(id) { const x = _pvRecDe(id); if (!x) return; mostrarConfirm('¿Eliminar recibo ' + _pvNum(x.n) + '?', x.firma + ' · ' + _pvS(x.monto) + '. No se puede deshacer.', () => { if (_pvRecEd && _pvRecEd.id === id) pvRecNuevo(); pvColQuitar('rec', id); pvRecPintar(); pvRecTit(); }); }
-let _pvRecG = false;
-async function pvRecGuardar() {
-    if (_pvRecG) return; const m = _pvR2(_pvV('rec-monto')), e = _pvRecEd;
-    const falta = [['rec-de', 'de quién se recibe'], ['rec-con', 'el concepto'], ['rec-firma', 'el nombre de quien firma'], ['rec-dni', 'el DNI o RUC'], ['rec-fecha', 'la fecha']].find(([i]) => !_pvV(i));
-    if (!(m > 0)) return showToast('⚠️ Escribe el monto', '#B71C1C', 3000); if (falta) return showToast('⚠️ Falta ' + falta[1], '#B71C1C', 3000);
-    _pvRecG = true;
+// Los recibos hechos en la v28.47 y v28.48 pasan una sola vez al historial original
+function pvRecPasar() {
     try {
-        const M = i => _pvV(i).toUpperCase(), x = { de: M('rec-de'), monto: m, con: M('rec-con'), firma: M('rec-firma'), dni: _pvV('rec-dni'), fecha: _pvV('rec-fecha'), pago: _pvV('rec-pago') };
-        if (!e && syActivo() && navigator.onLine) await Promise.race([pvColTraer('rec'), new Promise(r => setTimeout(r, 3000))]);
-        Object.assign(x, { id: e ? e.id : syId('r'), n: e ? e.n : pvColNum('rec'), ts: e ? e.ts : Date.now(), uid: e ? e.uid || '' : syActivo() ? sySes.id : '' });
-        if (!pvColPoner('rec', x)) return; pvRecNuevo(); showToast('✅ Recibo ' + _pvNum(x.n) + ' guardado', '#2E7D32'); pvImpAbrir('rec', x);
-    } finally { _pvRecG = false; }
-}
-function pvRecPapel(x) {
-    const l = '<div class="i-l"></div>', f = (a, b, c) => '<div class="i-f' + (c ? ' ' + c : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
-    return '<div class="i-t">RECIBO DE PAGO</div><div class="i-c">' + _pvNum(x.n) + '</div>' + l + f('Fecha', _pvDmy(x.fecha)) + l + '<div class="i-d">Recibí de:<br><b>' + syEsc(x.de) + '</b></div>' + l + f('MONTO', _pvS(x.monto), 'i-g') + '<div class="i-d">Son: ' + pvLetras(x.monto) + '</div>' + l
-        + '<div class="i-d">Concepto:<br><b>' + syEsc(x.con).replace(/\n/g, '<br>') + '</b></div>' + l + f('Forma de pago', syEsc(x.pago)) + '<div class="i-firma"></div><div class="i-c"><b>' + syEsc(x.firma) + '</b><br>DNI/RUC: ' + syEsc(x.dni) + '</div>';
+        const v = JSON.parse(localStorage.getItem('pv_rec_v1') || '[]'); if (!v.length) return;
+        const h = JSON.parse(localStorage.getItem('pieers_data') || '[]');
+        v.sort((a, b) => a.n - b.n).forEach(x => h.push({ n: String(x.n), monto: (+x.monto || 0).toFixed(2), recibi: x.de, concepto: x.con, firma: x.firma, dni: x.dni, pago: x.pago === 'DEPÓSITO' ? 'DEPOSITO' : x.pago, fecha: _pvDmy(x.fecha) }));
+        localStorage.setItem('pieers_data', JSON.stringify(h)); localStorage.setItem('n_recibo', Math.max(+localStorage.getItem('n_recibo') || 1, ...v.map(x => +x.n + 1))); localStorage.removeItem('pv_rec_v1');
+    } catch(e) {}
 }
 
 // ── REPORTE DE VENTAS: Excel del sistema → ventas, boletas y prendas por vendedora y por día ──
@@ -20129,7 +20644,7 @@ async function pvRvExcel() {
     .tkt-f { display:block; margin-bottom:11px; }  .tkt-f > span, .tkt-f > span b { display:block; font:700 13px Inter,sans-serif; color:var(--d-tinta2); margin-bottom:4px; }
     html body .tkt-f :is(input, select, textarea), html body .tkt-q { width:100%; box-sizing:border-box; min-height:48px; padding:10px 12px; border:1.5px solid #8b8f98; border-radius:10px; background:var(--d-carta) !important; color:var(--d-tinta) !important; font:600 16px Inter,sans-serif; -webkit-text-fill-color:currentColor; }
     html body.modo-oscuro .tkt-f :is(input, select, textarea), html body.modo-oscuro .tkt-q { border-color:#6b707a; color-scheme:dark; }
-    html body #tkt-deja, html body #rec-monto { font-size:22px; font-weight:800; text-align:right; }
+    html body #tkt-deja { font-size:22px; font-weight:800; text-align:right; }
     .tkt-ay { font:600 13px Inter,sans-serif; color:var(--d-tinta2); margin:0 0 10px; min-height:0; }  .tkt-ay:empty { display:none; }
     .tkt-dias { display:flex; gap:6px; margin:-3px 0 12px; }  .tkt-dias button, .tkt-b button { min-height:44px; flex:1; padding:4px 8px; border-radius:10px; border:1.5px solid var(--d-linea); background:var(--d-carta); color:var(--d-tinta); font:700 13.5px Inter,sans-serif; cursor:pointer; }
     #tkt-saldo { display:flex; gap:10px; margin:2px 0 12px; }  #tkt-saldo > div { flex:1; background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:10px 12px; color:var(--d-tinta); }
@@ -20137,20 +20652,24 @@ async function pvRvExcel() {
     #tkt-saldo .debe b { color:#C62828; }  #tkt-saldo .ok b { color:#1B5E20; }  html body.modo-oscuro #tkt-saldo .debe b { color:#FF8A80 !important; }  html body.modo-oscuro #tkt-saldo .ok b { color:#81C784 !important; }
     .tkt-ok { display:block; width:100%; min-height:52px; margin:4px 0 10px; border:0; border-radius:12px; background:#D32F2F; color:#fff; font:800 16px Inter,sans-serif; cursor:pointer; }
     .tkt-q { margin:10px 0; }
+    .tkt-fin { display:flex; gap:8px; }  .tkt-fin .tkt-ok { flex:1.35; }  .tkt-vol { flex:1; min-height:52px; margin:4px 0 10px; padding:4px 8px; border:1.5px solid #8b8f98; border-radius:12px; background:var(--d-carta); color:var(--d-tinta); font:800 14.5px Inter,sans-serif; cursor:pointer; }
+    .tkt-ven { display:flex; align-items:center; gap:10px; margin:-6px 0 10px; }  .tkt-ven b { flex:1; font:800 16px Inter,sans-serif; color:var(--d-tinta); overflow-wrap:anywhere; }  .tkt-ven b.mal { font-size:13.5px; color:#B71C1C; }  html body.modo-oscuro .tkt-ven b.mal { color:#FF8A80 !important; }
+    .tkt-ven button, .vend-f button { min-height:44px; padding:0 12px; border:1.5px solid var(--d-linea); border-radius:10px; background:var(--d-carta); color:var(--d-tinta); font:700 13.5px Inter,sans-serif; cursor:pointer; }
+    .vend-f { display:flex; align-items:center; gap:10px; }  .vend-f b { flex:1; font-size:16px; overflow-wrap:anywhere; }  .vend-f span { font-weight:600; }
     .tkt-c { background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:12px; margin-bottom:10px; color:var(--d-tinta); font-family:Inter,sans-serif; }
-    .tkt-cab { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; font-size:16px; overflow-wrap:anywhere; }  #rec-tit { margin-bottom:10px; }
+    .tkt-cab { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; font-size:16px; overflow-wrap:anywhere; }
     .tkt-e { flex:0 0 auto; font-size:12.5px; font-weight:700; padding:3px 9px; border-radius:8px; background:#ECEDEF; color:#333; }  .tkt-e.ok { background:#DDF3DE; color:#14501A; }  .tkt-e.mal { background:#FDE1DF; color:#8E1414; }
     .tkt-s { font-size:13px; font-weight:500; color:var(--d-tinta2); line-height:1.5; margin-top:4px; overflow-wrap:anywhere; }
     .tkt-m { display:flex; gap:8px; margin:9px 0; font:600 12.5px Inter,sans-serif; color:var(--d-tinta2); }  .tkt-m span { flex:1; min-width:0; }  .tkt-m b { display:block; font-size:15px; color:var(--d-tinta); font-variant-numeric:tabular-nums; }
     .tkt-b { display:flex; flex-wrap:wrap; gap:6px; }  .tkt-b button.p { background:#141414; border-color:#141414; color:#fff; }  .tkt-b button.d { color:#B71C1C; }  html body.modo-oscuro .tkt-b button.p { background:#F3F4F6 !important; color:#141414 !important; -webkit-text-fill-color:#141414; }  html body.modo-oscuro .tkt-b button.d { color:#FF8A80 !important; }
     html body.modo-oscuro .tkt-e { color:#333 !important; }  html body.modo-oscuro .tkt-e.ok { color:#14501A !important; }  html body.modo-oscuro .tkt-e.mal { color:#8E1414 !important; }  html body.modo-oscuro #tkt-edit span { color:#7A2E00 !important; }
     .tkt-v { text-align:center; color:var(--d-tinta2); font:600 14.5px Inter,sans-serif; padding:32px 14px; }
-    html body.modo-oscuro :is(#pv-tkt, #pv-tkts, #pv-imp, #pv-recibos, #pv-ventas) { background:#17181B !important; }
+    html body.modo-oscuro :is(#pv-vend, #pv-tkt, #pv-tkts, #pv-imp, #pv-ventas) { background:#17181B !important; }
     html body .pv-papel, html body .pv-papel * { color:#000 !important; -webkit-text-fill-color:#000; font-family:'Courier New',monospace; }
     .pv-papel { box-sizing:border-box; width:302px; max-width:100%; margin:14px auto; padding:16px 12px; background:#fff !important; border:1px solid #cfd1d6; font-size:13px; font-weight:700; line-height:1.35; }
     .pv-papel .i-t { font-size:24px; font-weight:700; text-align:center; letter-spacing:2px; }  .pv-papel .i-c { text-align:center; margin:3px 0; }  .pv-papel .i-l { border-top:1px dashed #000; margin:7px 0; }
     .pv-papel .i-f { display:flex; justify-content:space-between; gap:8px; }  .pv-papel .i-f span:last-child { text-align:right; overflow-wrap:anywhere; }  .pv-papel .i-f span:first-child { flex:0 0 auto; }  .pv-papel .i-g, .pv-papel .i-g span { font-size:16px; }
-    .pv-papel .i-d { margin:4px 0 1px; overflow-wrap:anywhere; }  .pv-papel .i-p { font-size:12px; }  .pv-papel .i-firma { border-bottom:1px solid #000; height:64px; margin:0 18px 5px; }
+    .pv-papel .i-d { margin:4px 0 1px; overflow-wrap:anywhere; }  .pv-papel .i-p { font-size:12px; } 
     .rv-tot { background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:12px; }  .rv-sum { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }  .rv-sum .tkt-c { margin:0; }  .rv-v { font:800 19px Inter,sans-serif; margin-top:3px; font-variant-numeric:tabular-nums; }
     .rv-mv { flex:0 0 auto; width:44px; height:44px; margin:-10px -10px -8px 0; border:0; background:none; color:var(--d-tinta2); font-size:19px; cursor:pointer; }
     .rv-h { font:400 22px 'Bebas Neue',Barlow,sans-serif; letter-spacing:.7px; color:var(--d-tinta); margin:18px 0 6px; }  .rv-sc { overflow-x:auto; border:1px solid var(--d-linea); border-radius:10px; margin-bottom:10px; }
@@ -20160,6 +20679,6 @@ async function pvRvExcel() {
     document.head.appendChild(st);
     { const o = window.pvCerrar; window.pvCerrar = function(id) { const r = o.apply(this, arguments); if (modoActual === 'ticket' && /^pv-(imp|tkt|tkts)$/.test(id)) setTimeout(pvTkFoco, 100); return r; }; const m = window.seleccionarModo; window.seleccionarModo = function(x) { const r = m.apply(this, arguments); if (x === 'ticket') setTimeout(pvTkFoco, 400); return r; }; }
     pvTkTipo('sep');
-    ['syLogin', 'syCrearTienda'].forEach(n => { const o = window[n]; if (typeof o === 'function') window[n] = async function() { const r = await o.apply(this, arguments); setTimeout(() => pvColTraer('sep'), 1500); return r; }; });
+    ['syLogin', 'syCrearTienda'].forEach(n => { const o = window[n]; if (typeof o === 'function') window[n] = async function() { const r = await o.apply(this, arguments); setTimeout(() => { pvColTraer('sep'); pvColTraer('vend'); }, 1500); return r; }; });
 })();
 </script>
