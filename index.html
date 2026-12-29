@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.50 — 29/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.51 — 29/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2111,7 +2111,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.50 — 29/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.51 — 29/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -9861,7 +9861,7 @@ let syConteoVivo = { lect:{}, pres:{} };   // espejo de /conteos/{id}/vivo
 let syAlmIds = _syJ(SY_K.almids, {});      // movimientos de almacén ya aplicados: id → {cod,tipo,cant}
 
 function syActivo() { return !!(syCfg && sySes); }
-function pPuede(accion) { if (!syActivo()) return true; return (SY_PERM[accion] || []).includes(sySes.r); }
+function pPuede(accion) { if (!syActivo()) return true; if (accion === 'bases' && sySes.r === 'admin' && pAdmSoloRecibe(sySes.id)) return false; return (SY_PERM[accion] || []).includes(sySes.r); }
 const SY_TIPOS_BASE = ['guia-cs', 'precios', 'preciosMayor'];
 function syBaseVetada(tipo) { return SY_TIPOS_BASE.includes(tipo) && !pPuede('bases'); }
 function syDenegar() { showToast('🔒 Tu usuario (' + (SY_ROLES[sySes && sySes.r] || '') + ') no tiene permiso para esto', '#B71C1C', 3000); }
@@ -10285,12 +10285,13 @@ function syVistaPanel() {
         const USB = us.filter(([id, u]) => u && u.r !== 'admin');
         const celdaU = (uid, k) => { const on = pUsrPuede(uid, k); return '<td style="padding:2px;"><button onclick="syUsrMod(\'' + uid + '\',\'' + k + '\',' + (!on) + ')" style="width:100%;min-width:30px;height:36px;border-radius:9px;padding:0;border:2px solid ' + (on ? '#2E7D32' : '#DDD') + ';background:' + (on ? '#E8F5E9' : '#FAFAFA') + ';font-size:16px;cursor:pointer;">' + (on ? '✅' : '🚫') + '</button></td>'; };
         h += '<div class="sy-card"><div class="sy-h">🧩 Módulos por usuario</div>'
-            + '<div class="sy-p">Toca una casilla para elegir qué ve cada persona (✅ ve · 🚫 no ve), incluido el supervisor. Tú (administrador) siempre ves todo.</div>'
+            + '<div class="sy-p">Toca una casilla para elegir qué ve cada persona (✅ ve · 🚫 no ve), incluido el supervisor.</div>'
             + '<div style="overflow-x:auto;"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font:800 12px Inter,sans-serif;">'
             + '<tr>' + MODU.map(([k, t]) => '<th style="padding:4px 0 !important;font:700 10px/1.25 Inter,sans-serif !important;text-align:center !important;text-transform:none !important;letter-spacing:-.2px !important;">' + t.split(' ')[0] + '<br>' + ({stock:'Consul.',ticket:'Ticket',afi:'Afiliar',asis:'Asist.',comp:'Invent.',alm:'Almac.',rec:'Recibo',ventas:'Ventas'})[k] + '</th>').join('') + '</tr>'
             + (USB.length ? USB.map(([uid, u]) => '<tr><td colspan="' + MODU.length + '" style="padding:9px 2px 2px;border-bottom:0 !important;font-size:13.5px;text-align:left;">' + syEsc(u.n) + ' <span style="font-size:12px;color:#666;font-weight:600;">· ' + (SY_ROLES[u.r] || u.r) + '</span></td></tr><tr>' + MODU.map(([k]) => celdaU(uid, k)).join('') + '</tr>').join('')
                 : '<tr><td colspan="8" style="padding:8px;color:#777;">Aún no hay usuarios. Agrégalos abajo y aparecerán aquí.</td></tr>')
             + '</table></div></div>';
+        h += pvAdmTarjeta(us.filter(([, u]) => u && u.r === 'admin'), MODU);
         h += '<div class="sy-card"><div class="sy-h">👥 Usuarios</div>' + us.map(([id, u]) =>
             '<div class="sy-urow"><div class="sy-uname"><b>' + syEsc(u.n) + '</b>' + (id === sySes.id ? ' <span class="sy-tag">tú</span>' : '') + (u.dev ? '<br><span style="font-size:10.5px;color:#666;font-weight:700;">📱 ' + syEsc(u.devN || 'celular') + '</span>' : '') + '</div>'
             + '<select class="sy-sel" onchange="syCambiarRol(\'' + id + '\',this.value)">' + Object.keys(SY_ROLES).map(r => '<option value="' + r + '"' + (u.r === r ? ' selected' : '') + '>' + SY_ROLES[r] + '</option>').join('') + '</select>'
@@ -10428,6 +10429,7 @@ async function syConteoCrear() {
     try {
         await syReq('PUT', 'conteos/' + id + '/maestro', maestro);
         await syReq('PUT', 'conteos/' + id + '/desc', desc);
+        if ((guiasCargadas || []).length) await syReq('PUT', 'conteos/' + id + '/guias', guiasCargadas);   // v28.51
         // Lecturas que ya tenía este celular pasan al conteo compartido
         pvHAlinear();   // v28.42: cada lectura conserva su hora real
         const lect = {}; syHistIds = historial.map((c, i) => { const lid = syId('l'); lect[lid] = { c, u: _pvH[i][2] || sySes.n, t: _pvH[i][1] || null }; return lid; });
@@ -10442,13 +10444,13 @@ function syConteoUnirse(id) {
     const go = async () => {
         showLoading('Descargando conteo...');
         try {
-            const [maestro, desc] = await Promise.all([syReq('GET', 'conteos/' + id + '/maestro'), syReq('GET', 'conteos/' + id + '/desc')]);
+            const [maestro, desc, guias] = await Promise.all([syReq('GET', 'conteos/' + id + '/maestro'), syReq('GET', 'conteos/' + id + '/desc'), syReq('GET', 'conteos/' + id + '/guias').catch(() => null)]);
             if (!maestro) throw new Error('El conteo no existe');
             maestroMap = new Map(); historial = []; syHistIds = [];
             Object.entries(maestro).forEach(([k, e]) => maestroMap.set(k, { exp: e, real: 0 }));
             Object.entries(desc || {}).forEach(([k, d]) => descripcionMap.set(k, d));
             totalEsp = Object.values(maestro).reduce((a, b) => a + b, 0);
-            try { guiaMap = new Map(); guiasCargadas = []; } catch(e) {}
+            try { guiaMap = new Map(); guiasCargadas = Object.values(guias || {}).filter(g => g && g.nombre); } catch(e) {}
             syConteoId = id; _syS(SY_K.conteo, id); _syS(SY_K.hids, []);
             saveComp();
             hideLoading();
@@ -11575,9 +11577,9 @@ function _pModsGuardados() {
 // v27.64: el administrador elige qué módulos ve CADA USUARIO (meta/usrMods/{usuario}/{módulo}).
 // Si a un usuario no se le eligió nada, sigue lo de su cargo.
 function pUsrPuede(uid, mod) {
-    const { um } = _pModsGuardados(), x = um[uid] || {};
+    const { um } = _pModsGuardados(), x = um[uid] || {}, u = (syUsuarios || {})[uid];
+    if (u && u.r === 'admin') return x['a_' + mod] !== false;   // v28.51: también se puede ocultar a un administrador
     if (x[mod] !== undefined) return !!x[mod];
-    const u = (syUsuarios || {})[uid];
     if ((mod === 'rec' || mod === 'ventas') && u && !SY_ROLES_BASICOS.includes(u.r)) return u.r === 'admin';   // v28.47
     if (u && !SY_ROLES_BASICOS.includes(u.r)) return true;   // supervisor: por defecto ve todo (v27.67)
     return pRolPuede(u ? u.r : 'vendedor', mod);
@@ -11599,7 +11601,8 @@ function pRolPuede(rol, mod) {
 }
 function pVendPuede(mod) {
     // v27.67: aplica a TODOS menos al administrador (también al supervisor)
-    if (!(typeof syActivo === 'function' && syActivo()) || !sySes || sySes.r === 'admin') return true;
+    if (!(typeof syActivo === 'function' && syActivo()) || !sySes) return true;
+    if (sySes.r === 'admin') return (_pModsGuardados().um[sySes.id] || {})['a_' + mod] !== false;
     return pUsrPuede(sySes.id, mod);
 }
 function syRolMod(rol, mod, on) {
@@ -11627,7 +11630,7 @@ function pModulosRol() {
         if (m && m.style.display && m.style.display !== 'none') { m.style.display = 'none'; showToast('🔒 El administrador ocultó ' + P_VEND_NOM[k], '#B71C1C', 3000); }
     });
     // Si el admin lo ocultó mientras el vendedor estaba dentro, lo saca al inicio
-    if ((sySes && sySes.r !== 'admin') && typeof modoActual !== 'undefined' && modoActual && P_VEND_DEF[modoActual] !== undefined && !pVendPuede(modoActual)) {
+    if (sySes && typeof modoActual !== 'undefined' && modoActual && P_VEND_DEF[modoActual] !== undefined && !pVendPuede(modoActual)) {
         try { if (modoActual === 'comp' && syConteoId) syConteoSalir(true); } catch(e) {}
         const app = document.getElementById('app-principal');
         if (app && !app.classList.contains('hidden')) { volverSelector(); showToast('🔒 El administrador ocultó este módulo', '#B71C1C', 3000); }
@@ -11647,7 +11650,7 @@ function pModulosRol() {
     }
 }
 (function() {
-    const bloq = (mod) => { showToast('🔒 ' + (P_VEND_NOM[mod] || 'Este módulo') + ' está oculto. Pide al administrador que lo muestre.', '#B71C1C', 3500); };
+    const bloq = (mod) => { showToast('🔒 ' + (P_VEND_NOM[mod] || 'Este módulo') + ' está oculto. ' + (sySes && sySes.r === 'admin' ? 'Muéstralo en Mi cuenta y nube.' : 'Pide al administrador que lo muestre.'), '#B71C1C', 3500); };
     const o = window.seleccionarModo;
     if (typeof o === 'function') window.seleccionarModo = function(modo) {
         if (P_VEND_DEF[modo] !== undefined && !pVendPuede(modo)) { bloq(modo); return; }
@@ -20687,10 +20690,9 @@ async function pvRvExcel() {
 //   · Memorándum: al terminar de cargarse (sus precios ya quedan guardados en la app).
 //   · Guía de Inventario: al GUARDAR EL REPORTE del conteo (antes no: si el conteo se corta, la guía hace falta).
 // No se borra de golpe: pasa a "usados" y se puede recuperar 7 días. Stock, inventarios y por mayor no se tocan.
-const PV_USO_GUIAS = 'pieers_guias_en_conteo', PV_USO_COLA = 'pieers_arch_quitar', PV_USO_DIAS = 7;
+const PV_USO_COLA = 'pieers_arch_quitar', PV_USO_DIAS = 7;
 let _pvUso = null, PV_USO_AVISO = 3500;   // archivo de carpeta que se está cargando ahora
 const _pvUsoL = k => { try { const l = JSON.parse(localStorage.getItem(k)); return Array.isArray(l) ? l : []; } catch(e) { return []; } }, _pvUsoG = (k, l) => { try { localStorage.setItem(k, JSON.stringify(l)); } catch(e) {} };
-const _pvUsoExp = () => { const m = new Map(); maestroMap.forEach((v, c) => { if (v.exp > 0) m.set(c, v.exp); }); return m; };
 function pvUsoQuitar(L) { if (!L.length) return; _pvUsoG(PV_USO_COLA, _pvUsoL(PV_USO_COLA).filter(x => !L.some(y => y.fid === x.fid)).concat(L)); return pvUsoProcesar(); }
 let _pvUsoCorre = false;
 async function pvUsoProcesar() {   // sin internet queda pendiente y se intenta después
@@ -20748,18 +20750,19 @@ async function pvUsoVencidos() {   // pasados los 7 días se borra de verdad
     csParsePreciosXLSX = function(wb, libro) { const r = _pp.apply(this, arguments); if (_pvUso && _pvUso.tipo === 'precios' && _pvUso.antes) _pvUso.leido = Object.keys(csSnaps[libro] || {}).length > 0; return r; };
     const _sp = csSavePreciosLocal;
     csSavePreciosLocal = function() { const r = _sp.apply(this, arguments); if (_pvUso && _pvUso.leido) { const u = _pvUso; _pvUso = null; pvUsoQuitar([{ cid: u.cid, fid: u.fid, n: u.n, ts: u.ts, memo: 1 }]); } return r; };
-    // Guía: se anota cuando de verdad entró a la lista a contar (el usuario puede cancelar)
+    // Guía: se marca cuando de verdad entró a la lista a contar (el usuario puede cancelar).
+    // La marca va con la guía: así también vale si el reporte se guarda en otro equipo (conteo compartido)
     const _sc = saveComp;
     saveComp = function() {
-        const r = _sc.apply(this, arguments), u = _pvUso;
+        const u = _pvUso;
         if (u && u.antes && u.tipo === 'guia-comp') {
             if (syConteoId || Date.now() - u.t > 6e5) _pvUso = null;
             else {
-                const a = _pvUsoExp(), nom = u.n.replace(/\.[^.]+$/, ''), cod = guiasCargadas.some(g => g.nombre === nom && !u.guias.includes(g)) ? [...a.keys()].filter(c => guiaMap.get(c) === nom) : [];
-                if (cod.length) { _pvUso = null; const p = Math.ceil(cod.length / 60); _pvUsoG(PV_USO_GUIAS, _pvUsoL(PV_USO_GUIAS).filter(x => x.fid !== u.fid && Date.now() - x.t < 60 * 864e5).concat([{ cid: u.cid, fid: u.fid, n: u.n, ts: u.ts, t: Date.now(), cod: cod.filter((c, i) => i % p === 0) }])); }
+                const nom = u.n.replace(/\.[^.]+$/, ''), g = guiasCargadas.find(x => x.nombre === nom && !u.guias.includes(x)), cod = g ? [...guiaMap.keys()].filter(c => guiaMap.get(c) === nom) : [];
+                if (cod.length) { _pvUso = null; const p = Math.ceil(cod.length / 60); g.a = { cid: u.cid, fid: u.fid, n: u.n, ts: u.ts, c: cod.filter((c, i) => i % p === 0) }; }
             }
         }
-        return r;
+        return _sc.apply(this, arguments);
     };
     // Reporte guardado: se quitan las guías que ese reporte contó
     const _rs = syReporteSubir;
@@ -20767,8 +20770,8 @@ async function pvUsoVencidos() {   // pasados los 7 días se borra de verdad
         const r = _rs.apply(this, arguments);
         try {
             if (avisar === true && l && (l.datosLectura || []).length && JSON.parse(localStorage.getItem('p_lotes_v8') || '[]').some(x => x.nombre === l.nombre && x.fecha === l.fecha)) {
-                const M = l.maestroSnapshot || {}, si = [], no = []; _pvUsoL(PV_USO_GUIAS).forEach(x => (x.cod.length && x.cod.filter(c => M[c] && M[c].exp > 0).length >= x.cod.length * 0.9 ? si : no).push(x));
-                if (si.length) { _pvUsoG(PV_USO_GUIAS, no); pvUsoQuitar(si.map(x => ({ cid: x.cid, fid: x.fid, n: x.n, ts: x.ts }))); }
+                const M = l.maestroSnapshot || {}, L = (l.guiasSnapshot || []).map(g => g && g.a).filter(x => x && x.fid && (x.c || []).length && x.c.filter(c => M[c] && (M[c].exp || 0) > 0).length >= x.c.length * 0.9);
+                if (L.length && pPuede('publicar')) pvUsoQuitar(L.map(x => ({ cid: x.cid, fid: x.fid, n: x.n, ts: x.ts })));
             }
         } catch(e) {}
         return r;
@@ -20789,5 +20792,51 @@ async function pvUsoVencidos() {   // pasados los 7 días se borra de verdad
         b.appendChild(d); return r;
     };
     window.addEventListener('online', () => setTimeout(pvUsoProcesar, 3000)); setTimeout(pvUsoProcesar, 8000);
+})();
+
+// ════════════════ 44. ADMINISTRADOR EN PC Y EN CELULAR (v28.51) ════════════════
+// Un usuario administrador por equipo: se elige qué módulos ve cada uno y si "solo recibe" (no carga ni envía bases).
+// "Mi cuenta y nube" nunca se oculta: desde ahí siempre se puede volver a mostrar todo.
+function pAdmSoloRecibe(uid) { return (_pModsGuardados().um[uid] || {}).a_recibe === true; }
+function pvAdmMod(uid, k, on) {
+    if (!syActivo() || sySes.r !== 'admin') return syDenegar();
+    if (k === 'recibe' && on && !Object.entries(syUsuarios || {}).some(([id, u]) => id !== uid && u && u.r === 'admin' && !pAdmSoloRecibe(id))) return showToast('⚠️ Al menos un administrador debe poder enviar. Crea otro primero.', '#E65100', 4500);
+    syMeta.usrMods = syMeta.usrMods || {};
+    syMeta.usrMods[uid] = Object.assign({}, syMeta.usrMods[uid] || {}, { ['a_' + k]: !!on });
+    syEncolar('PATCH', 'meta/usrMods/' + uid, { ['a_' + k]: !!on });
+    const c = document.querySelector('#sy-modal .sy-box'), y = c ? c.scrollTop : 0;
+    syVistaPanel(); pModulosRol(); pNubeHomePintar();
+    const d = document.querySelector('#sy-modal .sy-box'); if (d) d.scrollTop = y;
+}
+function pvAdmNuevo() {
+    const n = document.getElementById('sy-nu-n'), r = document.getElementById('sy-nu-r'), p = document.getElementById('sy-nu-p'); if (!n) return;
+    n.value = 'ADMIN CELULAR'; r.value = 'admin'; n.scrollIntoView({ block: 'center' }); p.focus({ preventScroll: true });
+    showToast('Escribe una clave y toca AGREGAR USUARIO', '#1565C0', 4000);
+}
+function pvAdmTarjeta(L, MODS) {
+    const b = (uid, k, on, t, cls) => '<button type="button" class="pv-adm-b' + (on ? ' on' : '') + (cls || '') + '" aria-pressed="' + on + '" onclick="pvAdmMod(\'' + uid + '\',\'' + k + '\',' + !on + ')">' + t + '</button>';
+    return '<div class="sy-card" id="pv-adms"><div class="sy-h">💻📱 Administradores: PC y celular</div>'
+        + '<div class="sy-p">Usa un administrador en cada equipo y elige qué ve cada uno. Toca un módulo para mostrarlo u ocultarlo.</div>'
+        + L.map(([uid, u]) => { const sr = pAdmSoloRecibe(uid); return '<div class="pv-adm-u"><b>' + syEsc(u.n) + '</b>' + (uid === sySes.id ? ' <span class="sy-tag">este equipo</span>' : '')
+            + '<div class="pv-adm-g">' + MODS.map(([k, t]) => { const on = pUsrPuede(uid, k); return b(uid, k, on, (on ? '✓ ' : '') + t.replace(/^\S+\s/, '')); }).join('') + '</div>'
+            + b(uid, 'recibe', sr, sr ? '✓ Solo recibe precios y stock' : 'Carga y envía precios y stock', ' pv-adm-r') + '</div>'; }).join('')
+        + (L.length < 2 ? '<button type="button" class="sy-btn" onclick="pvAdmNuevo()">➕ Crear administrador para mi celular</button>' : '') + '</div>';
+}
+(function() {
+    const st = document.createElement('style');
+    st.textContent = `
+    #pv-adms .pv-adm-u { padding:10px 0; border-top:1px solid #D9DCE1; font:800 14px Inter,sans-serif; }
+    #pv-adms .pv-adm-g { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; margin:8px 0 6px; }
+    #pv-adms .pv-adm-b { min-height:44px; padding:4px 6px; border:1.5px solid #B9BEC7; border-radius:10px; background:#fff; color:#5A606B; font:700 12.5px Inter,sans-serif; cursor:pointer; }
+    #pv-adms .pv-adm-b.on { border-color:#2E7D32; background:#E8F5E9; color:#1B5E20; }
+    #pv-adms .pv-adm-r { width:100%; }
+    #pv-adms .pv-adm-r.on { border-color:#1565C0; background:#E3F2FD; color:#0D47A1; }
+    html body.modo-oscuro #pv-adms .pv-adm-u { border-color:#3A3F49 !important; }
+    html body.modo-oscuro #pv-adms .pv-adm-b { background:#23262D !important; border-color:#4A505C !important; color:#B9BEC7 !important; }
+    html body.modo-oscuro #pv-adms .pv-adm-b.on { background:#1D3322 !important; border-color:#66BB6A !important; color:#C8E6C9 !important; }
+    html body.modo-oscuro #pv-adms .pv-adm-r.on { background:#172C42 !important; border-color:#64B5F6 !important; color:#BBDEFB !important; }
+    `;
+    document.head.appendChild(st);
+    try { pModulosRol(); pNubeHomePintar(); } catch(e) {}
 })();
 </script>
