@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.45 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.46 — 29/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2097,7 +2097,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.45 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.46 — 29/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -10945,6 +10945,7 @@ async function syBasesAutoRecibir() {
         const data = await syReq('GET', 'bases/data');
         if (!data) throw new Error('sin bases');
         SY_BASES_KEYS.forEach(k => { const v = data[k.replace(/\./g, '_')]; if (v) localStorage.setItem(k, v); });
+        await csSnapsVaciar();
         try { if (typeof syTdaDesempaquetar === 'function') await syTdaDesempaquetar(await syReq('GET', 'bases/tda')); } catch(e) {}
         try { if (typeof lsGrandeEsperar === 'function') await lsGrandeEsperar(); } catch(e) {}
         // aplicar en memoria
@@ -10972,6 +10973,7 @@ async function syBasesRecibir() {
         const data = await syReq('GET', 'bases/data');
         if (!data) throw new Error('No hay bases en la nube');
         SY_BASES_KEYS.forEach(k => { const v = data[k.replace(/\./g, '_')]; if (v) { try { localStorage.setItem(k, v); } catch(e) { throw new Error('Memoria del celular llena'); } } });
+        await csSnapsVaciar();
         _syS(SY_K.basesver, syMeta.basesVer || Date.now());
         try { if (typeof syTdaDesempaquetar === 'function') await syTdaDesempaquetar(await syReq('GET', 'bases/tda')); } catch(e) {}
         try { if (typeof lsGrandeEsperar === 'function') await lsGrandeEsperar(); } catch(e) {}
@@ -12115,6 +12117,7 @@ function pModulosRol() {
     #cs-ref-precios .rp-tab th { background:#D9D9D9 !important; color:#000 !important; font:bold 12px Arial, Helvetica, sans-serif !important; text-transform:none !important; letter-spacing:0 !important; text-align:left !important; }
     #cs-ref-precios .rp-tab td { text-align:left !important; color:#000 !important; background:#fff !important; font:13px Arial, Helvetica, sans-serif !important; }
     #cs-ref-precios .rp-tab td.rp-p, #cs-ref-precios .rp-tab th.rp-p { text-align:right !important; font-weight:bold !important; }
+    html body.modo-oscuro #cs-price-panel #cs-ref-precios .rp-cambio, html body.modo-oscuro #cs-ref-precios .rp-cambio { color:#BF360C !important; }
     #cs-ref-precios .rp-cambio { margin-top:8px; background:#FFF3E0; border:1px solid #E65100; color:#BF360C; font:bold 12px Arial, sans-serif; padding:5px 8px; }
     body.modo-oscuro #cs-ref-precios .rp-lbl { color:#9EC5FF; }
     /* v27.82: precios más chicos (3 por fila), descripción más chica y sin la línea de código/colores/total → más espacio para el stock */
@@ -12194,10 +12197,9 @@ function pModulosRol() {
             extra.forEach(f => filas.push(f));
         }
         const pct = v => (etq > 0 && v > 0 && v < etq) ? '-' + Math.round((1 - v / etq) * 100) + '%' : '';
-        if (filas.length) h += '<table class="rp-tab rp-4"><tr><th>Promoción</th><th class="rp-p">%</th><th class="rp-p">Precio</th><th>Memorándum</th></tr>'
-            + filas.map(([n, v, l, yaAbrev]) => '<tr><td title="' + esc(String(n).replace(/^§/, '')) + '">' + esc(/^§/.test(n) ? String(n).slice(1) : yaAbrev ? n : abrev(n)) + '</td><td class="rp-p" style="color:#C62828 !important;">' + pct(v) + '</td><td class="rp-p">' + (v > 0 ? f2(v) : '—') + '</td><td>' + esc(l) + '</td></tr>').join('') + '</table>';
-        else if (p && p.libros && p.libros.length) h += '<table class="rp-tab"><tr><th>Memorándum</th></tr>' + p.libros.map(l => '<tr><td>' + esc(l) + '</td></tr>').join('') + '</table>';
-        if (p && p.cambio && p.cambioInfo) h += '<div class="rp-cambio">🔔 Cambió de precio en ' + esc(p.cambioInfo.libro) + '</div>';
+        if (filas.length) h += '<table class="rp-tab rp-4"><tr><th>Promoción</th><th class="rp-p">%</th><th class="rp-p">Precio</th></tr>'
+            + filas.map(([n, v, , yaAbrev]) => '<tr><td title="' + esc(String(n).replace(/^§/, '')) + '">' + esc(/^§/.test(n) ? String(n).slice(1) : yaAbrev ? n : abrev(n)) + '</td><td class="rp-p" style="color:#C62828 !important;">' + pct(v) + '</td><td class="rp-p">' + (v > 0 ? f2(v) : '—') + '</td></tr>').join('') + '</table>';
+        if (p && p.cambio && p.cambioInfo) h += '<div class="rp-cambio">🔔 Cambió de precio</div>';
         el.innerHTML = h;
     }
     const o = window.csRenderPrecios;
@@ -18501,12 +18503,12 @@ function _csSnapDe(db) {
 // Para memorándums cargados antes de esta versión (sin foto): sus precios propios (csLibrosRaw)
 // + las promos que ya tenía; si tampoco hay eso, lo que ese memorándum aportaba al total.
 function _csSnapLegado(libro, db) {
-    const raw = csLibrosRaw && csLibrosRaw[libro], o = {};
+    const raw = csLibrosRaw && csLibrosRaw[libro], o = {}, m3 = e => (e.combo3 > 0 && (e.combo3Libro || e.mayorLibro) === libro) ? e.combo3 : 0;   // v28.46: el "lleva 3" no se pierde
     Object.entries(db || {}).forEach(([c, e]) => {
         if (!e || !(e.libros || []).includes(libro)) return;
         const p = (e.promos || []).filter(x => x.libro === libro).map(x => [x.nombre, +x.precio || 0, x.tipo || '']);
-        if (raw && raw[c]) { const r = raw[c]; o[c] = { e: r.etiqueta || 0, me: r.menor || 0, ma: r.mayor || 0, of: r.oferta || 0, eo: !!(e.esOferta && e.ofertaLibro === libro), p: p.length ? p : (r.cn ? [[r.cn, r.mayor || 0, 'combo']] : []) }; }
-        else o[c] = { e: e.etiqueta || 0, me: e.menorLibro === libro ? e.menor : 0, ma: e.mayorLibro === libro ? e.mayor : 0, of: e.ofertaLibro === libro ? e.oferta : 0, mt: !!e.menorEsTienda, at: !!e.mayorEsTienda, ot: !!e.ofertaEsTienda, eo: !!(e.esOferta && e.ofertaLibro === libro), p };
+        if (raw && raw[c]) { const r = raw[c]; o[c] = { e: r.etiqueta || 0, me: r.menor || 0, ma: r.mayor || 0, m3: m3(e), of: r.oferta || 0, eo: !!(e.esOferta && e.ofertaLibro === libro), p: p.length ? p : (r.cn ? [[r.cn, r.mayor || 0, 'combo']] : []) }; }
+        else o[c] = { e: e.etiqueta || 0, me: e.menorLibro === libro ? e.menor : 0, ma: e.mayorLibro === libro ? e.mayor : 0, m3: m3(e), of: e.ofertaLibro === libro ? e.oferta : 0, mt: !!e.menorEsTienda, at: !!e.mayorEsTienda, ot: !!e.ofertaEsTienda, eo: !!(e.esOferta && e.ofertaLibro === libro), p };
     });
     if (raw) Object.entries(raw).forEach(([c, r]) => { if (!o[c]) o[c] = { e: r.etiqueta || 0, me: r.menor || 0, ma: r.mayor || 0, of: r.oferta || 0, p: r.cn ? [[r.cn, r.mayor || 0, 'combo']] : [] }; });
     return o;
@@ -18584,6 +18586,7 @@ _csSnapCargarTodos().then(() => {
         if (++intentos > 20) return clearInterval(t);
         if (!csLibrosCargados || !csLibrosCargados.length || !Object.keys(csPreciosDB || {}).length) return;
         clearInterval(t);
+        if (!csLibrosCargados.every(l => csSnaps[l.nombre])) return;   // v28.46: bases recibidas de la nube → se dejan tal como las envió el administrador
         try { csReconstruirPrecios(); csSavePreciosLocal(); csActualizarBadgeLibros(); } catch(e) {}
     }, 1500);
 });
@@ -19899,9 +19902,6 @@ function pvTmExcelGeneral() { return xlExportar(pvTmSpecGeneral(), 'TIEMPOS_DE_C
         html body #cs-ref-precios .rp-tab.rp-4 tr:last-child { border-bottom:0; }
         html body #cs-ref-precios .rp-tab.rp-4 :is(th, td) { width:auto !important; border:0 !important; }
         html body #cs-ref-precios .rp-tab.rp-4 td { overflow-wrap:break-word; word-break:normal; }
-        html body #cs-ref-precios .rp-tab.rp-4 th:nth-child(4), html body #cs-ref-precios .rp-tab.rp-4 td:nth-child(4):empty { display:none; }
-        html body #cs-ref-precios .rp-tab.rp-4 td:nth-child(4) { grid-column:1 / -1; padding-top:0 !important; }
-        html body #cs-ref-precios .rp-tab.rp-4 td:nth-child(4)::before { content:'Memorándum: '; color:#55585F; }
     }
     /* Tabla de tallas: hasta 10 tallas entran completas, con el TOTAL a la vista */
     html body :is(#cs-table-outer, #cr-table-outer).pv-cabe table { table-layout:fixed !important; width:100% !important; min-width:0 !important; }
@@ -20046,4 +20046,22 @@ function pvCerrarLibros() { document.getElementById('modal-cs-libros').style.dis
     };
     pNubeHomePintar();
 })();
+
+// ════════════════ 41. TODOS VEN LOS MISMOS PRECIOS (v28.46) ════════════════
+// Al recibir bases se borran las copias propias del celular: manda lo que envió el administrador.
+async function csSnapsVaciar() {
+    try { await _csSnapCargarTodos(); const l = Object.keys(csSnaps); csSnaps = {}; await Promise.all(l.map(n => _csSnapIdb('del', n))); } catch(e) {}
+}
+// Una sola vez: los celulares que ya habían perdido el "lleva 3" vuelven a recibir las bases solos.
+async function pvRepararLleva3() {
+    const K = 'pieers_fix_lleva3'; if (localStorage.getItem(K)) return false;
+    try { if (typeof lsGrandeEsperar === 'function') await lsGrandeEsperar(); } catch(e) {}
+    const raw = localStorage.getItem(CS_PRECIOS_KEY) || '';
+    localStorage.setItem(K, '1');
+    if (!raw || /"combo3":(?!0[,}])/.test(raw)) return false;   // sin precios, o ya tiene el lleva 3
+    _syS(SY_K.basesver, 0);
+    if (syActivo() && syMeta.basesVer && syMeta.basesDev !== _pDevId()) syBasesAutoRecibir();   // si la nube aún no responde, lo pide sola al conectarse
+    return true;
+}
+setTimeout(pvRepararLleva3, 2500);
 </script>

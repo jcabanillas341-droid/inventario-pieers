@@ -336,8 +336,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     });
     ok(memo.me === 59.9 && memo.ma === 49.95, 'en un combo se guarda el precio unitario (59.90) y el del combo (49.95 c/u)');
     ok(memo.caja.includes('Precio Unitario'), 'el cuadro dice "Precio Unitario" (como en WAMA)');
-    ok(memo.filas.length === 2 && /UNITARIO/.test(memo.filas[0][0]) && memo.filas[0][2] === '59.90' && /2X99\.90/.test(memo.filas[1][0]) && memo.filas[1][2] === '49.95' && memo.filas.every(f => f[3] === 'Memorandum camisas'),
-       'la tabla muestra el precio unitario (59.90) y el combo (49.95 c/u), cada uno con su memorándum');
+    ok(memo.filas.length === 2 && /UNITARIO/.test(memo.filas[0][0]) && memo.filas[0][2] === '59.90' && /2X99\.90/.test(memo.filas[1][0]) && memo.filas[1][2] === '49.95' && memo.filas.every(f => f.length === 3),
+       'la tabla muestra el precio unitario (59.90) y el combo (49.95 c/u), sin decir de qué memorándum');
 
     console.log('17. Guías: cuántas prendas y códigos trae cada una');
     const guia = await pag.evaluate(async () => {
@@ -930,13 +930,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         await pag.setViewportSize({ width: w, height: h }); await espera(150);
         const m = await pag.evaluate(() => { const W = innerWidth, r = [], der = s => { const e = document.querySelector(s); if (!e || !e.getBoundingClientRect().width) return r.push('falta ' + s); if (e.getBoundingClientRect().right > W + 1) r.push('se sale ' + s); };
             der('#cs-table-outer th.cs-th-total'); der('#cs-ref-precios .rp-grid > div:nth-child(3)'); der('#cs-ref-precios .rp-tab'); der('.header-app .btn-menu');
-            const td = document.querySelector('#cs-ref-precios .rp-tab td:nth-child(4)'); if (!/promo polos/.test(td.textContent)) r.push('sin memorándum'); if (W >= 320 && td.getBoundingClientRect().height > 24) r.push('memorándum partido');
+            if (/promo polos|Memor/i.test(document.getElementById('cs-ref-precios').innerText)) r.push('sale el memorándum');
             const i = document.getElementById('cs-name-search'), k = document.createElement('canvas').getContext('2d'), c = getComputedStyle(i); k.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; if (i.clientWidth && k.measureText(i.placeholder).width > i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) r.push('buscador cortado');
             if (document.documentElement.scrollWidth > W + 1) r.push('la página se desliza'); return r; });
         if (m.length) malos.push(w + ': ' + m.join(', '));
     }
     await pag.setViewportSize(vista41); await pag.evaluate(() => { [csPreciosDB, csPreciosMayorDB] = window._p41; volverSelector(); });
-    ok(!malos.length, 'precios, memorándum, tallas y TOTAL entran completos de 280 a 780 px ' + malos.join(' | '));
+    ok(!malos.length, 'precios, promoción, tallas y TOTAL entran completos de 280 a 780 px ' + malos.join(' | '));
 
     console.log('42. Tiempos dentro del reporte guardado');
     const tr = await pag.evaluate(async () => {
@@ -969,6 +969,29 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         g === null ? localStorage.removeItem('p_lotes_v8') : localStorage.setItem('p_lotes_v8', g); lotes = JSON.parse(g || '[]'); return r;
     });
     ok(Object.values(ini43).every(Boolean), 'Reportes guardados y Libros cargados salen en el inicio, no en el menú, y al cerrar se vuelve al inicio ' + JSON.stringify(ini43));
+
+    console.log('44. Todos ven los mismos precios');
+    const igual = await pag.evaluate(async () => {
+        const L = 'promo polos 2x109.90 3x139.90', cod = 'PR0E580', r = {}, nube = {}, z = ms => new Promise(x => setTimeout(x, ms));
+        const K = [...SY_BASES_KEYS, SY_K.basesver, 'pieers_fix_lleva3'], guard = K.map(k => localStorage.getItem(k)), g = [csPreciosDB, csLibrosCargados, csLibrosRaw, csSnaps, csPreciosMayorDB, csStockDB, syReq, pPuede, sySes, syActivo, syMeta, _syBasesRecibiendo];
+        const ve = () => { csRenderPrecios(cod); return document.getElementById('cs-ref-precios').innerText; };
+        const e = { etiqueta: 64.9, menor: 0, mayor: 54.95, combo3: 46.63, oferta: 0, libros: [L], mayorLibro: L, combo3Libro: L, menorLibro: null, ofertaLibro: null, cambio: false, cambioInfo: null, menorEsTienda: false, mayorEsTienda: false, ofertaEsTienda: false, promos: [{ nombre: 'PRO COM 2X109.9 3X139.90', precio: 54.95, tipo: 'combo', libro: L }] };
+        syReq = async (m, k, v) => { if (m === 'GET') return nube[k] || null; nube[k] = JSON.parse(JSON.stringify(v)); return v; }; pPuede = () => true; syActivo = () => true; syMeta = {}; sySes = { id: 'a', n: 'Admin', r: 'admin' };
+        // administrador: carga y envía
+        csPreciosDB = { [cod]: JSON.parse(JSON.stringify(e)) }; csLibrosCargados = [{ nombre: L, fecha: 'hoy', articulos: 1 }]; csLibrosRaw = { [L]: { [cod]: { etiqueta: 64.9, menor: 0, mayor: 54.95, oferta: 0, cn: 'PRO COM 2X109.9 3X139.90' } } };
+        localStorage.setItem(CS_RAW_KEY, JSON.stringify(csLibrosRaw)); csSavePreciosLocal(); const adm = ve(); r.admin = /lleva 3/i.test(adm) && /46\.63/.test(adm) && !/Memor/i.test(adm);
+        await syBasesEnviar(true);
+        // vendedor: tenía una copia vieja del mismo memorándum y precios sin el "lleva 3"
+        sySes = { id: 'v', n: 'Vendedor', r: 'vendedor' }; pPuede = () => false; syMeta = { basesVer: Date.now(), basesDev: 'otro' }; _syBasesRecibiendo = 0;
+        const malo = JSON.parse(JSON.stringify(e)); delete malo.combo3; csPreciosDB = { [cod]: malo }; csSavePreciosLocal(); csSnaps = { [L]: { [cod]: { e: 64.9, me: 0, ma: 60, of: 0, p: [] } } }; await _csSnapIdb('put', L, csSnaps[L]);
+        r.antes = !/lleva 3/i.test(ve());
+        localStorage.removeItem('pieers_fix_lleva3'); r.repara = await pvRepararLleva3(); for (let i = 0; i < 40 && !(csPreciosDB[cod] || {}).combo3; i++) await z(100); await z(200);
+        r.igual = ve() === adm; r.unaVez = (await pvRepararLleva3()) === false;
+        // al reabrir la app ya no queda la copia vieja, y si se recalcula tampoco se pierde
+        csSnaps = {}; await _csSnapCargarTodos(); r.sinCopia = !csSnaps[L]; csReconstruirPrecios(); r.recalcula = ve() === adm;
+        [csPreciosDB, csLibrosCargados, csLibrosRaw, csSnaps, csPreciosMayorDB, csStockDB, syReq, pPuede, sySes, syActivo, syMeta, _syBasesRecibiendo] = g; K.forEach((k, i) => guard[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, guard[i])); return r;
+    });
+    ok(Object.values(igual).every(Boolean), 'el vendedor ve exactamente lo mismo que el administrador (lleva 2 y lleva 3) ' + JSON.stringify(igual));
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
