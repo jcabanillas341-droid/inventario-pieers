@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.49 — 29/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.50 — 29/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2111,7 +2111,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.49 — 29/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.50 — 29/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -19453,6 +19453,7 @@ async function pvErpSubirOtros(aMano) {
             const fl = syCarpetas[cid].files || (syCarpetas[cid].files = {});
             const igual = Object.keys(fl).filter(k => fl[k].n === x.f.name), fid = igual.find(k => !fl[k].p) || igual[0] || syId('f');
             if (fl[fid] && fl[fid].s === x.f.size && (fl[fid].ts || 0) >= x.f.lastModified) { anota(x); continue; }   // ya estaba subido
+            if (Object.values(syCarpetas[cid].usados || {}).some(u => u && u.n === x.f.name && u.s === x.f.size && (u.ts || 0) >= x.f.lastModified)) { anota(x); continue; }   // v28.50: ya se usó y se quitó
             const ab = await x.f.arrayBuffer();
             await syReq('PUT', 'carpetasData/' + cid + '/' + fid, _syAbToB64(ab));
             const meta = { n: x.f.name, p: (fl[fid] && fl[fid].p) || '', s: x.f.size, ts: Date.now(), porN: sySes.n };
@@ -20680,5 +20681,113 @@ async function pvRvExcel() {
     { const o = window.pvCerrar; window.pvCerrar = function(id) { const r = o.apply(this, arguments); if (modoActual === 'ticket' && /^pv-(imp|tkt|tkts)$/.test(id)) setTimeout(pvTkFoco, 100); return r; }; const m = window.seleccionarModo; window.seleccionarModo = function(x) { const r = m.apply(this, arguments); if (x === 'ticket') setTimeout(pvTkFoco, 400); return r; }; }
     pvTkTipo('sep');
     ['syLogin', 'syCrearTienda'].forEach(n => { const o = window[n]; if (typeof o === 'function') window[n] = async function() { const r = await o.apply(this, arguments); setTimeout(() => { pvColTraer('sep'); pvColTraer('vend'); }, 1500); return r; }; });
+})();
+
+// ════════════════ 43. LO YA USADO SE QUITA DE LAS CARPETAS (v28.50) ════════════════
+//   · Memorándum: al terminar de cargarse (sus precios ya quedan guardados en la app).
+//   · Guía de Inventario: al GUARDAR EL REPORTE del conteo (antes no: si el conteo se corta, la guía hace falta).
+// No se borra de golpe: pasa a "usados" y se puede recuperar 7 días. Stock, inventarios y por mayor no se tocan.
+const PV_USO_GUIAS = 'pieers_guias_en_conteo', PV_USO_COLA = 'pieers_arch_quitar', PV_USO_DIAS = 7;
+let _pvUso = null, PV_USO_AVISO = 3500;   // archivo de carpeta que se está cargando ahora
+const _pvUsoL = k => { try { const l = JSON.parse(localStorage.getItem(k)); return Array.isArray(l) ? l : []; } catch(e) { return []; } }, _pvUsoG = (k, l) => { try { localStorage.setItem(k, JSON.stringify(l)); } catch(e) {} };
+const _pvUsoExp = () => { const m = new Map(); maestroMap.forEach((v, c) => { if (v.exp > 0) m.set(c, v.exp); }); return m; };
+function pvUsoQuitar(L) { if (!L.length) return; _pvUsoG(PV_USO_COLA, _pvUsoL(PV_USO_COLA).filter(x => !L.some(y => y.fid === x.fid)).concat(L)); return pvUsoProcesar(); }
+let _pvUsoCorre = false;
+async function pvUsoProcesar() {   // sin internet queda pendiente y se intenta después
+    if (_pvUsoCorre || !syActivo() || !pPuede('publicar')) return; _pvUsoCorre = true;
+    const hechos = [];
+    try {
+        for (const x of _pvUsoL(PV_USO_COLA)) {
+            const f = await syReq('GET', 'carpetas/' + x.cid + '/files/' + x.fid);
+            if (f && f.n && (f.ts || 0) === x.ts) {   // si lo reemplazaron por uno más nuevo, no se toca
+                const u = Object.assign({}, f, { q: Date.now(), qn: (sySes && sySes.n) || '' });
+                await syReq('PATCH', 'carpetas/' + x.cid, { ['files/' + x.fid]: null, ['usados/' + x.fid]: u });
+                const c = (syCarpetas || {})[x.cid]; if (c) { if (c.files) delete c.files[x.fid]; (c.usados = c.usados || {})[x.fid] = u; }
+                hechos.push(x);
+            }
+            _pvUsoG(PV_USO_COLA, _pvUsoL(PV_USO_COLA).filter(y => y.fid !== x.fid));
+        }
+    } catch(e) {} finally { _pvUsoCorre = false; }
+    if (hechos.length) setTimeout(() => showToast('🗑️ ' + (hechos.length === 1 ? '"' + hechos[0].n + '" se quitó' : hechos.length + ' archivos se quitaron') + ' de la carpeta.' + (hechos.some(x => x.memo) ? ' Falta tocar "Enviar a todos".' : ''), '#333', 5000), PV_USO_AVISO);
+}
+async function pvUsoRecuperar(cid, fid) {
+    if (!pPuede('publicar')) return syDenegar();
+    const u = ((((syCarpetas || {})[cid] || {}).usados) || {})[fid]; if (!u) return;
+    showLoading('Recuperando ' + u.n + '…');
+    try {
+        if (!(await syReq('GET', 'carpetasData/' + cid + '/' + fid))) throw new Error('El archivo ya no está en la nube');
+        const f = Object.assign({}, u); delete f.q; delete f.qn;
+        await syReq('PATCH', 'carpetas/' + cid, { ['files/' + fid]: f, ['usados/' + fid]: null });
+        hideLoading(); showToast('✅ "' + u.n + '" volvió a su carpeta', '#2E7D32', 3000);
+    } catch(e) { hideLoading(); showToast('❌ No se pudo recuperar: ' + e.message, '#B71C1C', 4000); }
+    return syVistaCarpetas(true);
+}
+async function pvUsoVencidos() {   // pasados los 7 días se borra de verdad
+    const lim = Date.now() - PV_USO_DIAS * 864e5;
+    for (const [cid, c] of Object.entries(syCarpetas || {})) for (const [fid, u] of Object.entries(c.usados || {})) {
+        if (!u || !((u.q || 0) < lim)) continue;
+        try { if (!(c.files || {})[fid]) await syReq('DELETE', 'carpetasData/' + cid + '/' + fid); await syReq('DELETE', 'carpetas/' + cid + '/usados/' + fid); delete c.usados[fid]; } catch(e) { return; }
+    }
+}
+(function() {
+    const _ct = _syCargarDeCarpetaTipo;
+    _syCargarDeCarpetaTipo = function(cid, fid, tipo) {
+        const c = (syCarpetas || {})[cid] || {}, f = (c.files || {})[fid]; _pvUso = null;
+        if (f && pPuede('publicar') && (tipo === 'precios' || (tipo === 'guia-comp' && /GUIA/.test(_syNormN(c.n + ' ' + (f.p || '') + ' ' + f.n))))) _pvUso = { cid, fid, n: f.n, ts: f.ts || 0, tipo, t: Date.now() };
+        return _ct.apply(this, arguments);
+    };
+    ['pCargarLocal', 'driveAbrirModal'].forEach(n => { const o = window[n]; if (typeof o === 'function') window[n] = function() { _pvUso = null; return o.apply(this, arguments); }; });
+    const _dp = driveProcesar;
+    driveProcesar = function(ab, tipo) {
+        if (_pvUso && (tipo !== _pvUso.tipo || driveArchivoNombre !== _pvUso.n)) _pvUso = null;
+        if (_pvUso) { _pvUso.antes = true; _pvUso.guias = guiasCargadas.slice(); }
+        return _dp.apply(this, arguments);
+    };
+    // Memorándum: leído con precios y guardado
+    const _pp = csParsePreciosXLSX;
+    csParsePreciosXLSX = function(wb, libro) { const r = _pp.apply(this, arguments); if (_pvUso && _pvUso.tipo === 'precios' && _pvUso.antes) _pvUso.leido = Object.keys(csSnaps[libro] || {}).length > 0; return r; };
+    const _sp = csSavePreciosLocal;
+    csSavePreciosLocal = function() { const r = _sp.apply(this, arguments); if (_pvUso && _pvUso.leido) { const u = _pvUso; _pvUso = null; pvUsoQuitar([{ cid: u.cid, fid: u.fid, n: u.n, ts: u.ts, memo: 1 }]); } return r; };
+    // Guía: se anota cuando de verdad entró a la lista a contar (el usuario puede cancelar)
+    const _sc = saveComp;
+    saveComp = function() {
+        const r = _sc.apply(this, arguments), u = _pvUso;
+        if (u && u.antes && u.tipo === 'guia-comp') {
+            if (syConteoId || Date.now() - u.t > 6e5) _pvUso = null;
+            else {
+                const a = _pvUsoExp(), nom = u.n.replace(/\.[^.]+$/, ''), cod = guiasCargadas.some(g => g.nombre === nom && !u.guias.includes(g)) ? [...a.keys()].filter(c => guiaMap.get(c) === nom) : [];
+                if (cod.length) { _pvUso = null; const p = Math.ceil(cod.length / 60); _pvUsoG(PV_USO_GUIAS, _pvUsoL(PV_USO_GUIAS).filter(x => x.fid !== u.fid && Date.now() - x.t < 60 * 864e5).concat([{ cid: u.cid, fid: u.fid, n: u.n, ts: u.ts, t: Date.now(), cod: cod.filter((c, i) => i % p === 0) }])); }
+            }
+        }
+        return r;
+    };
+    // Reporte guardado: se quitan las guías que ese reporte contó
+    const _rs = syReporteSubir;
+    syReporteSubir = function(l, avisar) {
+        const r = _rs.apply(this, arguments);
+        try {
+            if (avisar === true && l && (l.datosLectura || []).length && JSON.parse(localStorage.getItem('p_lotes_v8') || '[]').some(x => x.nombre === l.nombre && x.fecha === l.fecha)) {
+                const M = l.maestroSnapshot || {}, si = [], no = []; _pvUsoL(PV_USO_GUIAS).forEach(x => (x.cod.length && x.cod.filter(c => M[c] && M[c].exp > 0).length >= x.cod.length * 0.9 ? si : no).push(x));
+                if (si.length) { _pvUsoG(PV_USO_GUIAS, no); pvUsoQuitar(si.map(x => ({ cid: x.cid, fid: x.fid, n: x.n, ts: x.ts }))); }
+            }
+        } catch(e) {}
+        return r;
+    };
+    // En las carpetas: lo quitado, con su botón para recuperarlo
+    const _vc = syVistaCarpetas;
+    syVistaCarpetas = async function(recargar) {
+        const r = await _vc.apply(this, arguments);
+        if (!pPuede('publicar') || _syCarpOffline) return r;
+        if (recargar) { pvUsoProcesar(); await pvUsoVencidos(); }
+        const m = document.getElementById('sy-modal'), b = document.getElementById('sy-body'), cfg = PV_CARP_MOD[_pvCarpMod];
+        if (!m || m.style.display === 'none' || m.dataset.vista !== 'carpetas' || !document.getElementById('sy-cq') || document.getElementById('pv-usados')) return r;
+        const L = []; Object.entries(syCarpetas || {}).forEach(([cid, c]) => { if (!cfg || cfg.re.test(_syNormN(c.n))) Object.entries(c.usados || {}).forEach(([fid, u]) => { if (u && u.n) L.push([cid, fid, u, c.n]); }); });
+        if (!L.length) return r;
+        const d = document.createElement('details'); d.id = 'pv-usados'; d.className = 'sy-card'; d.style.cssText = 'padding:10px 12px;';
+        d.innerHTML = '<summary style="cursor:pointer;min-height:32px;"><b>Ya usados (' + L.length + ')</b></summary><div class="sy-p">Se quitaron solos de la carpeta. Puedes recuperarlos durante ' + PV_USO_DIAS + ' días.</div>'
+            + L.sort((x, y) => (y[2].q || 0) - (x[2].q || 0)).map(([cid, fid, u, cn]) => '<div class="sy-urow"><div class="sy-uname"><b>' + syEsc(u.n) + '</b><br><span class="sy-p">' + syEsc(cn) + ' · ' + _pvFh(u.q) + '</span></div><button type="button" class="sy-btn sy-sec sy-mini" onclick="pvUsoRecuperar(\'' + cid + '\',\'' + fid + '\')">Recuperar</button></div>').join('');
+        b.appendChild(d); return r;
+    };
+    window.addEventListener('online', () => setTimeout(pvUsoProcesar, 3000)); setTimeout(pvUsoProcesar, 8000);
 })();
 </script>
