@@ -1051,8 +1051,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 
     console.log('46. Lo ya usado se quita de las carpetas');
     const uso = await pag.evaluate(async () => {
-        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), J = x => JSON.parse(JSON.stringify(x)), KL = ['p_lotes_v8', 'p_maestro_v8', 'p_hist_v8', 'p_total_v8', 'p_desc_v8', 'p_guias_v8', 'p_guiamap_v8', PV_USO_GUIAS, PV_USO_COLA, _SY_OFF_LISTA, CS_PRECIOS_KEY, CS_RAW_KEY], gl = KL.map(k => localStorage.getItem(k));
-        const g = [syActivo, pPuede, sySes, syReq, syCarpetas, maestroMap, historial, descripcionMap, guiaMap, guiasCargadas, lotes, totalEsp, csPreciosDB, csLibrosCargados, csLibrosRaw, csSnaps, syConteoId, navigator.onLine], oAv = PV_USO_AVISO; PV_USO_AVISO = 0; [PV_USO_GUIAS, PV_USO_COLA].forEach(k => localStorage.removeItem(k));
+        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), J = x => JSON.parse(JSON.stringify(x)), KL = ['p_lotes_v8', 'p_maestro_v8', 'p_hist_v8', 'p_total_v8', 'p_desc_v8', 'p_guias_v8', 'p_guiamap_v8', PV_USO_COLA, _SY_OFF_LISTA, CS_PRECIOS_KEY, CS_RAW_KEY], gl = KL.map(k => localStorage.getItem(k));
+        const g = [syActivo, pPuede, sySes, syReq, syCarpetas, maestroMap, historial, descripcionMap, guiaMap, guiasCargadas, lotes, totalEsp, csPreciosDB, csLibrosCargados, csLibrosRaw, csSnaps, syConteoId, navigator.onLine], oAv = PV_USO_AVISO; PV_USO_AVISO = 0; [PV_USO_COLA].forEach(k => localStorage.removeItem(k));
         const xl = f => { const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, XLSX.utils.aoa_to_sheet(f), 'Hoja1'); return _syAbToB64(XLSX.write(w, { bookType: 'xlsx', type: 'array' })); };
         const guia = n => xl([['PR' + n + 'E580', 'POLO', 'S', 'M', 'L'], ['RJ0', 'ROJO', 2, 2, 2]]);
         const F = n => ({ n, s: 1, ts: 5, porN: 'J' }), arbol = { carpetas: { g: { n: 'GUÍAS', files: { g1: F('GUIA 1.xlsx'), g2: F('GUIA 2.xlsx') }, usados: { vj: Object.assign(F('vieja.xlsx'), { q: 1 }) } }, i: { n: 'INVENTARIO', files: { i1: F('conteo.xlsx') } }, m: { n: 'MEMORÁNDUM', files: { m1: F('Memo Ene.xlsx'), m2: F('vacio.xlsx') } }, s: { n: 'STOCK' } }, carpetasData: { g: { g1: guia(1), g2: guia(2), vj: 'AAAA' }, i: { i1: guia(3) }, m: { m1: 'AAAA', m2: 'AAAA' } } };
@@ -1060,13 +1060,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         syReq = async (m, p, d) => { if (caida) throw new Error('sin internet'); if (m === 'GET') { const [o, k] = nodo(p); return o[k] === undefined ? null : J(o[k]); } if (m === 'DELETE') { const [o, k] = nodo(p); delete o[k]; } else if (m === 'PUT') { const [o, k] = nodo(p, 1); o[k] = J(d); } else if (/^carpetas\//.test(p)) Object.keys(d).forEach(x => { const [o, k] = nodo(p + '/' + x, 1); if (d[x] === null) delete o[k]; else o[k] = J(d[x]); }); return d || null; };
         syActivo = () => true; pPuede = () => true; sySes = { id: 'a', n: 'Admin', r: 'admin' }; syConteoId = null; seleccionarModo('comp'); await z(600); maestroMap = new Map(); historial = []; descripcionMap = new Map(); guiaMap = new Map(); guiasCargadas = []; lotes = []; totalEsp = 0; csPreciosDB = {}; csLibrosCargados = []; csLibrosRaw = {}; csSnaps = {};
         const hay = (c, f) => !!((arbol.carpetas[c].files || {})[f]), us = (c, f) => !!((arbol.carpetas[c].usados || {})[f]), carga = async (c, f, t) => { syCarpetas = J(arbol.carpetas); await _syCargarDeCarpetaTipo(c, f, t); for (let i = 0; i < 60 && !maestroMap.size; i++) await z(100); await z(300); r.t = maestroMap.size > 0; };
-        const guarda = async n => { historial = [[...maestroMap.keys()][0]]; const l = { nombre: n, fecha: 'f' + n, datosLectura: historial.slice(), maestroSnapshot: Object.fromEntries(maestroMap), descSnapshot: {} }; lotes.push(l); saveLotes(); historial = []; syReporteSubir(l, true); await z(300); };
+        const guarda = async n => { historial = [[...maestroMap.keys()][0]]; const l = { nombre: n, fecha: 'f' + n, datosLectura: historial.slice(), maestroSnapshot: Object.fromEntries(maestroMap), descSnapshot: {}, guiasSnapshot: guiasCargadas.slice() }; lotes.push(l); saveLotes(); historial = []; syReporteSubir(l, true); await z(300); };
         // guía: sigue mientras se cuenta y se quita al guardar el reporte
-        await carga('g', 'g1', 'guia-comp'); r.cargo = maestroMap.size === 3; r.sigue = hay('g', 'g1') && _pvUsoL(PV_USO_GUIAS).length === 1;
+        await carga('g', 'g1', 'guia-comp'); r.cargo = maestroMap.size === 3; r.sigue = hay('g', 'g1') && guiasCargadas.some(x => x.a && x.a.fid === 'g1');
         await guarda('R1'); r.cancela = true; r.quita = !hay('g', 'g1') && us('g', 'g1') && !!arbol.carpetasData.g.g1 && hay('g', 'g2');
         // si se cancela o se reemplaza por otra cosa, no se toca; el inventario tampoco
-        maestroMap = new Map(); await carga('g', 'g2', 'guia-comp'); maestroMap = new Map([['OTRO', { exp: 1, real: 0 }]]); await guarda('R2'); r.otra = hay('g', 'g2'); localStorage.removeItem(PV_USO_GUIAS);
-        maestroMap = new Map([['OTRO', { exp: 1, real: 0 }]]); await carga('g', 'g2', 'guia-comp'); saveComp(); r.cancela = !_pvUsoL(PV_USO_GUIAS).length; try { cerrarConfirm(); } catch(e) { document.querySelectorAll('[id*=confirm]').forEach(x => { x.style.display = 'none'; }); }
+        maestroMap = new Map(); await carga('g', 'g2', 'guia-comp'); maestroMap = new Map([['OTRO', { exp: 1, real: 0 }]]); await guarda('R2'); r.otra = hay('g', 'g2');
+        maestroMap = new Map([['OTRO', { exp: 1, real: 0 }]]); guiasCargadas = []; const viejaG2 = 0; await carga('g', 'g2', 'guia-comp'); saveComp(); r.cancela = !guiasCargadas.some(x => x.a && x.a.fid === 'g2' && x !== viejaG2); try { cerrarConfirm(); } catch(e) { document.querySelectorAll('[id*=confirm]').forEach(x => { x.style.display = 'none'; }); }
         maestroMap = new Map(); await carga('i', 'i1', 'guia-comp'); await guarda('R3'); r.inv = hay('i', 'i1');
         // sin internet queda pendiente
         maestroMap = new Map(); await carga('g', 'g2', 'guia-comp'); caida = true; await guarda('R4'); r.pend = hay('g', 'g2') && _pvUsoL(PV_USO_COLA).length === 1; caida = false; await pvUsoProcesar(); r.luego = !hay('g', 'g2') && !_pvUsoL(PV_USO_COLA).length;
@@ -1078,6 +1078,26 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         [syActivo, pPuede, sySes, syReq, syCarpetas, maestroMap, historial, descripcionMap, guiaMap, guiasCargadas, lotes, totalEsp, csPreciosDB, csLibrosCargados, csLibrosRaw, csSnaps, syConteoId] = g; PV_USO_AVISO = oAv; KL.forEach((k, i) => gl[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, gl[i])); volverSelector(); return r;
     });
     ok(Object.values(uso).every(v => v === true), 'guías y memorándums usados salen de la carpeta, y se pueden recuperar ' + JSON.stringify(uso));
+
+    console.log('47. Administrador en PC y en celular');
+    const ad = await pag.evaluate(async () => {
+        const r = {}, J = x => JSON.parse(JSON.stringify(x)), z = ms => new Promise(x => setTimeout(x, ms)), g = [syActivo, sySes, syUsuarios, syMeta, syEncolar, syReq, syConteoId, syHistIds, maestroMap, historial, descripcionMap, guiaMap, guiasCargadas, totalEsp, syEscuchar, syOnline, syCfg], KL = ['pieers_vendmods', 'p_maestro_v8', 'p_hist_v8', 'p_total_v8', 'p_desc_v8', 'p_guias_v8', 'p_guiamap_v8', SY_K.conteo, SY_K.hids], gl = KL.map(k => localStorage.getItem(k)), W = [];
+        syActivo = () => true; syCfg = { url: 'x', clave: 'y' }; sySes = { id: 'pc', n: 'PC', r: 'admin' }; syUsuarios = { pc: { n: 'ADMIN PC', r: 'admin' } }; syMeta = { usrMods: { pc: { comp: false } } }; syEncolar = (m, p, d) => { W.push([m, p, J(d || null)]); };
+        const vis = c => document.querySelector('#pantalla-modo ' + c).style.display !== 'none';
+        r.todo = pVendPuede('comp') && pPuede('bases'); syVistaPanel(); r.crear = /para mi celular/.test(document.getElementById('pv-adms').textContent); pvAdmNuevo(); r.form = document.getElementById('sy-nu-r').value === 'admin';
+        pvAdmMod('pc', 'recibe', true); r.unico = pPuede('bases');
+        syUsuarios.cel = { n: 'ADMIN CELULAR', r: 'admin' }; syVistaPanel();
+        const bt = t => [...document.querySelectorAll('#pv-adms .pv-adm-u')][/CEL/.test(document.querySelectorAll('#pv-adms .pv-adm-u')[0].textContent) ? 0 : 1].querySelectorAll('button')[t === 'R' ? document.querySelectorAll('#pv-adms .pv-adm-u')[0].querySelectorAll('button').length - 1 : t];
+        const nAlm = [...document.querySelectorAll('#pv-adms .pv-adm-u')[0].querySelectorAll('button')].findIndex(b => /Almac/.test(b.textContent)); bt(nAlm).click(); bt('R').click(); r.nube = W.length === 2 && W.every(x => x[1] === 'meta/usrMods/cel');
+        r.pcIgual = pVendPuede('alm') && pPuede('bases') && vis('.btn-alm');
+        sySes = { id: 'cel', n: 'CEL', r: 'admin' }; pModulosRol(); pNubeHomePintar(); r.cel = !pVendPuede('alm') && !vis('.btn-alm') && vis('.btn-comp') && !pPuede('bases') && pPuede('publicar') && pPuede('config') && /Recibir lo último/.test(document.getElementById('p-op-envbases').textContent);
+        seleccionarModo('alm'); r.bloq = modoActual !== 'alm'; syVistaPanel(); r.vuelve = !!document.getElementById('pv-adms'); pvAdmMod('cel', 'alm', true); r.muestra = vis('.btn-alm'); syCerrarModal();
+        // el conteo compartido lleva las guías al otro equipo
+        const nube = {}; syEscuchar = () => {}; syReq = async (m, p, d) => { if (m === 'GET') return nube[p] === undefined ? null : J(nube[p]); nube[p] = J(d); return d; };
+        nube['conteos/k/maestro'] = { PPR1E580RJ001: 2 }; nube['conteos/k/guias'] = [{ nombre: 'G1', a: { cid: 'g', fid: 'x', ts: 1, c: ['PPR1E580RJ001'] } }, { nombre: 'G2' }]; historial = []; syConteoId = null; syConteoUnirse('k'); await z(400); r.guias = guiasCargadas.length === 2 && guiasCargadas[0].a.fid === 'x';
+        [syActivo, sySes, syUsuarios, syMeta, syEncolar, syReq, syConteoId, syHistIds, maestroMap, historial, descripcionMap, guiaMap, guiasCargadas, totalEsp, syEscuchar, syOnline, syCfg] = g; KL.forEach((k, i) => gl[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, gl[i])); volverSelector(); pModulosRol(); pNubeHomePintar(); return r;
+    });
+    ok(Object.values(ad).every(v => v === true), 'cada administrador ve lo que se eligió; el del celular solo recibe ' + JSON.stringify(ad));
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
