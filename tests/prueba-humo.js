@@ -657,7 +657,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         csPreciosDB = oP; csPreciosMayorDB = oM;
         return r;
     });
-    ok(di.mods && di.nMods === 6, 'los 6 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
+    ok(di.mods && di.nMods === 8, 'los 8 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
     ok(di.total, 'la fila de total de la tabla de tallas se lee (blanco sobre negro)');
     ok(di.caja === 'rgb(255, 255, 153)|rgb(255, 128, 0)|rgb(0, 255, 255)|rgb(0, 255, 0)', 'los cuadros de precio conservan los colores de la caja ' + di.caja);
 
@@ -992,6 +992,58 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         [csPreciosDB, csLibrosCargados, csLibrosRaw, csSnaps, csPreciosMayorDB, csStockDB, syReq, pPuede, sySes, syActivo, syMeta, _syBasesRecibiendo] = g; K.forEach((k, i) => guard[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, guard[i])); return r;
     });
     ok(Object.values(igual).every(Boolean), 'el vendedor ve exactamente lo mismo que el administrador (lleva 2 y lleva 3) ' + JSON.stringify(igual));
+
+    console.log('45. Tickets, contratos, recibos y reporte de ventas');
+    const tkt = await pag.evaluate(async () => {
+        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), $ = id => document.getElementById(id), pon = (i, v) => { $(i).value = v; $(i).dispatchEvent(new Event('input', { bubbles: true })); }, ve = id => $(id) && $(id).style.display === 'flex';
+        const g = [csPreciosDB, csStockDB, tk50OffActivo, sySes, syActivo, syUsuarios, syReq, syCola, syEncolar], K = ['pv_sep_v1', 'pv_rec_v1', 'pieers_rv_orden'], gk = K.map(k => localStorage.getItem(k)); K.forEach(k => localStorage.removeItem(k));
+        const promo = [{ tipo: 'combo', nombre: 'PRO COM 2X109.9 3X139.90' }], A = 'PR0E580', B = 'PR0E581';
+        seleccionarModo('ticket'); await z(300); tk50OffActivo = false; syCola = [];
+        csPreciosDB = { [A]: { etiqueta: 64.9, menor: 0, mayor: 54.95, combo3: 46.63, oferta: 0, promos: promo, libros: [] }, [B]: { etiqueta: 80, menor: 0, mayor: 0, oferta: 0, promos: [], libros: [] } };
+        csStockDB = { [A]: { desc: 'POLO UNO', sizes: ['1'], colors: [{ code: 'RJ0', total: 9 }], tallaLabels: {} }, [B]: { desc: 'CASACA', sizes: [], colors: [], tallaLabels: {} } };
+        const total = n => { ticketItems = { [A]: n }; tkPreciosManuales = {}; tkRender(); return $('tk-total').textContent; };
+        r.precios = [1, 2, 3, 4, 5].map(total).join() === '64.90,109.90,139.89,204.79,249.79' || [1, 2, 3, 4, 5].map(total).join();
+        // pistola en el buscador: con Enter, sin Enter y código desconocido
+        ticketItems = {}; tkRender(); const bs = $('tk-name-search'), tec = (e, k) => e.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        pon('tk-name-search', 'PPR0E580RJ001'); tec(bs, 'Enter'); await z(200); r.pistola = ticketItems.PPR0E580RJ001 === 1 && bs.value === ''; pon('tk-name-search', 'PPR0E580RJ001'); await z(250); r.sinEnter = ticketItems.PPR0E580RJ001 === 2;
+        pon('tk-name-search', 'PZZZZZZZRJ001'); tec(bs, 'Enter'); r.desconocido = Object.keys(ticketItems).length === 1 && bs.value === ''; pon('tk-name-search', 'casaca'); tec(bs, 'Enter'); r.unico = ticketItems[B] === 1;
+        // separación
+        ticketItems = { [A]: 3, [B]: 1 }; tkRender(); const T = +$('tk-total').textContent; pvTkContinuar(); r.paso = ve('pv-tkt');
+        pon('tkt-dni', '44556677'); pon('tkt-cel', '999888777'); pon('tkt-cli', 'Cliente <b>Prueba</b>'); pvTkDias(15); pon('tkt-deja', '500'); await pvTkGuardar(); r.tope = pvColLeer('sep').length === 0;
+        pon('tkt-deja', '100'); r.saldo = $('tkt-saldo').textContent.includes((T - 100).toFixed(2)); await pvTkGuardar();
+        const s1 = pvColLeer('sep')[0], txt = document.querySelector('#pv-imp .pv-papel').innerText; r.guarda = s1.n === 1 && s1.tot === T && s1.cant === 4 && ve('pv-imp') && !Object.keys(ticketItems).length && !$('tkt-cli').value;
+        const oI = pvImprimir; let imp = 0; pvImprimir = () => { imp++; }; tec(document.body, 'Enter'); r.enterImprime = imp === 1; pvImprimir = oI;
+        r.papel = /^TICKET\s+N° 0001/.test(txt) && /SEPARADO HASTA/.test(txt) && txt.includes('CLIENTE <B>PRUEBA</B>') && !/PIEERS|WAMA|CORPORACI|RUC|S\.A\.C|DOMICILIO|BOLETA/i.test(txt); pvCerrar('pv-imp');
+        // si luego cambian los precios, al editar se respeta lo acordado
+        csPreciosDB[B].etiqueta = 95; pvTkEditar(s1.id); r.acordado = +$('tk-total').textContent === T && $('tkt-cli').value === s1.cli; await pvTkGuardar(); r.mismo = pvColLeer('sep').length === 1 && pvColLeer('sep')[0].tot === T; pvCerrar('pv-imp');
+        // pago del saldo
+        pvTkPago(s1.id); $('mpt-inp').value = '9999'; $('mpt-ok').click(); r.pagoTope = pvColLeer('sep')[0].deja === 100;
+        pvTkPago(s1.id); $('mpt-inp').value = (T - 100).toFixed(2); $('mpt-ok').click(); r.pagado = _pvSaldo(pvColLeer('sep')[0]) === 0 && /PAGADO/.test(document.querySelector('#pv-imp .pv-papel').innerText); pvCerrar('pv-imp');
+        // contrato
+        pvTkTipo('con'); pvTkContinuar(); r.conFalta = !ve('pv-tkt'); pon('tkt-cant', '40'); pon('tkt-det', '40 polos con logo'); pon('tkt-monto', '1200'); pvTkContinuar(); pon('tkt-dni', '44556677'); r.dni = $('tkt-cli').value === s1.cli;
+        $('tkt-hasta').value = '2020-01-01'; pon('tkt-deja', '300'); await pvTkGuardar(); const c = document.querySelector('#pv-imp .pv-papel').innerText; r.contrato = /ENTREGA: 01\/01\/2020/.test(c) && /900\.00/.test(c) && /no es reembolsable/.test(c) && pvColLeer('sep').some(x => x.n === 2); pvCerrar('pv-imp');
+        await pvTkLista(); r.lista = document.querySelectorAll('#tkt-l .tkt-c').length === 1 && /Vencido/.test($('tkt-l').textContent); _pvTkF = 'todo'; pvTkListaPintar(); r.todos = document.querySelectorAll('#tkt-l .tkt-c').length === 2; _pvTkF = 'debe'; pvCerrar('pv-tkts');
+        // recibos
+        r.letras = [100, 120, 1, 21000, 1121.5, 1000000, 35.999, 516].map(pvLetras).join('|') === 'CIEN CON 00/100 SOLES|CIENTO VEINTE CON 00/100 SOLES|UNO CON 00/100 SOLES|VEINTIÚN MIL CON 00/100 SOLES|MIL CIENTO VEINTIUNO CON 50/100 SOLES|UN MILLÓN CON 00/100 SOLES|TREINTA Y SEIS CON 00/100 SOLES|QUINIENTOS DIECISÉIS CON 00/100 SOLES';
+        await pvRecAbrir(); pon('rec-de', 'EMPRESA UNO'); pon('rec-monto', '120'); pon('rec-con', 'pasajes'); pon('rec-firma', 'Ana Prueba'); await pvRecGuardar(); r.recFalta = !pvColLeer('rec').length; pon('rec-dni', '11223344'); await pvRecGuardar();
+        r.recibo = pvColLeer('rec').length === 1 && /RECIBO DE PAGO[\s\S]*CIENTO VEINTE[\s\S]*PASAJES[\s\S]*ANA PRUEBA/.test(document.querySelector('#pv-imp .pv-papel').innerText) && /N° 0002/.test($('rec-tit').textContent) && $('rec-de').value === 'EMPRESA UNO'; pvCerrar('pv-imp');
+        $('rec-firma').value = 'ana prueba'; pvRecPersona($('rec-firma'), 'rec-dni'); r.contacto = $('rec-dni').value === '11223344'; pvCerrar('pv-recibos');
+        // nube: se juntan los de otro celular y el número sigue
+        syActivo = () => true; sySes = { id: 'a', n: 'A', r: 'admin' }; const nube = {}; syEncolar = (m, p, d) => { if (m === 'PUT') nube[p] = JSON.parse(JSON.stringify(d)); else delete nube[p]; };
+        syReq = async (m, p) => { const o = {}; Object.keys(nube).filter(k => k.startsWith(p + '/')).forEach(k => { o[k.split('/')[1]] = nube[k]; }); return o; }; nube['separaciones/otro'] = Object.assign({}, s1, { id: 'otro', n: 7, uid: 'b', nube: 1 });
+        r.nube = await pvColTraer('sep') && Object.keys(nube).length === 3 && pvColLeer('sep').length === 3 && pvColNum('sep') === 8; delete nube['separaciones/otro']; await pvColTraer('sep'); r.borrado = pvColLeer('sep').length === 2;
+        // permisos
+        const v = m => pVendPuede(m); syUsuarios = {}; r.admin = v('rec') && v('ventas'); sySes = { id: 'v', n: 'V', r: 'vendedor' }; r.vend = v('ticket') && !v('rec') && !v('ventas'); const gm = syMeta; syMeta = { usrMods: { v: { rec: true } } }; r.elige = v('rec') && !v('ventas'); syMeta = gm;
+        volverSelector(); r.sinSimulador = !/SIMULADOR/i.test($('pantalla-modo').textContent) && !$('modalTkVentas');
+        [csPreciosDB, csStockDB, tk50OffActivo, sySes, syActivo, syUsuarios, syReq, syCola, syEncolar] = g; 
+        // reporte de ventas
+        const R = pvRvCalcular([['REPORTE'], ['FECHA', 'DOCUMENTO', 'CANTIDAD', 'IMPORTE', 'VENDEDOR'], [46023, 'B1', 2, 100.5, 'PEREZ RUIZ ANA MARIA'], ['01/01/2026', 'NC', -1, '-50.50', 'PEREZ RUIZ ANA MARIA'], ['15/02/2026', 'B2', 3, '1,200.00', 'LOPEZ DIAZ, ROSA'], [new Date(2026, 1, 16), 'B3', 1, 10, 'SOTO VEGA ANA LUZ']]);
+        r.ventas = R.total === 1260 && R.count === 4 && R.months.length === 2 && JSON.stringify(R.data['2026-0|1|ANA PEREZ']) === '{"v":50,"b":1,"p":1}' && R.sellers.join() === 'ANA PEREZ,ANA SOTO,ROSA' || JSON.stringify(R);
+        try { pvRvCalcular([['A', 'B']]); } catch(e) { r.rvError = /VENDEDOR/.test(e.message); }
+        pvRvAbrir(); _pvRv = R; pvRvPintar(); r.rvTabla = document.querySelectorAll('#rv-out .rv-t').length === 2 && /1,260\.00/.test($('rv-out').textContent); pvCerrar('pv-ventas');
+        K.forEach((k, i) => gk[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, gk[i])); pvTkTipo('sep'); pvTkLimpiar(); return r;
+    });
+    ok(Object.values(tkt).every(v => v === true), 'tickets, contratos, recibos y ventas ' + JSON.stringify(tkt));
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
