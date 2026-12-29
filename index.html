@@ -1644,7 +1644,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.44 — 28/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.45 — 28/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -1746,7 +1746,6 @@
             <button id="btn-comp-alm"      class="hidden" onclick="abrirAlmDesdeComp();toggleMenu()">📋 Comparativo + Stock Almacén</button>
             <button id="btn-comp-importar" class="hidden" onclick="toggleMenu();importarConteoArchivo()">📥 Subir conteo desde archivo (TXT/Excel)</button>
             <button id="btn-comp-guardar"  class="hidden" onclick="guardarLote();toggleMenu()">💾 Guardar conteo</button>
-            <button id="btn-comp-reportes" class="hidden" onclick="toggleMenu();abrirModal('modalLotes')">📋 Reportes guardados</button>
             <button id="btn-comp-reconteo" class="hidden" onclick="toggleMenu();pvReconteoAbrir()">🔁 Reconteo de diferencias</button>
             <button id="btn-comp-recuperar" class="hidden" onclick="toggleMenu();pvRecuperarAbrir()">🛟 Recuperar conteo</button>
             <button id="btn-comp-reiniciar" class="hidden" onclick="resetearModulo();toggleMenu()" style="color:var(--rojo-light)!important">🗑️ Empezar conteo nuevo</button>
@@ -1779,7 +1778,6 @@
                     💰<br>SOLO PRECIOS
                 </button>
             </div>
-            <button id="btn-cs-libros"     class="hidden" onclick="csVerLibros();toggleMenu()">📚 Libros de precios cargados</button>
             <button id="btn-cs-cambios"    class="hidden" onclick="csVerCambiosPrecio();toggleMenu()">🔔 Cambios de precio (antes / ahora)</button>
             <button id="btn-cs-lista" class="hidden" onclick="toggleMenu();pvListaAbrir()">📋 Lista para bajar precios</button>
             <button id="btn-stock-export" class="hidden" onclick="csExportarExcel();toggleMenu()">📊 Exportar stock a Excel</button>
@@ -1916,7 +1914,7 @@
     <div id="modalLotes" class="modal">
         <div class="modal-title" id="modal-lotes-title">REPORTES GUARDADOS</div>
         <div id="listaLotes" style="flex:1;overflow-y:auto;"></div>
-        <button onclick="cerrarModal('modalLotes')" style="background:var(--rojo);color:white;padding:14px;border:none;border-radius:10px;width:100%;margin-top:10px;font-size:14px;font-family:'Barlow',sans-serif;font-weight:700;letter-spacing:1px;">← VOLVER</button>
+        <button onclick="pvCerrarReportes()" style="background:var(--rojo);color:white;padding:14px;border:none;border-radius:10px;width:100%;margin-top:10px;font-size:14px;font-family:'Barlow',sans-serif;font-weight:700;letter-spacing:1px;">← VOLVER</button>
     </div>
 
     <!-- ══════ PANEL ALMACÉN v8 — TABLAS PARALELAS ══════ -->
@@ -2099,7 +2097,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.44 — 28/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.45 — 28/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -8687,7 +8685,7 @@ function driveProcesar(ab, tipo) {
   <div style="background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:20px 16px 32px;box-shadow:0 -8px 32px rgba(0,0,0,0.2);max-height:80vh;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-shrink:0;">
       <div style="font-family:'Barlow',sans-serif;font-size:18px;font-weight:900;color:#111;letter-spacing:1px;">📚 LIBROS DE PRECIOS CARGADOS</div>
-      <button onclick="document.getElementById('modal-cs-libros').style.display='none'" style="background:#F0F0F0;border:none;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer;color:#111111;">✕</button>
+      <button onclick="pvCerrarLibros()" style="background:#F0F0F0;border:none;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer;color:#111111;">✕</button>
     </div>
     <div style="font-size:11px;color:#111111;margin-bottom:14px;letter-spacing:0.3px;">Cada Excel que cargas (Memorandum Junio, Casacas, etc.) se acumula aquí. El sistema siempre muestra el precio más bajo entre todos los libros y avisa si un precio cambió.</div>
     <div id="cs-libros-lista" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;"></div>
@@ -20005,5 +20003,47 @@ function pvTmDeLote(i) {   // hora de cada código de un reporte de este equipo
     #dl-tiempos { padding:4px 12px 0; flex:none; }
     #dl-tiempos button { width:100%; min-height:44px; border:0; border-radius:10px; background:#1B5E20; color:#fff; font:800 13.5px Inter,sans-serif; margin-bottom:6px; }`;
     document.head.appendChild(st);
+})();
+
+// ════════════════ 40. REPORTES Y LIBROS EN EL INICIO (v28.45) ════════════════
+// "Reportes guardados" va bajo Inventario y "Libros cargados" bajo Consultar (salieron del menú ☰).
+// Los ve quien tiene visible ese módulo. Al cerrar la ventana se vuelve al inicio.
+let _pvDesdeInicio = '';
+function pvInicioAbrir(que) {
+    const mod = que === 'rep' ? 'comp' : 'stock'; if (!pVendPuede(mod)) return syDenegar();
+    seleccionarModo(mod); if (modoActual !== mod) return;
+    _pvDesdeInicio = que;
+    if (que === 'rep') return abrirModal('modalLotes');
+    csVerLibros();
+    setTimeout(() => { if (_pvDesdeInicio === 'lib' && document.getElementById('modal-cs-libros').style.display === 'flex') csVerLibros(); }, 900);   // por si los libros recién terminan de leerse
+}
+function _pvAlInicio(que) { if (_pvDesdeInicio === que) volverSelector(); }
+function pvCerrarReportes() { cerrarModal('modalLotes'); _pvAlInicio('rep'); }
+function pvCerrarLibros() { document.getElementById('modal-cs-libros').style.display = 'none'; _pvAlInicio('lib'); }
+(function() {
+    const _vs = volverSelector; volverSelector = function() { _pvDesdeInicio = ''; return _vs.apply(this, arguments); };
+    const _re = reanudarLote; reanudarLote = function() { _pvDesdeInicio = ''; return _re.apply(this, arguments); };   // sigue contando en Inventario
+    const _cd = cerrarDetalleLote; cerrarDetalleLote = function() { const r = _cd.apply(this, arguments); if (_pvDesdeInicio === 'rep') abrirModal('modalLotes'); return r; };
+    const st = document.createElement('style'); st.id = 'v2845-inicio';
+    st.textContent = `
+    html body #pantalla-modo .pv-junto { flex-wrap:wrap; }
+    html body #pantalla-modo .pv-junto > .p-nube-op { flex:1 1 40% !important; }
+    html body #pantalla-modo .pv-junto:has(> #pv-op-reportes) { gap:0; border:1px solid var(--d-linea); border-top:0; border-radius:0 0 var(--d-r) var(--d-r); overflow:hidden; background:var(--d-linea); gap:1px; }
+    html body #pantalla-modo .pv-junto:has(> #pv-op-reportes) > .p-nube-op { border:0 !important; border-radius:0 !important; min-height:50px !important; padding:8px 12px !important; gap:9px !important; }`;
+    document.head.appendChild(st);
+    const crea = (id, txt, svg, que) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'p-nube-op'; b.onclick = () => pvInicioAbrir(que); b.innerHTML = '<span><svg class="pv-ic" viewBox="0 0 24 24" aria-hidden="true">' + svg + '</svg></span><span>' + txt + '</span>'; return b; };
+    const oc = document.getElementById('p-op-conteo'), oe = document.getElementById('p-op-envbases');
+    if (oc && oc.parentNode.classList.contains('pv-junto')) {
+        const f = oc.parentNode, tm = document.getElementById('pv-op-tiempos'), vi = document.getElementById('pv-op-vivos');
+        f.appendChild(crea('pv-op-reportes', 'Reportes guardados', '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', 'rep'));
+        if (tm) f.appendChild(tm); if (vi) f.appendChild(vi);
+    }
+    if (oe && oe.parentNode.classList.contains('pv-junto')) oe.after(crea('pv-op-libros', 'Libros cargados', '<path d="M4 5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h14v-3"/>', 'lib'));
+    const _pn = pNubeHomePintar;
+    pNubeHomePintar = function() {
+        [['pv-op-reportes', 'comp'], ['pv-op-libros', 'stock']].forEach(([id, m]) => { const b = document.getElementById(id); if (b) b.style.display = pVendPuede(m) ? '' : 'none'; });
+        return _pn.apply(this, arguments);
+    };
+    pNubeHomePintar();
 })();
 </script>
