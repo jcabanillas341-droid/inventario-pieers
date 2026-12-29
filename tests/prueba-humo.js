@@ -1043,6 +1043,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         // reporte de ventas
         const R = pvRvCalcular([['REPORTE'], ['FECHA', 'DOCUMENTO', 'CANTIDAD', 'IMPORTE', 'VENDEDOR'], [46023, 'B1', 2, 100.5, 'PEREZ RUIZ ANA MARIA'], ['01/01/2026', 'NC', -1, '-50.50', 'PEREZ RUIZ ANA MARIA'], ['15/02/2026', 'B2', 3, '1,200.00', 'LOPEZ DIAZ, ROSA'], [new Date(2026, 1, 16), 'B3', 1, 10, 'SOTO VEGA ANA LUZ']]);
         r.ventas = R.total === 1260 && R.count === 4 && R.months.length === 2 && JSON.stringify(R.data['2026-0|1|ANA PEREZ']) === '{"v":50,"b":1,"p":1}' && R.sellers.join() === 'ANA PEREZ,ANA SOTO,ROSA' || JSON.stringify(R);
+        { const o = PV_RV_ORDEN.slice(), hh = t => { let x = 2166136261; for (const c of t) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; }; PV_RV_ORDEN.splice(0, 5, hh('ZOE'), hh('LUZ'), 1, hh('MIA'), 2);
+          const Q = pvRvCalcular([['FECHA', 'CANTIDAD', 'IMPORTE', 'VENDEDOR'], ...['BEA', 'MIA', 'ZOE', 'ANA', 'LUZ'].map(n => ['01/12/2026', 1, 1, 'A B ' + n])]);
+          r.rvOrden = Q.sellers.join() === 'ZOE,LUZ,MIA,ANA,BEA' && _pvRvC(Q, 2) === PV_RV_PAL[3]; PV_RV_ORDEN.splice(0, 5, ...o); }
         try { pvRvCalcular([['A', 'B']]); } catch(e) { r.rvError = /VENDEDOR/.test(e.message); }
         pvRvAbrir(); _pvRv = R; pvRvPintar(); r.rvTabla = document.querySelectorAll('#rv-out .rv-t').length === 2 && /1,260\.00/.test($('rv-out').textContent); pvCerrar('pv-ventas');
         K.forEach((k, i) => gk[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, gk[i])); pvTkTipo('sep'); pvTkLimpiar(); return r;
