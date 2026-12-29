@@ -1008,7 +1008,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         pon('tk-name-search', 'PPR0E580RJ001'); tec(bs, 'Enter'); await z(200); r.pistola = ticketItems.PPR0E580RJ001 === 1 && bs.value === ''; pon('tk-name-search', 'PPR0E580RJ001'); await z(250); r.sinEnter = ticketItems.PPR0E580RJ001 === 2;
         pon('tk-name-search', 'PZZZZZZZRJ001'); tec(bs, 'Enter'); r.desconocido = Object.keys(ticketItems).length === 1 && bs.value === ''; pon('tk-name-search', 'casaca'); tec(bs, 'Enter'); r.unico = ticketItems[B] === 1;
         // separación
-        ticketItems = { [A]: 3, [B]: 1 }; tkRender(); const T = +$('tk-total').textContent; pvTkContinuar(); r.paso = ve('pv-tkt');
+        ticketItems = { [A]: 3, [B]: 1 }; tkRender(); const T = +$('tk-total').textContent; bs.focus(); pvTkContinuar(); await z(300); r.paso = ve('pv-tkt') && document.activeElement.id === 'tkt-dni';
         pon('tkt-dni', '44556677'); pon('tkt-cel', '999888777'); pon('tkt-cli', 'Cliente <b>Prueba</b>'); pvTkDias(15); pon('tkt-deja', '500'); await pvTkGuardar(); r.tope = pvColLeer('sep').length === 0;
         pon('tkt-deja', '100'); r.saldo = $('tkt-saldo').textContent.includes((T - 100).toFixed(2)); await pvTkGuardar();
         const s1 = pvColLeer('sep')[0], txt = document.querySelector('#pv-imp .pv-papel').innerText; r.guarda = s1.n === 1 && s1.tot === T && s1.cant === 4 && ve('pv-imp') && !Object.keys(ticketItems).length && !$('tkt-cli').value;
