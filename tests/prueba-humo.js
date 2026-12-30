@@ -237,7 +237,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         await pvCamAbrir();
         await new Promise(res => setTimeout(res, 1200));
         r.consultado = vistos.join(); const pc = document.getElementById('pv-cam'), q = pc.getBoundingClientRect();
-        r.consultaSigue = _pvCamFijaAbierta() && !!_pvCam && getComputedStyle(pc).position === 'relative' && q.height < 120 && q.width > 200 && !!pc.closest('#vista-stock');
+        r.consultaSigue = _pvCamFijaAbierta() && !!_pvCam && getComputedStyle(pc).position === 'relative' && q.height > 170 && q.height < 190 && q.width > 200 && !!pc.closest('#vista-stock');
         r.soloX = [...pc.querySelectorAll('button, .pv-cam-ult, label')].filter(e => e.getClientRects().length).map(e => e.textContent).join() === '✕'; { const o = pvCamLeerTexto; let n = 0; pvCamLeerTexto = () => { n++; }; pc.querySelector('.pv-cam-marco').click(); pvCamLeerTexto = o; r.tocar = n === 1; }
         let z = 0; pvCamZoomPreparar({ applyConstraints: o => { z = o.advanced[0].zoom; return Promise.resolve(); } }, { zoom: { min: 0.6, max: 8 } }); r.lejos = z === 1;
         const seVe = q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; }, arriba = ['.header-app', '#cs-name-search', '#cs-db-badge'];
