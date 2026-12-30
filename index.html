@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.55 — 30/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.56 — 30/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2127,7 +2127,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.55 — 30/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.56 — 30/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -21481,6 +21481,9 @@ function syRepNubeBorrar(id) {
     #pv-cam #pv-cam-x { display: none; }
     #pv-cam.pv-fija #pv-cam-cerrar { display: none; }
     #pv-cam.pv-fija #pv-cam-x { display: block; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0 0 0 12px; background: rgba(0,0,0,.6); color: #fff; font: 700 20px/44px Inter, sans-serif; text-align: center; }
+    body.pv-escaneando .header-app, body.pv-escaneando #vista-stock .cs-top-panel > *:not(#cs-nombre-articulo):not(#cs-name-search-wrap), body.pv-escaneando #vista-stock .p-busq-fila { display: none !important; }
+    body.pv-escaneando #vista-stock #cs-name-search-wrap { padding-top: 0 !important; padding-bottom: 0 !important; }
+    body.pv-escaneando #pv-cam.pv-fija { order: -1; margin-top: calc(6px + env(safe-area-inset-top, 0px)); }
     #pv-cam.pv-flash::after { content: ''; position: absolute; inset: 0; background: rgba(105,240,174,.35); pointer-events: none; z-index: 3; }`;
     document.head.appendChild(css);
 })();
@@ -21567,6 +21570,7 @@ async function pvCamAbrir() {
     // En TICKET se cierra por defecto (se puede marcar "seguir"). Inventario, Almacén y Reconteo siguen escaneando.
     const seg = document.getElementById('pv-cam-seguido'), segFila = seg.closest('label');
     const fija = modo === 'CONSULTA', ref = document.querySelector('#vista-stock .cs-top-panel');
+    document.body.classList.toggle('pv-escaneando', fija); if (fija) try { document.activeElement.blur(); } catch(e) {}   // v28.56: mientras escanea solo se ve la cámara y, debajo, la prenda
     m.classList.toggle('pv-fija', fija); if (fija) ref.after(m); else if (m.parentNode !== document.body) document.body.appendChild(m);
     document.querySelectorAll('.pv-cam-btn').forEach(b => b.classList.toggle('on', fija));
     seg.checked = modo !== 'TICKET';
@@ -21789,6 +21793,8 @@ function pvCamLeido(txt, origen) {
 }
 function pvCamCerrar() {
     const c = _pvCam; _pvCam = null; _pvCamTurno++;
+    document.body.classList.remove('pv-escaneando');
+    if (c && c.fija && !document.body.classList.contains('p-sin-lectora')) setTimeout(() => { const i = document.getElementById('cs-inp-codbar'); if (i && modoActual === 'stock') i.focus(); }, 60);   // la pistola sigue lista
     document.querySelectorAll('.pv-cam-btn.on').forEach(b => b.classList.remove('on'));
     if (c) {
         clearTimeout(c.timer);
