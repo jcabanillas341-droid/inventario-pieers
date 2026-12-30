@@ -239,6 +239,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         r.consultado = vistos.join(); const pc = document.getElementById('pv-cam'), q = pc.getBoundingClientRect();
         r.consultaSigue = _pvCamFijaAbierta() && !!_pvCam && getComputedStyle(pc).position === 'relative' && q.height < 120 && q.width > 200 && !!pc.closest('#vista-stock');
         r.soloX = [...pc.querySelectorAll('button, .pv-cam-ult, label')].filter(e => e.getClientRects().length).map(e => e.textContent).join() === '✕'; { const o = pvCamLeerTexto; let n = 0; pvCamLeerTexto = () => { n++; }; pc.querySelector('.pv-cam-marco').click(); pvCamLeerTexto = o; r.tocar = n === 1; }
+        let z = 0; pvCamZoomPreparar({ applyConstraints: o => { z = o.advanced[0].zoom; return Promise.resolve(); } }, { zoom: { min: 0.6, max: 8 } }); r.lejos = z === 1;
         const seVe = q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; }, arriba = ['.header-app', '#cs-name-search', '#cs-db-badge'];
         const nom = document.getElementById('cs-nombre-articulo'), nd = nom.style.display; nom.style.display = 'block'; r.oculta = !arriba.some(seVe) && nom.getBoundingClientRect().top >= pc.getBoundingClientRect().bottom; nom.style.display = nd;
         const tapa = document.createElement('div'); tapa.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.appendChild(tapa); window._camCola = ['PPR0E581RJ002']; await new Promise(z => setTimeout(z, 400)); tapa.remove(); r.tapada = vistos.length === 2;
@@ -251,7 +252,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     ok(cam.vendedorAbre === true, 'un vendedor también puede abrir la cámara');
     ok(cam.leidas === 2 && cam.ultimo === '7750000000021', 'la cámara suma al conteo (2 prendas; la misma prenda frente a la cámara no se cuenta 2 veces)');
     ok(cam.camApagada, 'al cerrar, la cámara se apaga');
-    ok(cam.consultado === 'PPR0DLX0BL109,PPR0AU20RJ002' && cam.consultaSigue && cam.soloX && cam.oculta && cam.vuelve && cam.tocar && cam.tapada && cam.toca && cam.carrera && cam.sale && cam.grande, 'en Consulta: la cámara sigue encendida en la misma pantalla y lee una prenda tras otra ' + JSON.stringify(cam));
+    ok(cam.consultado === 'PPR0DLX0BL109,PPR0AU20RJ002' && cam.consultaSigue && cam.lejos && cam.soloX && cam.oculta && cam.vuelve && cam.tocar && cam.tapada && cam.toca && cam.carrera && cam.sale && cam.grande, 'en Consulta: la cámara sigue encendida en la misma pantalla y lee una prenda tras otra ' + JSON.stringify(cam));
 
     console.log('13. Leer texto de la etiqueta (OCR)');
     const ocr = await pag.evaluate(() => {
