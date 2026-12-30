@@ -1022,7 +1022,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         pon('tkt-deja', '100'); r.saldo = $('tkt-saldo').textContent.includes((T - 100).toFixed(2)); await pvTkGuardar();
         const s1 = pvColLeer('sep')[0], txt = document.querySelector('#pv-imp .pv-papel').innerText; r.guarda = s1.n === 1 && s1.tot === T && s1.cant === 4 && ve('pv-imp') && s1.v === '9ZZ1 (CARLA PRUEBA)' && !$('tkt-vend').value && !Object.keys(ticketItems).length && !$('tkt-cli').value;
         const oI = pvImprimir; let imp = 0; pvImprimir = () => { imp++; }; tec(document.body, 'Enter'); r.enterImprime = imp === 1; pvImprimir = oI;
-        r.papel = /^TICKET\s+N° 0001/.test(txt) && /SEPARADO HASTA/.test(txt) && txt.includes('CLIENTE <B>PRUEBA</B>') && !/PIEERS|WAMA|CORPORACI|RUC|S\.A\.C|DOMICILIO|BOLETA/i.test(txt); pvCerrar('pv-imp');
+        { const h = pvTkPapel({ n: 1, ts: 1, cli: 'X', cant: 3, tot: 67.35, deja: 0, lineas: [{ d: 'POLO — Talla: 08', k: 'COD1', c: 1, s: 22.45 }, { d: 'POLO', k: 'COD2', c: 2, s: 44.9 }] }); r.unaVez = h.split('22.45').length === 3 && !/1 x /.test(h) && /2 x 22\.45<\/span><span>44\.90/.test(h) && /COD1<\/span><span>22\.45/.test(h); }
+        r.papel = r.unaVez && /^TICKET\s+N° 0001/.test(txt) && /SEPARADO HASTA/.test(txt) && txt.includes('CLIENTE <B>PRUEBA</B>') && !/PIEERS|WAMA|CORPORACI|RUC|S\.A\.C|DOMICILIO|BOLETA/i.test(txt); pvCerrar('pv-imp');
         // si luego cambian los precios, al editar se respeta lo acordado
         csPreciosDB[B].etiqueta = 95; pvTkEditar(s1.id); r.acordado = +$('tk-total').textContent === T && $('tkt-cli').value === s1.cli; await pvTkGuardar(); r.mismo = pvColLeer('sep').length === 1 && pvColLeer('sep')[0].tot === T; pvCerrar('pv-imp');
         // pago del saldo
