@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.53 — 30/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.54 — 30/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2127,7 +2127,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.53 — 30/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.54 — 30/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -21472,6 +21472,16 @@ function syRepNubeBorrar(id) {
     #pv-cam .pv-cam-ult.ok { color: #69F0AE; }
     #pv-cam-ocr.pv-pulso { animation: pvPulso 1.2s ease-in-out infinite; }
     @keyframes pvPulso { 0%,100% { box-shadow: 0 0 0 0 rgba(66,165,245,.7); } 50% { box-shadow: 0 0 0 10px rgba(66,165,245,0); } }
+    html .pv-cam-btn.on { background: #C62828; }
+    #pv-cam.pv-fija { position: relative; inset: auto; z-index: 1; flex: 0 0 158px; height: 158px; width: calc(100% - 20px); max-width: 480px; margin: 6px auto; border-radius: 12px; overflow: hidden; }
+    #pv-cam.pv-fija .pv-cam-marco { left: 10%; right: 10%; top: 48px; height: 62px; border-width: 2px; border-radius: 10px; box-shadow: none; }
+    #pv-cam.pv-fija .pv-cam-linea { left: 10%; right: 10%; top: 79px; animation: none; }
+    #pv-cam.pv-fija .pv-cam-top { padding: 6px; background: none; }
+    #pv-cam.pv-fija .pv-cam-top > div { visibility: hidden; }
+    #pv-cam.pv-fija .pv-cam-top button { min-height: 40px; padding: 4px 10px; font-size: 13px; }
+    #pv-cam.pv-fija .pv-cam-pie { padding: 4px 6px; flex-direction: row; align-items: center; background: rgba(0,0,0,.62); }
+    #pv-cam.pv-fija .pv-cam-ult { flex: 1; min-width: 0; min-height: 0; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pv-cam.pv-fija #pv-cam-ocr { flex: none; width: auto; margin: 0 !important; min-height: 36px; padding: 4px 12px !important; font-size: 13px !important; }
     #pv-cam.pv-flash::after { content: ''; position: absolute; inset: 0; background: rgba(105,240,174,.35); pointer-events: none; z-index: 3; }`;
     document.head.appendChild(css);
 })();
@@ -21482,7 +21492,7 @@ function pvCamBotones() {
     document.querySelectorAll('.p-lec-btn').forEach(lb => {
         if (lb.nextElementSibling && lb.nextElementSibling.classList.contains('pv-cam-btn')) return;
         const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-cam-btn'; b.title = 'Escanear con la cámara'; b.textContent = '📸';
-        b.style.marginLeft = '6px'; b.onclick = e => { e.preventDefault(); pvCamAbrir(); };
+        b.style.marginLeft = '6px'; b.onclick = e => { e.preventDefault(); if (_pvCamFijaAbierta()) pvCamCerrar(); else pvCamAbrir(); };
         lb.after(b);
     });
     // Si el campo está oculto (otro módulo), su botón también se oculta
@@ -21501,8 +21511,9 @@ setTimeout(pvCamBotones, 500);
 // Los botones "Lectora" se crean al abrir cada módulo: se revisa al cambiar de módulo
 if (typeof window.seleccionarModo === 'function') {
     const _pvSelModoOrig = window.seleccionarModo;
-    window.seleccionarModo = function() { const r = _pvSelModoOrig.apply(this, arguments); setTimeout(pvCamBotones, 150); setTimeout(pvCamBotones, 800); return r; };
+    window.seleccionarModo = function() { const r = _pvSelModoOrig.apply(this, arguments); setTimeout(pvCamBotones, 150); setTimeout(pvCamBotones, 800); if (modoActual !== 'stock' && _pvCamFijaAbierta()) pvCamCerrar(); return r; };
 }
+{ const _vsCam = volverSelector; volverSelector = function() { if (_pvCamFijaAbierta()) pvCamCerrar(); return _vsCam.apply(this, arguments); }; }
 if (typeof pvReconteoAbrir === 'function') {
     const _pvRcAbrirOrig = pvReconteoAbrir;
     pvReconteoAbrir = function() { const r = _pvRcAbrirOrig.apply(this, arguments); setTimeout(pvCamBotones, 50); return r; };
@@ -21523,6 +21534,12 @@ function pvCamEntregar(cod) {
     showToast('ℹ️ Entra a un módulo para escanear', '#1565C0'); return '';
 }
 
+// v28.54: en CONSULTA la cámara queda encendida dentro de la misma pantalla, encima de los precios (sin abrir otra ventana ni volver a tocar 📸)
+const PV_CAM_FIJA_APAGA = 120000;   // sin leer nada en 2 minutos se apaga sola (batería)
+let _pvCamTurno = 0;
+function _pvCamFijaAbierta() { const m = document.getElementById('pv-cam'); return !!m && m.classList.contains('pv-fija') && m.style.display !== 'none'; }
+function _pvCamTapada() { const m = document.getElementById('pv-cam'), q = m.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !e || !m.contains(e); }   // hay un menú o ventana encima
+const _pvCamTxtOcr = () => _pvCam && _pvCam.fija ? 'Leer texto' : '📝 LEER TEXTO (código impreso o nombre)';
 let _pvCam = null;   // { stream, timer, lector, ult, ultT, n }
 function _pvCamPantalla() {
     let m = document.getElementById('pv-cam');
@@ -21541,16 +21558,19 @@ function _pvCamPantalla() {
 }
 async function pvCamAbrir() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showToast('❌ Este navegador no permite usar la cámara', '#c62828', 4000);
-    const m = _pvCamPantalla(), video = m.querySelector('video');
+    if (_pvCam) pvCamCerrar();
+    const turno = ++_pvCamTurno, m = _pvCamPantalla(), video = m.querySelector('video');
     const enLista = _pvEnLista();
     const modo = enLista ? 'LISTA' : (() => { try { const r = document.getElementById('pv-reconteo'); if (r && r.style.display === 'flex') return 'RECONTEO'; return { comp: 'INVENTARIO', alm: almModo === 'retiro' ? 'RETIRO' : 'INGRESO', stock: 'CONSULTA', ticket: 'TICKET' }[modoActual] || ''; } catch(e) { return ''; } })();
     document.getElementById('pv-cam-modo').textContent = modo ? '· ' + modo : '';
-    // v27.95: en CONSULTA la cámara se cierra sola al leer, para ver el stock y el precio (como con la lectora).
     // En TICKET se cierra por defecto (se puede marcar "seguir"). Inventario, Almacén y Reconteo siguen escaneando.
     const seg = document.getElementById('pv-cam-seguido'), segFila = seg.closest('label');
-    seg.checked = !(modo === 'CONSULTA' || modo === 'TICKET');
+    const fija = modo === 'CONSULTA', ref = document.querySelector('#vista-stock .cs-top-panel');
+    m.classList.toggle('pv-fija', fija); if (fija) ref.after(m); else if (m.parentNode !== document.body) document.body.appendChild(m);
+    document.querySelectorAll('.pv-cam-btn').forEach(b => b.classList.toggle('on', fija));
+    seg.checked = modo !== 'TICKET';
     segFila.style.display = modo === 'CONSULTA' ? 'none' : 'flex';
-    document.getElementById('pv-cam-ult').textContent = 'Apunta a la etiqueta: lee el código de barras o el texto'; document.getElementById('pv-cam-ult').className = 'pv-cam-ult';
+    document.getElementById('pv-cam-ult').textContent = fija ? 'Apunta a la etiqueta' : 'Apunta a la etiqueta: lee el código de barras o el texto'; document.getElementById('pv-cam-ult').className = 'pv-cam-ult';
     m.style.display = 'flex';
     try { getAudio().resume && getAudio().resume(); } catch(e) {}
     let stream;
@@ -21558,12 +21578,15 @@ async function pvCamAbrir() {
         // v27.94: más resolución: las etiquetas PIEERS usan Code 93, de barras muy finas
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false });
     } catch(e) {
-        m.style.display = 'none';
+        if (turno !== _pvCamTurno) return;
+        pvCamCerrar();
         return showToast(e && e.name === 'NotAllowedError' ? '🔒 Permite el uso de la cámara para PIEERS PRO en el navegador' : '❌ No se pudo abrir la cámara: ' + (e && e.message || e), '#c62828', 5000);
     }
-    _pvCam = { stream, timer: null, lector: null, ult: '', ultT: 0, n: 0 };
+    if (turno !== _pvCamTurno) { stream.getTracks().forEach(t => t.stop()); return; }   // se cerró mientras abría
+    _pvCam = { stream, timer: null, lector: null, ult: '', ultT: 0, n: 0, fija, actT: Date.now() };
     video.srcObject = stream;
     try { await video.play(); } catch(e) {}
+    if (turno !== _pvCamTurno) return;
     // Enfoque continuo al centro + zoom (v27.96): con zoom se lee desde más lejos, donde la cámara SÍ enfoca
     try {
         const tr = stream.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {};
@@ -21581,7 +21604,8 @@ async function pvCamAbrir() {
         else bl.style.display = 'none';
     } catch(e) {}
     pvCamMotor(video);
-    const bo = document.getElementById('pv-cam-ocr'); if (bo) bo.classList.remove('pv-pulso');
+    const bo = document.getElementById('pv-cam-ocr'); if (bo) { bo.classList.remove('pv-pulso'); bo.disabled = false; bo.textContent = _pvCamTxtOcr(); }
+    if (fija) { const ses = _pvCam, t = setInterval(() => { if (_pvCam !== ses) return clearInterval(t); if (Date.now() - ses.actT > PV_CAM_FIJA_APAGA) { pvCamCerrar(); showToast('La cámara se apagó para cuidar la batería. Toca 📸 para seguir.', '#333', 3000); } }, 5000); }
     _pvCam.abiertoT = Date.now();
     pvCamAutoTexto(_pvCam);   // v27.98: código de barras y texto al mismo tiempo; gana el primero
 }
@@ -21743,6 +21767,7 @@ function pvCamCargarZXing() {
 }
 function pvCamLeido(txt, origen) {
     if (!_pvCam) return;
+    if (_pvCam.fija && _pvCamTapada()) return;
     const cod = String(txt || '').replace(/[\r\n\t\s]/g, '').trim().toUpperCase(); if (!cod) return;
     const ahora = Date.now();
     if (origen !== 'texto') _pvCam.barraT = ahora;   // el código de barras se está leyendo bien
@@ -21751,17 +21776,19 @@ function pvCamLeido(txt, origen) {
     // v27.94: la misma prenda solo se vuelve a contar cuando SALIÓ de la cámara (1,5 s sin verla).
     // Mientras sigue enfocada, cada lectura solo renueva la marca de "todavía la veo".
     if (cod === _pvCam.ult && ahora - _pvCam.ultT < 1500) { _pvCam.ultT = ahora; return; }
-    _pvCam.ult = cod; _pvCam.ultT = ahora; _pvCam.n++;
+    _pvCam.ult = cod; _pvCam.ultT = _pvCam.actT = ahora; _pvCam.n++;
     let donde = '';
     try { donde = pvCamEntregar(cod); } catch(e) { showToast('❌ ' + e.message, '#c62828'); }
     const u = document.getElementById('pv-cam-ult');
     if (/^[⚠✅☑]/.test(donde)) { u.textContent = donde; u.className = 'pv-cam-ult' + (donde[0] === '⚠' ? '' : ' ok'); }   // la lista dice su propio resultado
+    else if (_pvCam && _pvCam.fija) { u.textContent = '✅ ' + cod; u.className = 'pv-cam-ult ok'; }
     else { u.textContent = '✅ ' + cod + (donde ? ' → ' + donde : '') + '  (' + _pvCam.n + ')'; u.className = 'pv-cam-ult ok'; }
     const m = document.getElementById('pv-cam'); m.classList.add('pv-flash'); setTimeout(() => m.classList.remove('pv-flash'), 180);
     if (!document.getElementById('pv-cam-seguido').checked) setTimeout(pvCamCerrar, 100);
 }
 function pvCamCerrar() {
-    const c = _pvCam; _pvCam = null;
+    const c = _pvCam; _pvCam = null; _pvCamTurno++;
+    document.querySelectorAll('.pv-cam-btn.on').forEach(b => b.classList.remove('on'));
     if (c) {
         clearTimeout(c.timer);
         try { c.lector && c.lector.reset(); } catch(e) {}
@@ -21861,6 +21888,7 @@ async function _pvOcrListo() {
     })();
     try { return await _pvOcrWP; } finally { _pvOcrWP = null; }
 }
+function _pvCamListo(ses) { if (ses.fija) { ses.n++; ses.ult = ''; ses.actT = Date.now(); const i = document.getElementById('cs-inp-codbar'); if (i) i.value = ''; } else pvCamCerrar(); }
 // Un intento de lectura de texto. Devuelve true si resolvió (código, modelo o nombre según el módulo)
 async function _pvOcrIntento(auto) {
     const sesion = _pvCam, video = document.querySelector('#pv-cam video');
@@ -21876,6 +21904,7 @@ async function _pvOcrIntento(auto) {
     const texto = (await w.recognize(c)).data.text || '';
     window._pvOcrUltimo = { texto, ms: Math.round(performance.now() - t0), tam: c.width + 'x' + c.height, auto: !!auto };   // para diagnóstico
     if (_pvCam !== sesion) return false;
+    if (sesion.fija && (_pvCamTapada() || (auto && sesion.n))) return false;
     const r = pvOcrInterpretar(texto), u = document.getElementById('pv-cam-ult');
     const cuenta = ['comp', 'alm'].includes(modoActual) || (document.getElementById('pv-reconteo') || {}).style && document.getElementById('pv-reconteo').style.display === 'flex';
     if (r.codigo) { pvCamLeido(r.codigo, 'texto'); return true; }
@@ -21889,12 +21918,12 @@ async function _pvOcrIntento(auto) {
     }
     if (r.modelo && modoActual === 'stock') {
         u.className = 'pv-cam-ult ok'; u.textContent = '✅ Modelo ' + r.modelo;
-        const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo; pvCamCerrar(); try { csBuscar(); } catch(e) {}
+        const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo; _pvCamListo(sesion); try { csBuscar(); } catch(e) {}
         return true;
     }
     if (r.nombre && (modoActual === 'stock' || modoActual === 'ticket') && !cuenta) {
         u.className = 'pv-cam-ult ok'; u.textContent = '✅ ' + r.nombre + ' (' + r.n + ')';
-        pvCamCerrar();
+        _pvCamListo(sesion);
         // Un solo modelo con ese nombre: directo a su stock (sin lista intermedia)
         if (modoActual === 'stock' && r.modelo1) { const a = document.getElementById('cs-inp-articulo'); if (a) a.value = r.modelo1; try { csBuscar(); } catch(e) {} return true; }
         if (modoActual === 'stock') { const i = document.getElementById('cs-name-search'); if (i) i.value = r.nombre; try { const wr = document.getElementById('cs-name-search-wrap'); if (wr) wr.style.display = 'block'; } catch(e) {} csBuscarPorNombre(r.nombre); }
@@ -21918,6 +21947,7 @@ async function pvCamAutoTexto(sesion) {
     try { await _pvOcrListo(); } catch(e) { return; }   // sin internet: queda solo el código de barras
     const espera = ms => new Promise(r => setTimeout(r, ms));
     while (_pvCam === sesion) {
+        if (sesion.fija && sesion.n) return;   // ya hay un precio a la vista: el texto no lo cambia solo (queda el botón)
         const cuenta = ['comp', 'alm'].includes(modoActual) || (document.getElementById('pv-reconteo') || { style: {} }).style.display === 'flex';
         const sinBarras = Date.now() - (sesion.barraT || 0) > 2000;
         if (_pvOcrOcupado || (cuenta && !sinBarras)) { await espera(300); continue; }
@@ -21936,7 +21966,7 @@ async function pvCamLeerTexto() {
     u.className = 'pv-cam-ult'; u.textContent = '📝 Leyendo el texto de la etiqueta…';
     try { await _pvOcrIntento(false); }
     catch(e) { u.textContent = '❌ ' + (e && e.message || e); }
-    finally { _pvOcrOcupado = false; if (bo) { bo.disabled = false; bo.textContent = '📝 LEER TEXTO (código impreso o nombre)'; } }
+    finally { _pvOcrOcupado = false; if (bo) { bo.disabled = false; bo.textContent = _pvCamTxtOcr(); } }
 }
 // El lector de texto ocupa memoria: se libera si la app pasa a segundo plano
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _pvOcrW) { try { _pvOcrW.terminate(); } catch(e) {} _pvOcrW = null; } });
