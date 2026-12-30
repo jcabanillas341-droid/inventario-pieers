@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.56 — 30/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.57 — 30/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2127,7 +2127,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.56 — 30/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.57 — 30/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -21581,7 +21581,7 @@ async function pvCamAbrir() {
     let stream;
     try {
         // v27.94: más resolución: las etiquetas PIEERS usan Code 93, de barras muy finas
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: fija ? 2560 : 1920 }, height: { ideal: fija ? 1440 : 1080 }, frameRate: { ideal: 30 } }, audio: false });
     } catch(e) {
         if (turno !== _pvCamTurno) return;
         pvCamCerrar();
@@ -21622,7 +21622,8 @@ function pvCamZoomPreparar(track, cap) {
     const bz = document.getElementById('pv-cam-zoom'); if (!bz) return;
     if (!cap || !cap.zoom || !(cap.zoom.max > 1)) { bz.style.display = 'none'; return; }
     const min = cap.zoom.min || 1, max = cap.zoom.max;
-    if (_pvCam && _pvCam.fija) { track.applyConstraints({ advanced: [{ zoom: Math.min(cap.zoom.max, Math.max(cap.zoom.min || 1, 1.5)) }] }).catch(() => {}); return; }   // sin botón: siempre 1.5x
+    // v28.57: en CONSULTA sin acercamiento (1x): se ve más alrededor y es fácil apuntar; la imagen de más resolución compensa
+    if (_pvCam && _pvCam.fija) { track.applyConstraints({ advanced: [{ zoom: Math.max(cap.zoom.min || 1, 1) }] }).catch(() => {}); return; }
     const niveles = [1, 1.5, 2, 3].filter(z => z >= min && z <= max);
     // Usa el último zoom elegido; la primera vez, 1.5x
     let guardado = 0; try { guardado = +localStorage.getItem('pieers_cam_zoom') || 0; } catch(e) {}
@@ -21637,7 +21638,7 @@ function _pvCamFranja(video, c, alta) {
     // franja delgada centrada (rápida); cada tanto una más alta por si el código no quedó centrado
     const [fx, fy, fw, fh] = vw >= vh ? (alta ? [0.05, 0.25, 0.90, 0.50] : [0.05, 0.36, 0.90, 0.28]) : (alta ? [0.04, 0.30, 0.92, 0.40] : [0.04, 0.40, 0.92, 0.18]);
     const sx = Math.round(vw * fx), sy = Math.round(vh * fy), sw = Math.round(vw * fw), sh = Math.round(vh * fh);
-    const esc = Math.min(1, 1200 / sw);
+    const esc = Math.min(1, (_pvCam && _pvCam.fija ? 1400 : 1200) / sw);
     const w = Math.round(sw * esc), h = Math.round(sh * esc);
     if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
     c.getContext('2d', { willReadFrequently: true }).drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
