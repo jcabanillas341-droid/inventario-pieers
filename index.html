@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.57 — 30/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.58 — 30/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2127,7 +2127,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.57 — 30/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.58 — 30/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -21473,9 +21473,9 @@ function syRepNubeBorrar(id) {
     #pv-cam-ocr.pv-pulso { animation: pvPulso 1.2s ease-in-out infinite; }
     @keyframes pvPulso { 0%,100% { box-shadow: 0 0 0 0 rgba(66,165,245,.7); } 50% { box-shadow: 0 0 0 10px rgba(66,165,245,0); } }
     html .pv-cam-btn.on { background: #C62828; }
-    #pv-cam.pv-fija { position: relative; inset: auto; z-index: 1; flex: 0 0 108px; height: 108px; width: calc(100% - 20px); max-width: 420px; margin: 6px auto; border-radius: 12px; overflow: hidden; }
-    #pv-cam.pv-fija .pv-cam-marco { left: 50px; right: 50px; top: 20px; height: 68px; border-width: 2px; border-radius: 10px; box-shadow: none; }
-    #pv-cam.pv-fija .pv-cam-linea { left: 50px; right: 50px; top: 53px; animation: none; }
+    #pv-cam.pv-fija { position: relative; inset: auto; z-index: 1; flex: 0 0 auto; height: min(184px, 34vh); width: calc(100% - 20px); max-width: 420px; margin: 6px auto; border-radius: 12px; overflow: hidden; }
+    #pv-cam.pv-fija .pv-cam-marco { left: 50px; right: 50px; top: 20%; height: 60%; border-width: 2px; border-radius: 10px; box-shadow: none; }
+    #pv-cam.pv-fija .pv-cam-linea { left: 50px; right: 50px; top: calc(50% - 1px); animation: none; }
     #pv-cam.pv-fija .pv-cam-top { left: auto; right: 0; padding: 0; background: none; }
     #pv-cam.pv-fija :is(.pv-cam-top > div, #pv-cam-zoom, #pv-cam-luz, .pv-cam-pie) { display: none !important; }
     #pv-cam #pv-cam-x { display: none; }
