@@ -657,7 +657,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         csPreciosDB = oP; csPreciosMayorDB = oM;
         return r;
     });
-    ok(di.mods && di.nMods === 8, 'los 8 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
+    ok(di.mods && di.nMods === 10, 'los 10 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
     ok(di.total, 'la fila de total de la tabla de tallas se lee (blanco sobre negro)');
     ok(di.caja === 'rgb(255, 255, 153)|rgb(255, 128, 0)|rgb(0, 255, 255)|rgb(0, 255, 0)', 'los cuadros de precio conservan los colores de la caja ' + di.caja);
 
@@ -1101,6 +1101,18 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         [syActivo, sySes, syUsuarios, syMeta, syEncolar, syReq, syConteoId, syHistIds, maestroMap, historial, descripcionMap, guiaMap, guiasCargadas, totalEsp, syEscuchar, syOnline, syCfg] = g; KL.forEach((k, i) => gl[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, gl[i])); volverSelector(); pModulosRol(); pNubeHomePintar(); return r;
     });
     ok(Object.values(ad).every(v => v === true), 'cada administrador ve lo que se eligió; el del celular solo recibe ' + JSON.stringify(ad));
+
+    console.log('48. Catálogo y Reporte diario');
+    const ap = await pag.evaluate(async () => {
+        const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), g = [syActivo, sySes, syUsuarios, syMeta], ol = localStorage.getItem('pv_dia_lider'), gv = localStorage.getItem('pieers_vendmods'); localStorage.setItem('pv_dia_lider', 'LIDER X');
+        const doc = async id => { for (let i = 0; i < 60; i++) { const f = document.querySelector('#' + id + ' iframe'); if (f && f.contentDocument.readyState === 'complete' && f.contentDocument.body && f.contentDocument.body.children.length > 2) { await z(150); return f.contentDocument; } await z(100); } };
+        pvCatAbrir(); const c = await doc('pv-catalogo'); r.cat = !!c.querySelector('#productsList') && c.querySelectorAll('.tab').length > 2; c.querySelector('#coverSeason').value = 'VERANO'; pvCerrar('pv-catalogo'); pvCatAbrir(); await z(200); r.sigue = document.querySelector('#pv-catalogo iframe').contentDocument.querySelector('#coverSeason').value === 'VERANO'; pvCerrar('pv-catalogo');
+        pvDiaAbrir(); const d = await doc('pv-diario'); r.dia = !!d.querySelector('#tabla-solicitados') && d.querySelector('#f-lider').value === 'LIDER X'; d.querySelector('#f-lider').value = 'LIDER Y'; d.querySelector('#f-lider').dispatchEvent(new Event('change')); r.lider = localStorage.getItem('pv_dia_lider') === 'LIDER Y'; r.vacio = /id="f-lider" type="text" value=""/.test(document.getElementById('pv-dia-src').textContent);
+        syActivo = () => true; syUsuarios = {}; syMeta = {}; sySes = { id: 'a', n: 'A', r: 'admin' }; r.admin = pVendPuede('cat') && pVendPuede('dia'); sySes = { id: 'v', n: 'V', r: 'vendedor' }; syMeta = { usrMods: { x: {} } }; pModulosRol();
+        r.vend = !pVendPuede('cat') && !pVendPuede('dia') && document.querySelector('.btn-cat-mod').style.display === 'none' && document.getElementById('pv-diario').style.display === 'none'; syMeta = { usrMods: { v: { cat: true } } }; pModulosRol(); r.elige = document.querySelector('.btn-cat-mod').style.display === '' && !pVendPuede('dia');
+        [syActivo, sySes, syUsuarios, syMeta] = g; [['pv_dia_lider', ol], ['pieers_vendmods', gv]].forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); ['pv-catalogo', 'pv-diario'].forEach(i => document.getElementById(i).remove()); pModulosRol(); return r;
+    });
+    ok(Object.values(ap).every(v => v === true), 'Catálogo y Reporte diario abren, conservan lo escrito y solo los ve quien elige el administrador ' + JSON.stringify(ap));
 
     ok(errores.length === 0, 'ningún error de JavaScript en toda la prueba ' + (errores.length ? JSON.stringify(errores) : ''));
     await nav.close(); srv.close();
