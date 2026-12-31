@@ -1642,7 +1642,7 @@
     </div>
     <div style="position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 4px;">
         <!-- Versión y fecha (arriba) -->
-        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.60 — 30/Dic/2026</div>
+        <div id="sel-version" style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase;">v28.61 — 31/Dic/2026</div>
         <!-- Logo -->
         <!-- v27.30: logo oficial PIEERS en lugar de la "P" y del texto "PIEERS PRO" -->
         <div id="p-logo-inicio" style="background:#000;border-radius:18px;padding:16px 22px;box-shadow:0 10px 28px rgba(0,0,0,0.28);animation:pFloat 4.2s ease-in-out infinite;">
@@ -2127,7 +2127,7 @@
             <!-- Versión -->
             <!-- Historial de lecturas -->
             <div id="cs-version-badge" style="text-align:center;padding:6px;margin-top:4px;">
-                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.60 — 30/Dic/2026</span>
+                <span style="font-family:'Inter',sans-serif;font-size:11px;font-weight:700;color:#999;letter-spacing:1px;text-transform:uppercase;">PIEERS PRO v28.61 — 31/Dic/2026</span>
             </div>
             <!-- Nombre de promo y libro debajo de los precios -->
             <div id="cs-promo-info-abajo" style="margin-top:6px;display:none;">
@@ -2156,30 +2156,82 @@
          en Consultar Stock (csStockDB / csPreciosDB).
     ═══════════════════════════════════════════════ -->
     <div id="vista-ticket" style="display:none;flex-direction:column;flex:1;overflow:hidden;background:#EEF5EE;">
-        <div id="tkt-top"><div class="tkt-tipos"><button type="button" data-t="sep" onclick="pvTkTipo('sep')">Separación</button><button type="button" data-t="con" onclick="pvTkTipo('con')">Contrato</button></div><button type="button" onclick="pvTkLista()">Guardados</button></div>
-        <div id="tkt-edit" style="display:none"><span></span></div>
-        <div style="padding:10px 12px;flex-shrink:0;background:linear-gradient(180deg,#c8e6c9,#a5d6a7);border-bottom:2px solid #2E7D32;">
-            <input type="text" id="tk-inp-codbar" placeholder="Escanear / 13 dígitos" maxlength="20"
-                style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;border:2px solid #2E7D32;font-family:'Courier New',monospace;font-size:16px;background:#fff;color:#111;"
-                oninput="tkOnBarcodeInput(this.value)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-        </div>
-        <button id="tk-btn-50off" onclick="tkPedir50Off()" style="display:none;margin:6px 12px 0;flex-shrink:0;padding:9px;border:1.5px solid #2E7D32;border-radius:10px;background:#EEE;color:#333;font-family:'Barlow',sans-serif;font-weight:800;font-size:11.5px;letter-spacing:0.3px;">🏷️ Activar día 50% en todo</button>
-        <div style="padding:6px 12px 0;flex-shrink:0;position:relative;">
-            <input type="text" id="tk-name-search" placeholder="🔍 Buscar por nombre o código..."
-                style="width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1.5px solid #2E7D32;font-size:13px;font-family:'Inter',sans-serif;background:#fff;color:#111;outline:none;"
-                oninput="tkBuscarPorNombre(this.value)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-            <div id="tk-name-results" style="position:relative;max-height:180px;overflow-y:auto;background:#fff;border-radius:0 0 10px 10px;box-shadow:0 4px 8px rgba(0,0,0,0.12);"></div>
-        </div>
-        <div style="flex:1;overflow-y:auto;padding:8px 10px 4px;" id="tk-lista"></div>
-        <div id="tkt-con">
-            <label class="tkt-f"><span>Cantidad de prendas</span><input id="tkt-cant" type="number" min="1" inputmode="numeric" autocomplete="off" oninput="pvTkTotales()"></label>
-            <label class="tkt-f"><span>Detalle del pedido</span><textarea id="tkt-det" rows="4" maxlength="600"></textarea></label>
-            <label class="tkt-f"><span>Monto total S/</span><input id="tkt-monto" type="number" min="0" step="0.01" inputmode="decimal" autocomplete="off" oninput="pvTkTotales()"></label>
-        </div>
-        <div id="tkt-pie">
-            <div class="tkt-t"><span>Total · <span id="tk-total-items">0</span> prenda(s)</span><b>S/ <span id="tk-total">0.00</span></b></div>
-            <div class="tkt-bs"><button type="button" onclick="tkNuevoTicket()">Limpiar</button><button type="button" class="p" onclick="pvTkContinuar()">CONTINUAR</button></div>
-        </div>
+        <!-- v28.61: la estructura de la app de tickets original (una sola pantalla), con otros colores -->
+        <section class="tq" id="tq">
+            <div class="tq-card">
+                <div class="tq-tool">
+                    <button type="button" onclick="tkNuevoTicket()">🗋 Nuevo</button>
+                    <button type="button" class="p" onclick="pvTkGuardar()">💾 Guardar <small>Ctrl+G</small></button>
+                    <button type="button" class="tq-sep" onclick="pvTqVentana(true)">▮▮▮ Cargar productos <small>F3</small></button>
+                    <button type="button" class="tq-fin" onclick="pvTkLista()">📝 Tickets guardados</button>
+                </div>
+                <div id="tkt-edit" style="display:none"><span></span></div>
+        <button id="tk-btn-50off" onclick="tkPedir50Off()" style="display:none;margin:0 0 6px;width:100%;flex-shrink:0;padding:9px;border:1.5px solid #2E7D32;border-radius:10px;background:#EEE;color:#333;font-family:'Barlow',sans-serif;font-weight:800;font-size:11.5px;letter-spacing:0.3px;">🏷️ Activar día 50% en todo</button>
+                <div class="tq-head">
+                    <div><span class="tq-mini">Tipo Documento</span><div class="tq-tipo"><button type="button" data-t="sep" onclick="pvTkTipo('sep')">SEPARACIÓN</button><button type="button" data-t="con" onclick="pvTkTipo('con')">CONTRATO</button></div></div>
+                    <div class="tq-caja"><span class="tq-mini">Número</span><b id="tq-num"></b></div>
+                    <div id="tq-tit"></div>
+                    <div class="tq-caja"><span class="tq-mini">Fecha</span><b id="tq-fecha"></b></div>
+                </div>
+                <div class="tq-2">
+                    <div>
+                        <div class="tq-box">
+                            <div class="tq-tb">👤 Datos Cliente</div>
+                            <div class="tq-row"><label for="tkt-dni">DNI:</label><input id="tkt-dni" inputmode="numeric" maxlength="11" autocomplete="off" oninput="pvTkDni()"><button type="button" class="tq-b" onclick="pvTkDni(1)">🔎 Buscar</button><span class="tq-par"><label for="tkt-cel">Telef.:</label><input id="tkt-cel" inputmode="tel" maxlength="15" autocomplete="off"></span></div>
+                            <div class="tq-row"><label for="tkt-cli">Cliente:</label><input id="tkt-cli" class="g" maxlength="80" autocomplete="off"></div>
+                            <div id="tkt-dnitx" aria-live="polite"></div>
+                        </div>
+                        <div class="tq-box">
+                            <div class="tq-row"><label for="tkt-vend">Vendedor:</label><input id="tkt-vend" maxlength="12" list="tkt-vends" autocapitalize="characters" autocomplete="off" oninput="pvVendUI()"><datalist id="tkt-vends"></datalist><b id="tkt-vendn" aria-live="polite"></b><button type="button" class="tq-b c" onclick="pvVendAbrir()">Vendedoras</button><span class="tq-par"><label for="tkt-caja">Caja:</label><input id="tkt-caja" maxlength="10" autocomplete="off"></span></div>
+                        </div>
+                    </div>
+                    <div class="tq-box">
+                        <div class="tq-row"><label for="tkt-hasta" class="a">📅 <span id="tkt-hastal"></span></label><input id="tkt-hasta" class="g" type="date"></div>
+                        <div class="tq-row"><label for="tkt-deja" class="a">Adelanto S/:</label><input id="tkt-deja" class="g" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal" autocomplete="off" oninput="pvTkSaldo()"></div>
+                        <div class="tq-row"><label for="tkt-pago" class="a">Forma de pago:</label><select id="tkt-pago" class="g"><option>EFECTIVO</option><option>YAPE</option><option>PLIN</option><option>TARJETA</option><option>TRANSFERENCIA</option></select></div>
+                        <div id="tkt-con">
+                            <div class="tq-row"><label for="tkt-cant" class="a">Cant. prendas:</label><input id="tkt-cant" class="g" type="number" min="1" inputmode="numeric" autocomplete="off" oninput="pvTkTotales()"></div>
+                            <div class="tq-row"><label for="tkt-det" class="a">Detalle pedido:</label><textarea id="tkt-det" class="g" rows="2" maxlength="600"></textarea></div>
+                            <div class="tq-row"><label for="tkt-monto" class="a">Monto total S/:</label><input id="tkt-monto" class="g" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal" autocomplete="off" oninput="pvTkTotales()"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tq-card tq-det">
+                <div class="tq-dh tq-sep"><span>📋 DETALLE DE LA VENTA</span><button type="button" onclick="pvTqVentana(true)">+ Cargar productos</button></div>
+                <div class="tq-grid tq-sep"><table><thead><tr><th class="x"></th><th class="o c">Aft</th><th class="o">Items</th><th class="o">Codigo</th><th>Producto</th><th class="o c">Prom.</th><th class="c">Cantidad.</th><th class="o r">Prec/Etique</th><th class="r">Precio</th><th class="r">ImportFac</th><th class="o c">Obs</th></tr></thead><tbody id="tq-filas"></tbody></table></div>
+                <div class="tq-foot">
+                    <div class="tq-pan">
+                        <div><p>Items: <b id="tq-it"></b></p><p>Total. Prendas: <b id="tk-total-items">0</b></p><p>Pre. Uni.: <b id="tq-pu" class="m"></b></p></div>
+                        <div><p>Dcto.Tda: <b id="tq-dc"></b></p><p>Dcto.Tarj.: <b>.00</b></p><p>Descto.TT: <b id="tq-dt"></b></p></div>
+                        <div class="tq-nc"><span>Nota Credito</span><div class="tq-dif"><span>Importe NC:</span><b>0.00</b></div><div class="tq-dif"><span id="tq-difl"></span><b id="tkt-saldo"></b></div></div>
+                    </div>
+                    <div class="tq-pan">
+                        <div><p>Val. Venta: <b id="tq-vv"></b></p><p>Impuesto: <b id="tq-im"></b></p></div>
+                        <div class="tq-tot"><span>Total a Pagar:</span><b id="tk-total">0.00</b></div>
+                        <div class="tq-dif"><span>Efectivo:</span><b id="tq-ade"></b></div>
+                        <div class="tq-dif"><span>Vuelto:</span><b id="tq-vu"></b></div>
+                    </div>
+                </div>
+            </div>
+            <div id="tk-lista" style="display:none"></div>
+        </section>
+        <!-- Ventana "Cargar productos" -->
+        <section id="tq-scan" role="dialog" aria-label="Cargar productos" onclick="if(event.target===this)pvTqVentana(false)">
+            <section class="tq-win">
+                <div class="tq-dh"><span>»» Cargar Productos</span><button type="button" class="q" aria-label="Cerrar" onclick="pvTqVentana(false)">✕</button></div>
+                <div class="tq-cb"><b>CodBar:</b>
+                    <div style="flex:1;min-width:0;">
+                        <input type="text" id="tk-name-search" placeholder="Pistolea o escribe nombre o código" oninput="tkBuscarPorNombre(this.value)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                        <div id="tk-name-results"></div>
+                    </div>
+                    <div><input type="text" id="tk-inp-codbar" maxlength="20" oninput="tkOnBarcodeInput(this.value)" autocomplete="off" tabindex="-1"></div>
+                </div>
+                <div class="tq-lec"><div class="tq-grid"><table><thead><tr><th>Codigo</th><th class="r">Stock-Sistema</th><th class="r">Lecturas</th><th class="r">Diferencia</th></tr></thead><tbody id="tq-lect"></tbody></table></div>
+                    <div class="tq-lado"><button type="button" title="Quitar el último" aria-label="Quitar el último" onclick="pvTqUltimo()">−</button><button type="button" title="Limpiar detalle" aria-label="Limpiar detalle" onclick="pvTqVaciar()">🗑</button><button type="button" class="p" title="Listo" aria-label="Listo" onclick="pvTqVentana(false)">✓</button></div></div>
+                <div class="tq-wf"><span>Items: <b id="tq-wi"></b></span><span>Lecturas: <b id="tq-wl"></b></span><span class="tq-ley"><i></i> Sin stock o sin precio</span></div>
+            </section>
+        </section>
     </div>
 
     <!-- MODAL: ajustar/eliminar una línea del ticket -->
@@ -11640,7 +11692,7 @@ function pModulosRol() {
     const BTN = { comp:'.btn-comp', alm:'.btn-alm', stock:'.btn-stock-mod', ticket:'.btn-ticket-mod', asis:'.btn-asis-mod', afi:'.btn-afi-mod', rec:'.btn-rec-mod', ventas:'.btn-ventas-mod', cat:'.btn-cat-mod', dia:'.btn-dia-mod' };
     Object.keys(BTN).forEach(k => { const b = document.querySelector('#pantalla-modo ' + BTN[k]); if (b) b.style.display = pVendPuede(k) ? '' : 'none'; });
     // Módulos en ventana propia (Afiliar, Asistencia): si el admin lo oculta mientras el vendedor está dentro, lo cierra
-    [['afi','modulo-afiliar'], ['asis','modulo-asistencia'], ['rec','pv-recibos'], ['ventas','pv-ventas'], ['cat','pv-catalogo'], ['dia','pv-diario'], ['ticket','pv-tkts'], ['ticket','pv-tkt']].forEach(([k, id]) => {
+    [['afi','modulo-afiliar'], ['asis','modulo-asistencia'], ['rec','pv-recibos'], ['ventas','pv-ventas'], ['cat','pv-catalogo'], ['dia','pv-diario'], ['ticket','pv-tkts']].forEach(([k, id]) => {
         if (pVendPuede(k)) return;
         const m = document.getElementById(id);
         if (m && m.style.display && m.style.display !== 'none') { m.style.display = 'none'; showToast('🔒 El administrador ocultó ' + P_VEND_NOM[k], '#B71C1C', 3000); }
@@ -24576,8 +24628,9 @@ const _pvTkFirma = () => JSON.stringify([ticketItems, tkPreciosManuales, tk50Off
 function pvTkTipo(t) {
     pvTk.tipo = t; const v = document.getElementById('vista-ticket'); if (!v) return;
     v.classList.toggle('tkt-con', t === 'con');
-    v.querySelectorAll('.tkt-tipos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
-    pvTkTotales(); if (modoActual === 'ticket') setTimeout(pvTkFoco, 250);
+    v.querySelectorAll('.tq-tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
+    document.getElementById('tq-tit').textContent = t === 'con' ? 'CONTRATO' : 'SEPARACIÓN'; document.getElementById('tkt-hastal').textContent = t === 'con' ? 'Fecha de entrega' : 'Separado hasta';
+    if (t === 'con') pvTqVentana(false); pvTkTotales();
 }
 // Total, cantidad y líneas del ticket abierto. Al editar sin cambiar prendas se respeta el precio ya acordado con el cliente.
 function pvTkDatos() {
@@ -24591,7 +24644,7 @@ function pvTkTotales() {
     t.textContent = d.tot.toFixed(2); n.textContent = d.cant;
     const e = document.getElementById('tkt-edit'); e.style.display = pvTk.ed ? '' : 'none';
     if (pvTk.ed) e.firstElementChild.textContent = 'Editando ' + _pvNum(pvTk.ed.n) + (d.fijo ? ' · se respeta el precio acordado' : '');
-    pvTkSaldo();
+    if (!_pvTqEspera) pvTqPintar(); pvTkSaldo();
 }
 { const _r = tkRender; tkRender = function() { const r = _r.apply(this, arguments); if (!Object.keys(ticketItems).length) tkLineasActual = []; pvTkTotales(); return r; }; }
 // Avisa si se separa más de lo que figura en el stock (no lo impide: el stock puede estar atrasado)
@@ -24611,48 +24664,74 @@ function pvTkLimpiar() {
     tkRender();
 }
 tkNuevoTicket = function() {
-    if (!pvTk.ed && !Object.keys(ticketItems).length && !_pvV('tkt-cant') && !_pvV('tkt-det') && !_pvV('tkt-monto')) return;
-    mostrarConfirmDoble(pvTk.ed ? '¿Dejar de editar?' : '¿Borrar lo escaneado?', pvTk.ed ? 'El ticket guardado queda como estaba.' : 'Este ticket todavía no está guardado.', pvTk.ed ? 'SÍ, SALIR' : '🗑️ SÍ, BORRAR', pvTkLimpiar, 'Cancelar', () => {});
+    if (!pvTk.ed && !Object.keys(ticketItems).length && !['tkt-cant', 'tkt-det', 'tkt-monto', 'tkt-cli', 'tkt-dni', 'tkt-cel', 'tkt-deja', 'tkt-hasta', 'tkt-vend'].some(_pvV)) return;
+    mostrarConfirmDoble(pvTk.ed ? '¿Dejar de editar?' : '¿Empezar un ticket nuevo?', pvTk.ed ? 'El ticket guardado queda como estaba.' : 'Este ticket todavía no está guardado.', pvTk.ed ? 'SÍ, SALIR' : '🗑️ SÍ, BORRAR', pvTkLimpiar, 'Cancelar', () => {});
 };
-function _pvTkCampos() {
-    const f = (id, l, x) => '<label class="tkt-f"><span>' + l + '</span><input id="' + id + '" autocomplete="off" ' + (x || '') + '></label>';
-    return '<div class="tkt-2">' + f('tkt-dni', 'DNI', 'inputmode="numeric" maxlength="11" oninput="pvTkDni()"') + f('tkt-cel', 'Celular', 'inputmode="tel" maxlength="15"') + '</div>'
-        + f('tkt-cli', 'Cliente', 'maxlength="80"') + '<div id="tkt-dnitx" class="tkt-ay" aria-live="polite"></div>'
-        + '<div class="tkt-2">' + f('tkt-vend', 'Código de vendedora', 'maxlength="12" list="tkt-vends" autocapitalize="characters" oninput="pvVendUI()"') + f('tkt-caja', 'Caja (opcional)', 'maxlength="10"') + '</div><datalist id="tkt-vends"></datalist><div class="tkt-ven"><b id="tkt-vendn" aria-live="polite"></b><button type="button" onclick="pvVendAbrir()">Vendedoras</button></div>'
-        + f('tkt-hasta', '<b id="tkt-hastal"></b>', 'type="date"') + '<div class="tkt-dias">' + [7, 15, 30].map(d => '<button type="button" onclick="pvTkDias(' + d + ')">' + d + ' días</button>').join('') + '</div>'
-        + '<div class="tkt-2">' + f('tkt-deja', 'Adelanto S/', 'type="number" min="0" step="0.01" inputmode="decimal" oninput="pvTkSaldo()"')
-        + '<label class="tkt-f"><span>Forma de pago</span><select id="tkt-pago">' + PV_PAGOS.map(p => '<option>' + p + '</option>').join('') + '</select></label></div>'
-        + '<div id="tkt-saldo"></div><div class="tkt-fin"><button type="button" class="tkt-vol" onclick="pvCerrar(\'pv-tkt\')"></button><button type="button" class="tkt-ok" onclick="pvTkGuardar()">GUARDAR TICKET</button></div>';
-}
-function pvTkContinuar() {
+// Falta algo del pedido: lo dice y no deja guardar
+function _pvTkFalta() {
     const d = pvTkDatos();
-    if (pvTk.tipo === 'con') {
-        if (!(d.cant > 0) || !_pvV('tkt-det')) return showToast('⚠️ Escribe la cantidad de prendas y el detalle del pedido', '#B71C1C', 3000);
-        if (!(d.tot > 0)) return showToast('⚠️ Escribe el monto total del pedido', '#B71C1C', 3000);
-    } else {
-        if (!d.lineas.length) return showToast('⚠️ Escanea o busca al menos una prenda', '#B71C1C', 3000);
-        if (d.lineas.some(x => !(x.s > 0))) return showToast('⚠️ Hay una prenda sin precio: tócala y escribe el precio', '#B71C1C', 3500);
-    }
-    const b = pvPantalla('pv-tkt', '', '#E53935'), e = pvTk.ed;
-    if (!b.querySelector('#tkt-cli')) b.innerHTML = '<div class="tkt-hoja">' + _pvTkCampos() + '</div>';
-    document.querySelector('#pv-tkt .pv-tit').textContent = pvTk.tipo === 'con' ? 'DATOS DEL CONTRATO' : 'DATOS DE LA SEPARACIÓN';
-    document.getElementById('tkt-hastal').textContent = pvTk.tipo === 'con' ? 'Fecha de entrega' : 'Separado hasta';
-    document.querySelector('#pv-tkt .tkt-vol').textContent = pvTk.tipo === 'con' ? '← Volver al pedido' : '← Agregar prendas';
-    const v = document.getElementById('tkt-vend'); if (!v.value && e) v.value = e.vc || e.v || '';
-    pvVendUI(); pvColTraer('vend').then(ok => { if (ok) pvVendUI(); });
-    pvTkSaldo();
-    // el cursor pasa a DNI (en celular solo se suelta el buscador, para no abrir el teclado)
-    if (document.activeElement) document.activeElement.blur(); if (matchMedia('(pointer:fine)').matches) document.getElementById('tkt-dni').focus();
+    if (pvTk.tipo === 'con') return !(d.cant > 0) || !_pvV('tkt-det') ? 'Escribe la cantidad de prendas y el detalle del pedido' : !(d.tot > 0) ? 'Escribe el monto total del pedido' : '';
+    return !d.lineas.length ? 'Carga al menos una prenda' : d.lineas.some(x => !(x.s > 0)) ? 'Hay una prenda sin precio: toca su precio y escríbelo' : '';
 }
-function pvTkDias(n) { const d = new Date(); d.setDate(d.getDate() + n); document.getElementById('tkt-hasta').value = _pvIso(d); }
+// ── Detalle de la venta: el precio y la cantidad se cambian ahí mismo ──
+let _pvTqEspera = false; const _PVCHK = '<td class="o c"><i class="ch"></i></td>';
+const _pvEtq = k => +((csPreciosDB || {})[tkModeloBase(k)] || {}).etiqueta || 0;
+function _pvTqProm(x, u, e) {
+    const p = String(x.p || ''); if (/MANO/.test(p)) return ['MANUAL', '']; const d = tkPctDescuento(u, e);
+    if (/^COMBO/.test(p)) return ['COMBO', p + ' ' + d]; if (/^PROMO/.test(p)) return ['PROMO', p + ' ' + d];
+    return d ? tk50OffActivo ? ['50%', 'DÍA 50% EN TODO ' + d] : ['OFERTA', 'PROMO / OFERTA ' + d] : ['', ''];
+}
+function pvTqPintar() {
+    const t = document.getElementById('tq-filas'); if (!t) return; const d = pvTkDatos(), f = document.activeElement, q = f && f.closest && f.closest('#tq-filas') && f.dataset.k ? [f.dataset.k, f.dataset.c] : null;
+    t.innerHTML = d.lineas.map((x, i) => { const u = x.s / x.c, e = _pvEtq(x.k), man = /MANO/.test(x.p || ''), m = man ? u : Math.max(e, u), [g, l] = _pvTqProm(x, u, e), k = syEsc(x.k), n = String(i + 1).padStart(5, '0'), des = Math.max(0, (m - u) * x.c);
+        return '<tr' + (x.s > 0 ? '' : ' class="mal"') + '><td class="x"><button type="button" aria-label="Quitar" title="Quitar" data-q="' + k + '">✕</button></td>' + _PVCHK + '<td class="o">' + n + '</td><td class="o">' + k + '</td><td class="d">' + syEsc(x.d) + '<small>' + k + '</small></td><td class="o c g">' + g + '</td>'
+            + '<td class="c"><input class="n" inputmode="numeric" aria-label="Cantidad" data-k="' + k + '" data-c="n" value="' + x.c + '"></td><td class="o r">' + (e || u).toFixed(2) + '</td><td class="r"><input inputmode="decimal" aria-label="Precio" title="Toca para cambiar el precio" data-k="' + k + '" data-c="p" value="' + m.toFixed(2) + '"></td><td class="r"><b>' + (m * x.c).toFixed(2) + '</b></td>' + _PVCHK + '</tr>'
+            + (l && des > 0.004 ? '<tr class="dto"><td class="x"></td>' + _PVCHK + '<td class="o">' + n + '</td><td class="o">' + k + '</td><td class="d">' + syEsc(l.trim()) + '</td><td class="o c">' + g + '</td><td class="c">' + x.c + '</td><td class="o"></td><td class="r">-' + (des / x.c).toFixed(2) + '</td><td class="r">-' + des.toFixed(2) + '</td>' + _PVCHK + '</tr>' : ''); }).join('') || '<tr class="v"><td colspan="11">Aún no hay prendas. Toca <b>Cargar productos</b>.</td></tr>';
+    if (q) { const n = [...t.querySelectorAll('input')].find(y => y.dataset.k === q[0] && y.dataset.c === q[1]); if (n) { n.focus(); n.select(); } }
+    // ventana Cargar productos: lo último leído va arriba
+    const L = Object.keys(ticketItems).reverse(); document.getElementById('tq-wi').textContent = L.length; document.getElementById('tq-wl').textContent = L.reduce((a, k) => a + ticketItems[k], 0);
+    document.getElementById('tq-lect').innerHTML = L.map(k => { const st = _pvTqStock(k), y = d.lineas.find(z => z.k === k), n = ticketItems[k]; return '<tr' + (st < n || !y || !(y.s > 0) ? ' class="mal"' : '') + '><td>' + syEsc(k) + '</td><td class="r">' + st + '</td><td class="r">' + n + '</td><td class="r">' + (st - n) + '</td></tr>'; }).join('');
+    document.getElementById('tq-num').textContent = pvTk.ed ? _pvNum(pvTk.ed.n) : _pvNum(pvColNum('sep')); document.getElementById('tq-fecha').textContent = _pvFh(pvTk.ed ? pvTk.ed.ts : Date.now());
+}
+function _pvTqStock(k) {
+    const m = csStockDB[tkModeloBase(k)]; if (!m) return 0; const C = m.colors || [], suma = c => c ? +c.total || 0 : 0;
+    if (k.length < 11) return C.reduce((a, c) => a + suma(c), 0); const c = C.find(x => x.code === k.substring(8, 11)), t = k.substring(11, 13);
+    return c && k.length === 13 && c.stocks ? +c.stocks[t] || 0 : suma(c);
+}
+function _pvTqCambio(i) {
+    const k = i.dataset.k, v = Number(String(i.value).trim().replace(',', '.')), x = pvTkDatos().lineas.find(y => y.k === k); if (!x) return;
+    const mal = t => { showToast('⚠️ ' + t, '#B71C1C', 2500); setTimeout(pvTqPintar, 0); };
+    // ticket ya guardado: si los precios de hoy son otros, las demás prendas conservan lo acordado
+    const fijar = () => { const d = pvTkDatos(); if (d.fijo) d.lineas.forEach(y => { const h = tkLineasActual.find(z => z.k === y.k); if (!h || Math.abs(h.s - y.s) > 0.004) tkPreciosManuales[y.k] = _pvR2(y.s / y.c); }); };
+    if (i.dataset.c === 'n') {
+        if (!Number.isInteger(v) || v < 0 || v > 9999) return mal('Cantidad no válida'); if (v === x.c) return; if (!v) return pvTqQuitar(k); fijar(); ticketItems[k] = v;
+    } else if (!String(i.value).trim()) { fijar(); delete tkPreciosManuales[k]; }   // vacío = precio automático
+    else { if (!(v > 0) || v > 99999) return mal('Precio no válido'); if (Math.abs(v - x.s / x.c) < 0.005) return setTimeout(pvTqPintar, 0); fijar(); tkPreciosManuales[k] = _pvR2(v); }
+    // la tabla se repinta un instante después, para no perder el toque en otra casilla
+    _pvTqEspera = true; try { tkRender(); } finally { _pvTqEspera = false; } setTimeout(pvTqPintar, 0);
+}
+function pvTqQuitar(k) { delete ticketItems[k]; delete tkPreciosManuales[k]; tkRender(); }
+function pvTqUltimo() { const k = Object.keys(ticketItems).pop(); if (!k) return; if (ticketItems[k] > 1) { ticketItems[k]--; tkRender(); } else pvTqQuitar(k); }
+function pvTqVaciar() { if (Object.keys(ticketItems).length) mostrarConfirm('Limpiar detalle', '¿Quitar todas las prendas de este ticket?', () => { ticketItems = {}; tkPreciosManuales = {}; tkRender(); }); }
+function pvTqAbierta() { return (document.getElementById('tq-scan') || { style: {} }).style.display === 'flex'; }
+function pvTqVentana(si) {
+    const m = document.getElementById('tq-scan'); if (!m || si === pvTqAbierta()) return; m.style.display = si ? 'flex' : 'none';
+    const b = document.getElementById('tk-name-search'); if (si) return pvTkFoco(); b.value = ''; tkBuscarPorNombre(''); b.blur();
+    if (matchMedia('(pointer:fine)').matches && pvTk.tipo === 'sep' && !_pvV('tkt-dni')) document.getElementById('tkt-dni').focus();
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#tq-filas')) e.target.dataset.t = 1; });
+document.addEventListener('focusout', e => { const i = e.target; if (i.dataset && i.dataset.t && i.isConnected && i.closest('#tq-filas')) { delete i.dataset.t; _pvTqCambio(i); } });
+document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#tq-filas') && e.target.select) e.target.select(); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#tq-filas [data-q]'); if (b) pvTqQuitar(b.dataset.q); });
 function pvTkSaldo() {
-    const e = document.getElementById('tkt-saldo'); if (!e) return;
-    const t = pvTkDatos().tot, a = _pvR2(_pvV('tkt-deja')), s = _pvR2(t - a);
-    e.innerHTML = '<div><span>Total</span><b>' + _pvS(t) + '</b></div><div class="' + (s > 0 ? 'debe' : 'ok') + '"><span>' + (s < 0 ? 'Vuelto' : s > 0 ? 'Saldo' : 'Pagado') + '</span><b>' + _pvS(Math.abs(s)) + '</b></div>';
+    const d = pvTkDatos(), t = d.tot, a = _pvR2(_pvV('tkt-deja')), q = _pvR2(t - a), p = (i, v) => { document.getElementById(i).textContent = v; }, L = d.lineas, u = L[L.length - 1];
+    const dc = L.reduce((s, x) => s + (/MANO/.test(x.p || '') ? 0 : Math.max(0, _pvEtq(x.k) * x.c - x.s)), 0).toFixed(2);
+    p('tq-it', L.length); p('tq-pu', (u ? u.s / u.c : 0).toFixed(2)); p('tq-dc', dc); p('tq-dt', dc); p('tq-vv', (t / 1.18).toFixed(2)); p('tq-im', (t - _pvR2(t / 1.18)).toFixed(2)); p('tq-vu', Math.max(0, -q).toFixed(2));
+    p('tq-ade', a.toFixed(2)); p('tkt-saldo', Math.max(0, q).toFixed(2)); p('tq-difl', 'Diferencia a Cobrar:'); document.getElementById('tkt-saldo').className = q > 0 ? 'debe' : '';
 }
-function pvTkDni() {
-    const d = _pvV('tkt-dni'), t = document.getElementById('tkt-dnitx'); t.textContent = ''; if (d.length < 8) return;
-    const x = pvColLeer('sep').filter(y => y.dni === d).sort((a, b) => b.ts - a.ts)[0]; if (!x) return;
+function pvTkDni(b) {
+    const d = _pvV('tkt-dni'), t = document.getElementById('tkt-dnitx'); t.textContent = ''; if (d.length < 8) { if (b) t.textContent = 'Escribe los 8 números del DNI'; return; }
+    const x = pvColLeer('sep').filter(y => y.dni === d).sort((a, b) => b.ts - a.ts)[0]; if (!x) { t.textContent = 'Cliente nuevo: escribe sus datos'; return; }
     if (x.cli) document.getElementById('tkt-cli').value = x.cli; if (x.cel) document.getElementById('tkt-cel').value = x.cel;
     t.textContent = 'Cliente conocido: ya se llenaron sus datos';
 }
@@ -24687,6 +24766,8 @@ function pvVendQuitar(id) { mostrarConfirm('¿Quitar a ' + pvVendNombre(id) + '?
 let _pvTkGuardando = false;
 async function pvTkGuardar() {
     if (_pvTkGuardando) return;
+    if (document.activeElement && document.activeElement.closest('#tq-filas')) document.activeElement.blur();   // un precio a medio escribir también cuenta
+    const falta = _pvTkFalta(); if (falta) return showToast('⚠️ ' + falta, '#B71C1C', 3500);
     const d = pvTkDatos(), deja = _pvR2(_pvV('tkt-deja')), e = pvTk.ed;
     if (!_pvV('tkt-cli')) return showToast('⚠️ Escribe el nombre del cliente', '#B71C1C', 3000);
     if (deja < 0) return showToast('⚠️ El adelanto no puede ser negativo', '#B71C1C', 3000);
@@ -24700,24 +24781,25 @@ async function pvTkGuardar() {
             items: pvTk.tipo === 'con' ? {} : Object.assign({}, ticketItems), man: Object.assign({}, tkPreciosManuales), det: pvTk.tipo === 'con' ? _pvV('tkt-det') : '',
             uid: e ? e.uid || '' : syActivo() ? sySes.id : '' };
         if (!pvColPoner('sep', x)) return;
-        pvCerrar('pv-tkt'); pvTkLimpiar(); showToast('✅ Ticket ' + _pvNum(x.n) + ' guardado', '#2E7D32'); pvImpAbrir('sep', x); if (document.activeElement) document.activeElement.blur();
+        pvTqVentana(false); pvTkLimpiar(); showToast('✅ Ticket ' + _pvNum(x.n) + ' guardado', '#2E7D32'); pvImpAbrir('sep', x); if (document.activeElement) document.activeElement.blur();
     } finally { _pvTkGuardando = false; }
 }
-document.addEventListener('keydown', e => {   // Ctrl + G: continuar / guardar
+document.addEventListener('keydown', e => {   // Ctrl + G: guardar
     if (!e.ctrlKey || e.altKey || String(e.key).toLowerCase() !== 'g' || modoActual !== 'ticket') return; e.preventDefault();
     const a = id => { const m = document.getElementById(id); return m && m.style.display === 'flex'; };
-    if (a('pv-imp') || a('pv-tkts') || a('pv-vend')) return; if (a('pv-tkt')) pvTkGuardar(); else pvTkContinuar();
+    if (a('pv-imp') || a('pv-tkts') || a('pv-vend')) return; pvTkGuardar();
 });
 
 // Como en la app anterior: se pistolea en el mismo buscador; Enter pasa al siguiente campo, y en la vista previa imprime
 const _pvTkCod = v => { v = String(v || '').trim().toUpperCase(); return /^[A-Z0-9]{13,}$/.test(v) && (csStockDB[v.substring(1, 8)] || csPreciosDB[v.substring(1, 8)] || csPromoColorDB[v.substring(0, 11)]) ? v.substring(0, 13) : ''; };
-function pvTkFoco() { if (['pv-tkt', 'pv-tkts', 'pv-imp'].some(x => (document.getElementById(x) || { style: {} }).style.display === 'flex')) return; const i = document.getElementById('tk-name-search'); if (i && pvTk.tipo === 'sep' && matchMedia('(pointer:fine)').matches && !(document.getElementById('tk-scan-wrap') || {}).offsetParent) i.focus(); }
+function pvTkFoco() { const i = document.getElementById('tk-name-search'); if (i && modoActual === 'ticket' && pvTqAbierta() && matchMedia('(pointer:fine)').matches) i.focus(); }
 let _pvTkPist = null;
 function _pvTkLeer(i) { clearTimeout(_pvTkPist); const c = _pvTkCod(i.value); if (!c) return false; i.value = ''; tkBuscarPorNombre(''); tkAgregar(csPromoColorDB[c.substring(0, 11)] ? c.substring(0, 11) : c); i.focus(); return true; }
 document.addEventListener('input', e => { if (e.target.id !== 'tk-name-search') return; clearTimeout(_pvTkPist); if (_pvTkCod(e.target.value)) _pvTkPist = setTimeout(() => _pvTkLeer(e.target), 120); });
 document.addEventListener('keydown', e => {
     const t = e.target, abierta = i => { const m = document.getElementById(i); return m && m.style.display === 'flex'; };
-    if (e.key === 'F3' && modoActual === 'ticket' && !abierta('pv-tkt') && !abierta('pv-tkts') && !abierta('pv-imp')) { e.preventDefault(); const i = document.getElementById('tk-name-search'); if (pvTk.tipo === 'sep') i.focus(); return; }
+    if (e.key === 'F3' && modoActual === 'ticket' && !abierta('pv-tkts') && !abierta('pv-imp') && !abierta('pv-vend')) { e.preventDefault(); if (pvTk.tipo !== 'sep') return showToast('F3 es solo para Separación', '#333', 2000); pvTqVentana(true); pvTkFoco(); return; }
+    if (e.key === 'Escape' && modoActual === 'ticket' && pvTqAbierta()) return pvTqVentana(false);
     if (e.key !== 'Enter' || e.repeat) return;
     if (abierta('pv-imp')) { if (t.tagName !== 'BUTTON' && !abierta('modal-pedir-texto')) { e.preventDefault(); pvImprimir(); } return; }
     if (t.id === 'tk-name-search') {
@@ -24726,7 +24808,8 @@ document.addEventListener('keydown', e => {
         const L = csStockDB[q] || csPreciosDB[q] ? [q] : Object.keys(csStockDB).filter(c => c.includes(q) || String(csStockDB[c].desc || '').toUpperCase().includes(q));
         if (L.length === 1) { t.value = ''; tkBuscarPorNombre(''); tkAgregar(L[0]); t.focus(); } return;
     }
-    if (t.closest && t.closest('#pv-tkt') && /^(INPUT|SELECT)$/.test(t.tagName)) { e.preventDefault(); const C = [...t.closest('.tkt-hoja').querySelectorAll('input, select, textarea, .tkt-ok')], n = C[C.indexOf(t) + 1]; if (n) n.focus(); }
+    if (t.closest && t.closest('#tq-filas')) { e.preventDefault(); return t.blur(); }   // Enter en el precio: lo deja puesto
+    if (t.closest && t.closest('.tq-2') && t.tagName === 'INPUT') { e.preventDefault(); const C = [...t.closest('.tq-2').querySelectorAll('input, textarea')].filter(x => x.offsetParent), n = C[C.indexOf(t) + 1]; if (n) n.focus(); else pvTkGuardar(); }
 });
 
 // ── Tickets guardados ──
@@ -24767,7 +24850,7 @@ function pvTkEditar(id) {
         pvTkLimpiar(); pvCerrar('pv-tkts'); ticketItems = Object.assign({}, x.items || {}); tkPreciosManuales = Object.assign({}, x.man || {});
         pvTk.ed = x; pvTk.firma = _pvTkFirma(); pvTkTipo(x.tipo); const p = (i, v) => { document.getElementById(i).value = v || ''; };
         if (x.tipo === 'con') { p('tkt-cant', x.cant); p('tkt-det', x.det); p('tkt-monto', x.tot); }
-        tkRender(); pvTkContinuar();
+        tkRender();
         p('tkt-cli', x.cli); p('tkt-dni', x.dni); p('tkt-cel', x.cel); p('tkt-vend', x.vc || x.v); pvVendUI(); p('tkt-caja', x.caja); p('tkt-hasta', x.hasta); p('tkt-deja', x.deja); p('tkt-pago', x.pago || 'EFECTIVO'); pvTkSaldo();
     };
     if (!pvTk.ed && Object.keys(ticketItems).length) mostrarConfirm('Editar ' + _pvNum(x.n), 'Lo que escaneaste ahora y no guardaste se perderá. ¿Continuar?', ir); else ir();
@@ -24913,38 +24996,74 @@ async function pvRvExcel() {
     const st = document.createElement('style'); st.id = 'v2847-tickets';
     st.textContent = `
     html body #vista-ticket { background:var(--d-fondo) !important; }
-    html body #vista-ticket > #tkt-top { background:var(--d-carta) !important; border-bottom:1px solid var(--d-linea) !important; padding:8px 10px !important; display:flex; gap:8px; }
     .tkt-tipos { display:flex; gap:6px; flex:1; min-width:0; }
-    .tkt-tipos button, #tkt-top > button { flex:1; min-height:44px; padding:4px 8px; border:1.5px solid var(--d-linea); border-radius:10px; background:var(--d-carta); color:var(--d-tinta); font:800 13.5px Inter,sans-serif; cursor:pointer; }
-    #tkt-top > button { flex:0 0 auto; }
+    .tkt-tipos button { flex:1; min-height:44px; padding:4px 8px; border:1.5px solid var(--d-linea); border-radius:10px; background:var(--d-carta); color:var(--d-tinta); font:800 13.5px Inter,sans-serif; cursor:pointer; }
     .tkt-tipos button[aria-pressed="true"] { background:#D32F2F; border-color:#D32F2F; color:#fff; }
     #tkt-edit { display:flex; align-items:center; gap:8px; background:#FFF0DC; color:#7A2E00; font:700 13px Inter,sans-serif; padding:8px 12px; }
-    #tkt-con { display:none; padding:12px; overflow-y:auto; flex:1; }
-    #vista-ticket.tkt-con #tkt-con { display:block; }
-    #vista-ticket.tkt-con :is(#tk-search-wrap, #tk-scan-wrap, #tk-lista, #tk-btn-50off) { display:none !important; }
-    html body #tk-search-wrap, html body #tk-scan-wrap { background:var(--d-carta) !important; }
-    html body #tk-search-wrap #tk-name-search, html body #tk-scan-wrap #tk-inp-codbar { border-color:#141414 !important; color:var(--d-tinta) !important; }
-    html body.modo-oscuro #tk-search-wrap #tk-name-search, html body.modo-oscuro #tk-scan-wrap #tk-inp-codbar { border-color:#6b707a !important; background:#24262B !important; }
-    html body #vista-ticket > #tkt-pie { background:var(--d-carta) !important; border-top:1px solid var(--d-linea) !important; border-radius:0 !important; box-shadow:none !important; padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px)); flex-shrink:0; }
-    #tkt-pie .tkt-t { display:flex; justify-content:space-between; align-items:center; font:700 14px Inter,sans-serif; color:var(--d-tinta2); }
-    html body #tkt-pie .tkt-t b { font:800 28px Inter,sans-serif; color:var(--d-tinta); font-variant-numeric:tabular-nums; }  html body #tk-total { font:inherit; letter-spacing:0; }
-    #tkt-pie .tkt-bs { display:flex; gap:8px; margin-top:6px; }
-    html body #tkt-pie .tkt-bs button { min-height:48px; border-radius:10px !important; font:800 15px Inter,sans-serif !important; cursor:pointer; border:1.5px solid var(--d-linea); background:var(--d-carta); color:var(--d-tinta); padding:0 14px; }
-    html body #tkt-pie .tkt-bs button.p { flex:1; background:#D32F2F; border-color:#D32F2F; color:#fff; }
+    /* v28.61: pantalla de Tickets (estructura original, colores propios) */
+    #vista-ticket { --q:#0F5257; --q2:#12777A; --qf:#DCE9E8; --qc:#F5FAF9; --qb:#fff; --ql:#B9D3D1; --qt:#12282A; --qs:#3F5C5E; --qg:#CDE8E4; --qd:#E4F3EE; --qx:#0B5E50; }
+    body.modo-oscuro #vista-ticket { --q:#0C3F43; --q2:#1C8A8C; --qf:#101819; --qc:#172224; --qb:#1E2C2E; --ql:#35504F; --qt:#EAF4F3; --qs:#A9C4C3; --qg:#1F4A48; --qd:#173A36; --qx:#7FD8C6; }
+    html body #vista-ticket { background:var(--qf) !important; position:relative; }
+    .tq { flex:1; min-height:0; overflow-y:auto; padding:10px; display:flex; flex-direction:column; align-items:center; gap:10px; font:500 13px Inter,sans-serif; color:var(--qt); }
+    .tq-card { width:100%; max-width:993px; box-sizing:border-box; background:var(--qc); border:1px solid var(--ql); border-radius:12px; padding:10px; flex-shrink:0; }
+    .tq-tool { display:flex; flex-wrap:wrap; gap:6px; padding-bottom:8px; margin-bottom:8px; border-bottom:1px solid var(--ql); }
+    .tq-tool button, .tq-b { min-height:38px; padding:4px 12px; border:1px solid var(--ql); border-radius:8px; background:var(--qb); color:var(--qt); font:700 13px Inter,sans-serif; cursor:pointer; white-space:nowrap; }
+    html body #vista-ticket .tq-tool button.p { background:var(--q2); border-color:var(--q2); color:#fff; }  .tq-tool small { font-size:11px; font-weight:600; }  .tq-tool .tq-fin { margin-left:auto; }
+    .tq-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; background:var(--qb); border:1px solid var(--ql); border-radius:10px; padding:8px 10px; margin-bottom:8px; }
+    .tq-mini { display:block; font-size:12px; color:var(--qs); margin-bottom:2px; }  .tq-tipo { display:flex; gap:4px; }
+    .tq-tipo button { min-height:36px; border:0; background:none; padding:0 8px 0 0; font:800 13px Inter,sans-serif; color:var(--qs); cursor:pointer; }  .tq-tipo button::before { content:'○'; margin-right:4px; font-size:16px; }
+    .tq-tipo button[aria-pressed="true"] { color:var(--qx); }  .tq-tipo button[aria-pressed="true"]::before { content:'◉'; }
+    .tq-caja { text-align:center; }  .tq-caja b { display:block; min-width:78px; padding:5px 10px; border:1px solid var(--ql); border-radius:7px; background:var(--qc); font-size:13px; }
+    #tq-tit { flex:1; min-width:150px; text-align:center; font:800 21px Inter,sans-serif; letter-spacing:2px; color:var(--qx); }
+    .tq-2 { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:8px; }  .tq-box { background:var(--qb); border:1px solid var(--ql); border-radius:10px; padding:9px 10px; }  .tq-box + .tq-box { margin-top:8px; }
+    .tq-tb { font-weight:700; margin-bottom:6px; }  .tq-row { display:flex; align-items:center; gap:6px; margin-bottom:6px; }  .tq-row:last-child { margin-bottom:0; }  .tq-row label { font-weight:600; color:var(--qs); white-space:nowrap; }  .tq-row label.a { min-width:112px; }
+    .tq-par { display:flex; align-items:center; gap:6px; margin-left:auto; }  .tq-b { background:var(--q); border-color:var(--q); color:#fff; font-size:12.5px; }  .tq-b.c { background:var(--qb); color:var(--qt); border-color:var(--ql); }
+    html body #vista-ticket :is(.tq-row, .tq-cb) :is(input, select, textarea) { box-sizing:border-box; min-width:0; width:112px; min-height:36px; padding:4px 8px; border:1px solid #7FA5A3; border-radius:7px; background:var(--qb) !important; color:var(--qt) !important; font:600 14px Inter,sans-serif; -webkit-text-fill-color:currentColor; }
+    html body #vista-ticket .tq-row .g { flex:1; width:auto; }  html body #vista-ticket #tkt-vend { width:78px; text-transform:uppercase; }  html body #vista-ticket #tkt-caja { width:84px; }  body.modo-oscuro #vista-ticket { color-scheme:dark; }
+    html body #vista-ticket #tkt-deja { min-height:48px; font-size:26px; font-weight:800; text-align:right; border:2px solid var(--q2); color:var(--qx) !important; }
+    html body #vista-ticket :is(input, select, textarea, button):focus-visible { outline:2px solid var(--q2); outline-offset:1px; }
+    #tkt-vendn { flex:1; min-width:0; color:var(--qx); overflow-wrap:anywhere; }  #tkt-vendn.mal { color:#B71C1C; }  body.modo-oscuro #tkt-vendn.mal { color:#FF8A80 !important; }  #tkt-dnitx { font-size:12.5px; color:var(--qs); }
+    #tkt-con { display:none; margin-top:6px; }  #vista-ticket.tkt-con #tkt-con { display:block; }  #vista-ticket.tkt-con .tq-sep { display:none; }
+    .tq-det { padding:0; overflow:hidden; flex:1 0 auto; display:flex; flex-direction:column; }
+    .tq-dh { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--q); color:#fff; padding:5px 8px 5px 12px; font-weight:700; }  .tq-dh button { min-height:34px; padding:0 12px; border:0; border-radius:7px; background:#fff; color:#0F5257 !important; font:800 13px Inter,sans-serif; cursor:pointer; }  .tq-dh .q { background:none; color:#fff !important; font-size:17px; }
+    .tq-grid { flex:1; min-height:170px; overflow:auto; background:var(--qb); }
+    html body #vista-ticket .tq-grid table { width:100% !important; min-width:0 !important; table-layout:auto !important; border-collapse:collapse; border-radius:0 !important; box-shadow:none !important; font:500 13px Inter,sans-serif; background:var(--qb); color:var(--qt); }
+    html body #vista-ticket .tq-grid :is(th, td) { padding:4px 6px !important; border:1px solid var(--ql) !important; text-align:left; background:none; color:var(--qt) !important; font-size:13px !important; white-space:normal; vertical-align:middle; }
+    html body #vista-ticket .tq-grid th { background:var(--qg) !important; font-weight:700; position:sticky; top:0; z-index:1; white-space:nowrap; text-transform:none !important; letter-spacing:0 !important; }
+    html body #vista-ticket .tq-grid .r { text-align:right; font-variant-numeric:tabular-nums; }  html body #vista-ticket .tq-grid .c { text-align:center; }  html body #vista-ticket .tq-grid .x { width:36px; padding:0 !important; text-align:center; }
+    html body #vista-ticket .tq-grid td.g { background:var(--qg); font-weight:700; font-size:12px !important; }  .tq-grid td small { display:none; font-size:12px; color:var(--qs); }
+    .tq-grid [data-q] { width:36px; min-height:38px; border:0; background:none; color:#B71C1C; font-size:15px; cursor:pointer; }  html body.modo-oscuro .tq-grid [data-q] { color:#FF8A80 !important; }
+    html body #vista-ticket .tq-grid input { box-sizing:border-box; width:84px; min-height:36px; padding:2px 6px; text-align:right; border:1.5px solid var(--q2); border-radius:7px; background:var(--qb) !important; color:var(--qt) !important; font:700 15px Inter,sans-serif; -webkit-text-fill-color:currentColor; cursor:pointer; }  html body #vista-ticket .tq-grid input.n { width:46px; text-align:center; border-color:var(--ql); }
+    html body #vista-ticket .tq-grid tr.dto td { background:var(--qd); color:var(--qx) !important; font-weight:600; font-size:12.5px !important; }  html body #vista-ticket .tq-grid tr.mal td { background:rgba(198,40,40,.16); }  html body #vista-ticket .tq-grid tr.v td { text-align:center; padding:34px 12px !important; border:0 !important; }
+    .tq-foot { display:flex; flex-wrap:wrap; gap:8px; padding:8px; border-top:1px solid var(--ql); }  .tq-pan { flex:1 1 300px; display:flex; align-items:center; justify-content:space-between; gap:8px 10px; white-space:nowrap; background:var(--qb); border:1px solid var(--ql); border-radius:10px; padding:8px 12px; }
+    .tq-pan p { margin:2px 0; }  .tq-pan p b { font-size:15px; font-variant-numeric:tabular-nums; }  .tq-pan b.m { background:var(--q); color:#fff !important; border-radius:6px; padding:1px 8px; }
+    .tq-dif { text-align:center; }  .tq-dif span, .tq-tot span { display:block; }  .tq-dif b { display:inline-block; min-width:62px; margin-top:3px; padding:3px 8px; border:1px solid var(--ql); border-radius:7px; font-size:17px; font-variant-numeric:tabular-nums; }  #tkt-saldo.debe { background:var(--qg); }
+    .tq-nc { display:grid; grid-template-columns:auto auto; gap:2px 8px; justify-content:center; border:1px solid var(--ql); border-radius:8px; padding:5px 8px; }  .tq-nc > span { grid-column:1 / -1; text-align:center; font-size:12px; color:var(--qs); }  .ch { display:inline-block; width:12px; height:12px; border:1px solid #7FA5A3; border-radius:3px; }
+    .tq-tot { text-align:center; }  html body #tk-total { font:800 36px/1.1 Inter,sans-serif; color:var(--qx) !important; letter-spacing:0; font-variant-numeric:tabular-nums; }
+    #tq-scan { display:none; position:absolute; inset:0; z-index:40; background:rgba(0,0,0,.45); align-items:center; justify-content:center; padding:10px; }
+    .tq-win { width:100%; max-width:560px; max-height:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--qc); border-radius:12px; color:var(--qt); font:500 13px Inter,sans-serif; box-shadow:0 14px 40px rgba(0,0,0,.4); }
+    .tq-cb { display:flex; gap:8px; align-items:flex-start; padding:10px; }  .tq-cb > b { line-height:44px; }  html body #vista-ticket #tk-search-wrap { padding:0 !important; background:none !important; }
+    html body #vista-ticket .tq-cb #tk-name-search { width:100%; min-height:44px; font-size:16px !important; border:2px solid var(--q2) !important; }  html body #vista-ticket :is(#tk-scan-wrap, .p-lec-btn) { display:none !important; }
+    #tk-name-results { max-height:180px; overflow-y:auto; background:#fff; border-radius:0 0 8px 8px; }
+    .tq-lec { display:flex; gap:8px; padding:0 10px; min-height:0; flex:1 1 auto; }  .tq-lec .tq-grid { height:200px; border:1px solid var(--ql); border-radius:8px; }  .tq-lado { display:flex; flex-direction:column; gap:8px; }
+    .tq-lado button { width:44px; height:44px; border:1px solid var(--ql); border-radius:50%; background:var(--qb); color:var(--qt); font:800 18px Inter,sans-serif; cursor:pointer; }  html body #vista-ticket .tq-lado .p { background:var(--q2); color:#fff; border-radius:10px; }
+    .tq-wf { display:flex; flex-wrap:wrap; gap:6px 16px; padding:10px; }  .tq-ley { margin-left:auto; }  .tq-ley i { display:inline-block; width:14px; height:11px; background:#E9A9A5; vertical-align:middle; }
+    @media (max-width:760px) {
+        .tq { padding:8px; }  .tq-card { padding:8px; }  .tq-det { padding:0; }  .tq-2 { grid-template-columns:minmax(0,1fr); }  .tq-tool button { flex:1 1 auto; min-height:44px; padding:4px 8px; }  .tq-tool small { display:none; }
+        .tq-row { flex-wrap:wrap; }  .tq-row label { min-width:62px; }  .tq-par { margin-left:0; flex:1 1 100%; }  .tq-par input { flex:1; }  html body #vista-ticket .tq-row :is(input, select, textarea) { min-height:44px; font-size:16px; }  html body #vista-ticket .tq-row > input:not(.g) { flex:1; }  html body #vista-ticket .tq-row > #tkt-vend { flex:0 0 78px; }
+        .tq-lec { flex-direction:column; }  .tq-lec .tq-grid { flex:0 1 200px; }  .tq-lado { flex-direction:row; justify-content:space-between; }
+        .tq-pan { flex-wrap:wrap; justify-content:space-around; }  .tq-head > div:first-child { flex:1 1 100%; }  .tq-tipo button { flex:1; text-align:left; }  .tq-caja { flex:1; }  html body #vista-ticket .tq-grid th { font-size:12px !important; white-space:normal; }  html body #vista-ticket .tq-grid :is(th, td) { padding:4px !important; }
+        .tq-b { min-height:44px; }  #tq-tit { order:-1; flex:1 1 100%; font-size:18px; }  .tq-tipo button { min-height:44px; padding-right:6px; }  html body #vista-ticket .tq-grid .o { display:none; }  .tq-grid td small { display:block; }  html body #vista-ticket .tq-grid input { width:66px; min-height:44px; padding:2px 4px; font-size:14px; }  html body #vista-ticket .tq-grid input.n { width:36px; }  .tq-grid [data-q] { width:30px; min-height:44px; }  html body #vista-ticket .tq-grid .x { width:30px; }  #tq-filas .d { overflow-wrap:anywhere; }  #tq-filas .d small { font-size:11px; }
+    }
     .tkt-hoja { max-width:560px; margin:0 auto; }  .rv-hoja { max-width:1200px; }
     .tkt-2 { display:flex; gap:10px; }  .tkt-2 > * { flex:1; min-width:0; }
     .tkt-f { display:block; margin-bottom:11px; }  .tkt-f > span, .tkt-f > span b { display:block; font:700 13px Inter,sans-serif; color:var(--d-tinta2); margin-bottom:4px; }
     html body .tkt-f :is(input, select, textarea), html body .tkt-q { width:100%; box-sizing:border-box; min-height:48px; padding:10px 12px; border:1.5px solid #8b8f98; border-radius:10px; background:var(--d-carta) !important; color:var(--d-tinta) !important; font:600 16px Inter,sans-serif; -webkit-text-fill-color:currentColor; }
     html body.modo-oscuro .tkt-f :is(input, select, textarea), html body.modo-oscuro .tkt-q { border-color:#6b707a; color-scheme:dark; }
-    html body #tkt-deja { font-size:22px; font-weight:800; text-align:right; }
     .tkt-ay { font:600 13px Inter,sans-serif; color:var(--d-tinta2); margin:0 0 10px; min-height:0; }  .tkt-ay:empty { display:none; }
     .tkt-dias { display:flex; gap:6px; margin:-3px 0 12px; }  .tkt-dias button, .tkt-b button { min-height:44px; flex:1; padding:4px 8px; border-radius:10px; border:1.5px solid var(--d-linea); background:var(--d-carta); color:var(--d-tinta); font:700 13.5px Inter,sans-serif; cursor:pointer; }
-    #tkt-saldo { display:flex; gap:10px; margin:2px 0 12px; }  #tkt-saldo > div { flex:1; background:var(--d-carta); border:1px solid var(--d-linea); border-radius:12px; padding:10px 12px; color:var(--d-tinta); }
-    #tkt-saldo span { display:block; font:700 13px Inter,sans-serif; }  #tkt-saldo b { font:800 22px Inter,sans-serif; font-variant-numeric:tabular-nums; }
-    #tkt-saldo .debe b { color:#C62828; }  #tkt-saldo .ok b { color:#1B5E20; }  html body.modo-oscuro #tkt-saldo .debe b { color:#FF8A80 !important; }  html body.modo-oscuro #tkt-saldo .ok b { color:#81C784 !important; }
     .tkt-ok { display:block; width:100%; min-height:52px; margin:4px 0 10px; border:0; border-radius:12px; background:#D32F2F; color:#fff; font:800 16px Inter,sans-serif; cursor:pointer; }
     .tkt-q { margin:10px 0; }
-    .tkt-fin { display:flex; gap:8px; }  .tkt-fin .tkt-ok { flex:1.35; }  .tkt-vol { flex:1; min-height:52px; margin:4px 0 10px; padding:4px 8px; border:1.5px solid #8b8f98; border-radius:12px; background:var(--d-carta); color:var(--d-tinta); font:800 14.5px Inter,sans-serif; cursor:pointer; }
     .tkt-ven { display:flex; align-items:center; gap:10px; margin:-6px 0 10px; }  .tkt-ven b { flex:1; font:800 16px Inter,sans-serif; color:var(--d-tinta); overflow-wrap:anywhere; }  .tkt-ven b.mal { font-size:13.5px; color:#B71C1C; }  html body.modo-oscuro .tkt-ven b.mal { color:#FF8A80 !important; }
     .tkt-ven button, .vend-f button { min-height:44px; padding:0 12px; border:1.5px solid var(--d-linea); border-radius:10px; background:var(--d-carta); color:var(--d-tinta); font:700 13.5px Inter,sans-serif; cursor:pointer; }
     .vend-f { display:flex; align-items:center; gap:10px; }  .vend-f b { flex:1; font-size:16px; overflow-wrap:anywhere; }  .vend-f span { font-weight:600; }
@@ -24956,7 +25075,7 @@ async function pvRvExcel() {
     .tkt-b { display:flex; flex-wrap:wrap; gap:6px; }  .tkt-b button.p { background:#141414; border-color:#141414; color:#fff; }  .tkt-b button.d { color:#B71C1C; }  html body.modo-oscuro .tkt-b button.p { background:#F3F4F6 !important; color:#141414 !important; -webkit-text-fill-color:#141414; }  html body.modo-oscuro .tkt-b button.d { color:#FF8A80 !important; }
     html body.modo-oscuro .tkt-e { color:#333 !important; }  html body.modo-oscuro .tkt-e.ok { color:#14501A !important; }  html body.modo-oscuro .tkt-e.mal { color:#8E1414 !important; }  html body.modo-oscuro #tkt-edit span { color:#7A2E00 !important; }
     .tkt-v { text-align:center; color:var(--d-tinta2); font:600 14.5px Inter,sans-serif; padding:32px 14px; }
-    html body.modo-oscuro :is(#pv-vend, #pv-tkt, #pv-tkts, #pv-imp, #pv-ventas) { background:#17181B !important; }
+    html body.modo-oscuro :is(#pv-vend, #pv-tkts, #pv-imp, #pv-ventas) { background:#17181B !important; }
     html body .pv-papel, html body .pv-papel * { color:#000 !important; -webkit-text-fill-color:#000; font-family:Inter,Roboto,Arial,sans-serif; }   /* v28.60: Inter viene con la app; las del celular pueden estar cambiadas por una muy fina */
     .pv-papel { box-sizing:border-box; width:302px; max-width:100%; margin:14px auto; padding:16px 12px; background:#fff !important; border:1px solid #cfd1d6; font-size:14px; font-weight:700; line-height:1.35; font-variant-numeric:tabular-nums; }
     .pv-papel .i-t { font-size:28px; font-weight:900; line-height:1.15; text-align:center; letter-spacing:2px; }  .pv-papel .i-c { text-align:center; margin:3px 0; }  .pv-papel .i-l { border-top:1px dashed #000; margin:7px 0; }
@@ -24968,7 +25087,7 @@ async function pvRvExcel() {
     html body .rv-t td, html body .rv-t th { padding:6px 8px !important; border:1px solid var(--d-linea) !important; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; font-size:12.5px !important; color:var(--d-tinta) !important; background:var(--d-carta) !important; position:static !important; }
     html body .rv-t thead th { background:#141414 !important; color:#fff !important; text-align:center; }  html body .rv-t tbody th, html body .rv-t tfoot th { position:sticky !important; left:0; text-align:center; font-weight:700; }  html body .rv-t tfoot :is(td, th) { font-weight:800; background:var(--d-fondo) !important; }`;
     document.head.appendChild(st);
-    { const o = window.pvCerrar; window.pvCerrar = function(id) { const r = o.apply(this, arguments); if (modoActual === 'ticket' && /^pv-(imp|tkt|tkts)$/.test(id)) setTimeout(pvTkFoco, 100); return r; }; const m = window.seleccionarModo; window.seleccionarModo = function(x) { const r = m.apply(this, arguments); if (x === 'ticket') setTimeout(pvTkFoco, 400); return r; }; }
+    { const o = window.pvCerrar; window.pvCerrar = function(id) { const r = o.apply(this, arguments); if (modoActual === 'ticket' && /^pv-(imp|tkts)$/.test(id)) setTimeout(pvTkFoco, 100); return r; }; const m = window.seleccionarModo; window.seleccionarModo = function(x) { const r = m.apply(this, arguments); if (x === 'ticket') pvTkTotales(); else pvTqVentana(false); return r; }; }
     pvTkTipo('sep');
     ['syLogin', 'syCrearTienda'].forEach(n => { const o = window[n]; if (typeof o === 'function') window[n] = async function() { const r = await o.apply(this, arguments); setTimeout(() => { pvColTraer('sep'); pvColTraer('vend'); }, 1500); return r; }; });
 })();
