@@ -664,7 +664,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         csPreciosDB = oP; csPreciosMayorDB = oM;
         return r;
     });
-    ok(di.mods && di.nMods === 10, 'los 10 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
+    ok(di.mods && di.nMods === 11, 'los 11 módulos del inicio tienen ícono y nombre ' + JSON.stringify(di));
     ok(di.total, 'la fila de total de la tabla de tallas se lee (blanco sobre negro)');
     ok(di.caja === 'rgb(255, 255, 153)|rgb(255, 128, 0)|rgb(0, 255, 255)|rgb(0, 255, 0)', 'los cuadros de precio conservan los colores de la caja ' + di.caja);
 
@@ -1005,7 +1005,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         const r = {}, z = ms => new Promise(x => setTimeout(x, ms)), $ = id => document.getElementById(id), pon = (i, v) => { $(i).value = v; $(i).dispatchEvent(new Event('input', { bubbles: true })); }, ve = id => $(id) && $(id).style.display === 'flex';
         const g = [csPreciosDB, csStockDB, tk50OffActivo, sySes, syActivo, syUsuarios, syReq, syCola, syEncolar], K = ['pv_sep_v1', 'pv_rec_v1', 'pv_vend_v1', 'pieers_data', 'pieers_contactos', 'n_recibo', 'pieers_rv_orden'], gk = K.map(k => localStorage.getItem(k)); K.forEach(k => localStorage.removeItem(k));
         const promo = [{ tipo: 'combo', nombre: 'PRO COM 2X109.9 3X139.90' }], A = 'PR0E580', B = 'PR0E581';
-        seleccionarModo('ticket'); await z(300); tk50OffActivo = false; syCola = [];
+        seleccionarModo('sep'); await z(300); tk50OffActivo = false; syCola = [];
         csPreciosDB = { [A]: { etiqueta: 64.9, menor: 0, mayor: 54.95, combo3: 46.63, oferta: 0, promos: promo, libros: [] }, [B]: { etiqueta: 80, menor: 0, mayor: 0, oferta: 0, promos: [], libros: [] } };
         csStockDB = { [A]: { desc: 'POLO UNO', sizes: ['1'], colors: [{ code: 'RJ0', total: 9 }], tallaLabels: {} }, [B]: { desc: 'CASACA', sizes: [], colors: [], tallaLabels: {} } };
         const total = n => { ticketItems = { [A]: n }; tkPreciosManuales = {}; tkRender(); return $('tk-total').textContent; };
@@ -1038,6 +1038,16 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         pvTkTipo('con'); const antesC = pvColLeer('sep').length; await pvTkGuardar(); r.conFalta = pvColLeer('sep').length === antesC; pon('tkt-cant', '40'); pon('tkt-det', '40 polos con logo'); pon('tkt-monto', '1200'); pon('tkt-dni', '44556677'); r.dni = $('tkt-cli').value === s1.cli;
         $('tkt-hasta').value = '2020-01-01'; pon('tkt-deja', '300'); await pvTkGuardar(); const c = document.querySelector('#pv-imp .pv-papel').innerText; r.contrato = /ENTREGA: 01\/01\/2020/.test(c) && /900\.00/.test(c) && /no es reembolsable/.test(c) && pvColLeer('sep').some(x => x.n === 2); pvCerrar('pv-imp');
         await pvTkLista(); r.lista = document.querySelectorAll('#tkt-l .tkt-c').length === 1 && /Vencido/.test($('tkt-l').textContent); _pvTkF = 'todo'; pvTkListaPintar(); r.todos = document.querySelectorAll('#tkt-l .tkt-c').length === 2; _pvTkF = 'debe'; pvCerrar('pv-tkts');
+        // Ticket (venta sin sistema) es otra cosa: numeración, lista y papel propios, y no mezcla lo que quedó a medias en Separación
+        pvTkTipo('sep'); ticketItems = { [B]: 1 }; tkRender(); pon('tkt-cli', 'PENDIENTE'); const N0 = pvColLeer('sep').length, NS = pvTkNum('sep'); seleccionarModo('ticket'); await z(100); const V = $('vista-ticket'), oculto = i => !$(i).offsetParent;
+        r.vtaLimpia = !Object.keys(ticketItems).length && !$('tkt-cli').value && $('tq-tit').textContent === 'TICKET' && $('badge-txt').textContent === 'TICKET' && $('tq-num').textContent === 'N° 0001' && oculto('tkt-hasta') && oculto('tq-doc') && oculto('tkt-saldo') && !oculto('tkt-deja');
+        await pvTkGuardar(); r.vtaVacia = pvColLeer('sep').length === N0; ticketItems = { [A]: 2 }; tkRender(); pon('tkt-deja', '50'); await pvTkGuardar(); r.vtaPoco = pvColLeer('sep').length === N0;
+        pon('tkt-deja', '120'); r.vtaVuelto = $('tq-vu').textContent === '10.10'; await pvTkGuardar(); const pv = document.querySelector('#pv-imp .pv-papel').innerText, xv = pvColLeer('sep').find(x => x.tipo === 'vta');
+        r.vtaPapel = /^TICKET\s+N° 0001/.test(pv) && /Recibido\s+S\/ 120\.00/i.test(pv) && /Vuelto\s+S\/ 10\.10/i.test(pv) && !/SEPARAD|Adelanto|SALDO|Cliente|undefined/i.test(pv) && xv.tot === 109.9 && _pvSaldo(xv) === 0; pvCerrar('pv-imp');
+        ticketItems = { [B]: 1 }; tkRender(); $('tkt-pago').value = 'YAPE'; await pvTkGuardar(); r.vtaSinRec = !/Recibido|Vuelto/i.test(document.querySelector('#pv-imp .pv-papel').innerText); pvCerrar('pv-imp');
+        await pvTkLista(); const lv = $('tkt-l').textContent; r.vtaLista = document.querySelectorAll('#tkt-l .tkt-c').length === 2 && /2 tickets/.test(lv) && /EFECTIVO S\/ 109\.90/.test(lv) && /YAPE/.test(lv) && !/Registrar pago/.test(lv); pvTkEditar(xv.id); r.vtaEdita = +$('tk-total').textContent === 109.9 && $('tkt-deja').value === '120'; await pvTkGuardar(); r.vtaMismo = pvColLeer('sep').filter(x => x.tipo === 'vta').length === 2; pvCerrar('pv-imp');
+        seleccionarModo('sep'); await z(100); r.sepSigue = ticketItems[B] === 1 && $('tkt-cli').value === 'PENDIENTE' && $('tq-tit').textContent === 'SEPARACIÓN' && $('badge-txt').textContent === 'SEPARACIÓN' && $('tq-num').textContent === _pvNum(NS) && !oculto('tkt-hasta');
+        _pvTkF = 'todo'; await pvTkLista(); r.sepLista = document.querySelectorAll('#tkt-l .tkt-c').length === N0; _pvTkF = 'debe'; pvCerrar('pv-tkts'); pvTkLimpiar(); pvColEscribir('sep', pvColLeer('sep').filter(x => x.tipo !== 'vta'));
         // recibos
         localStorage.setItem('pv_rec_v1', JSON.stringify([{ id: 'r1', n: 1, de: 'EMPRESA UNO', monto: 50, con: 'X', firma: 'BETO', dni: '11223344', pago: 'EFECTIVO', fecha: '2026-12-29' }]));
         pvRecAbrir(); const fr = document.querySelector('#pv-recibos iframe'); for (let i = 0; i < 40 && !(fr.contentWindow && fr.contentWindow.abrirPreview); i++) await z(100); await z(200); const rw = fr.contentWindow, rd = fr.contentDocument, rp = (i, v) => { rd.getElementById(i).value = v; };
@@ -1050,7 +1060,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
         syReq = async (m, p) => { const o = {}; Object.keys(nube).filter(k => k.startsWith(p + '/')).forEach(k => { o[k.split('/')[1]] = nube[k]; }); return o; }; nube['separaciones/otro'] = Object.assign({}, s1, { id: 'otro', n: 7, uid: 'b', nube: 1 });
         r.nube = await pvColTraer('sep') && Object.keys(nube).length === 3 && pvColLeer('sep').length === 3 && pvColNum('sep') === 8; delete nube['separaciones/otro']; await pvColTraer('sep'); r.borrado = pvColLeer('sep').length === 2;
         // permisos
-        const v = m => pVendPuede(m); syUsuarios = {}; r.admin = v('rec') && v('ventas'); sySes = { id: 'v', n: 'V', r: 'vendedor' }; r.vend = v('ticket') && !v('rec') && !v('ventas'); const gm = syMeta; syMeta = { usrMods: { v: { rec: true } } }; r.elige = v('rec') && !v('ventas'); syMeta = gm;
+        const v = m => pVendPuede(m); syUsuarios = {}; r.admin = v('rec') && v('ventas'); sySes = { id: 'v', n: 'V', r: 'vendedor' }; r.vend = v('ticket') && !v('rec') && !v('ventas'); const gm = syMeta; syMeta = { usrMods: { v: { rec: true } } }; r.elige = v('rec') && !v('ventas');
+        syMeta = { usrMods: { v: { ticket: false } } }; r.hereda = !v('ticket') && !v('sep'); syMeta = { usrMods: { v: { ticket: false, sep: true } } }; pModulosRol(); volverSelector(); seleccionarModo('sep'); r.soloSep = !v('ticket') && v('sep') && modoActual === 'ticket' && document.querySelector('.btn-ticket-mod').style.display === 'none' && document.querySelector('.btn-sep-mod').style.display === ''; volverSelector(); seleccionarModo('ticket'); r.bloqueado = modoActual !== 'ticket'; seleccionarModo('sep');
+        { const c = _pvFija('ticket', false, {}, '', true); r.aparte = c.ticket === false && c.sep === true && !('sep' in _pvFija('ticket', false, { sep: false }, '', false)); } syMeta = gm; pModulosRol();
         volverSelector(); r.sinSimulador = !/SIMULADOR/i.test($('pantalla-modo').textContent) && !$('modalTkVentas');
         [csPreciosDB, csStockDB, tk50OffActivo, sySes, syActivo, syUsuarios, syReq, syCola, syEncolar] = g; 
         // reporte de ventas
